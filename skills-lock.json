@@ -1,0 +1,195 @@
+{
+  "skills": {
+    "archify": {
+      "commit": "9366ffea9ec3abcd0db4b807a322944a8ebc1d2f",
+      "computedHash": "fd04c61ec2090e0cec23f45547bf7ed00a38e965893a531e55c2dd99a612e866",
+      "installMode": "copy",
+      "skillPath": "archify/SKILL.md",
+      "source": "tt-a1i/archify",
+      "sourceType": "github"
+    },
+    "archify-pr": {
+      "commit": "9366ffea9ec3abcd0db4b807a322944a8ebc1d2f",
+      "computedHash": "0cb5490cddf71ae0297b72a048068189190d6e67c2dcd2b54916edfee564ab19",
+      "installMode": "copy",
+      "skillPath": "archify-pr/SKILL.md",
+      "source": "tt-a1i/archify",
+      "sourceType": "github"
+    },
+    "brainstorming": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "a7424777b7f81e3eb9b4556d29fe233553736d8255780d3e1feea190fef61fef",
+      "installMode": "copy",
+      "skillPath": "skills/brainstorming/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    },
+    "excalidraw-diagram-generator": {
+      "computedHash": "",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "computedHash": "",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "hallmark": {
+      "commit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+      "computedHash": "e5d4ee5cf0af2dcc81a23ef49b587fbfd71236ff9f9df9da12d3bf347e26e572",
+      "installMode": "copy",
+      "skillPath": "skills/hallmark/SKILL.md",
+      "source": "Nutlope/hallmark",
+      "sourceType": "github"
+    },
+    "ig-audit": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "73a2ed8c0a6563bf98995c19f179669580813189f8fc44c51b964cf86bf8f9fb",
+      "installMode": "copy",
+      "skillPath": "skills/ig-audit/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-caption": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "d1b6eb532690657cfb7a47228d486b6e8deda047ae03c017278860eeffc9fbbd",
+      "installMode": "copy",
+      "skillPath": "skills/ig-caption/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-carousel": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "38cb1a4a9a92b649c8c031217c0a82cc766aa888ae7e84e6b42fb651cd54d382",
+      "installMode": "copy",
+      "skillPath": "skills/ig-carousel/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-comment": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "8fa4c7dbea13fb86a41134b419b90c979247760039cab4148c4e8713f04bfc9b",
+      "installMode": "copy",
+      "skillPath": "skills/ig-comment/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-dm": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "5eb376096bee31e1fb94eee39cc80558e47a00b826b5c0fbf377f80f393056fc",
+      "installMode": "copy",
+      "skillPath": "skills/ig-dm/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-human": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "c3970397e0a189ac1726cd4cd29163802b40dc99d304c438a945fd5a0d5f6ec8",
+      "installMode": "copy",
+      "skillPath": "skills/ig-human/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-plan": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "7f3d0472480e553a908c4d624d899c66bb4188852c6f793f3e9fbb1a7743e76d",
+      "installMode": "copy",
+      "skillPath": "skills/ig-plan/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-profile": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "6182f07343269b3d81c9b5fc2ee86341af6f86abc954ffd29668e47954886c0b",
+      "installMode": "copy",
+      "skillPath": "skills/ig-profile/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-reel": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "9e32045b0e8bf6c4d663aec6c12116639c746de3b7951bb94ebc5dd4318c3b10",
+      "installMode": "copy",
+      "skillPath": "skills/ig-reel/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-reply": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "1dfff3c0a0a2a4e1054cf65335cb00ee9d7db29a834d3be83829c1650c8d8590",
+      "installMode": "copy",
+      "skillPath": "skills/ig-reply/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-repurpose": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "ab22298daecc842de07ce9334fd98ed11ced41692e0923f18b70b9c168d55ec8",
+      "installMode": "copy",
+      "skillPath": "skills/ig-repurpose/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-story": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "c3fce47b3bb585a896275ef9db096bf44658e1c7b93041823d313f5bd9d32524",
+      "installMode": "copy",
+      "skillPath": "skills/ig-story/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "ig-viral": {
+      "commit": "d03c56bb598be770c60b201f94237e5d1a4268a6",
+      "computedHash": "7ba57f5ddaaff8d8d58008e233f2f0d354eea848bb68d6d2fbe2ee0bf1f2f332",
+      "installMode": "copy",
+      "skillPath": "skills/ig-viral/SKILL.md",
+      "source": "Jakeschincariol/instagram-agent-skill",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "c29671555913125836585775f5a4da2808bbb426",
+      "computedHash": "aa961604eb0ff06cbb77a93957b8cdf3d250a9effcd76ef034f8504ef668a340",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "pixelcore": {
+      "commit": "d6ed15e496217985402e6ef0f6c37bb6d35d7b42",
+      "computedHash": "8e444b7b3e7c7ed7417aa3eaa4dd3542426abb6f3bdc2c64f806c199a4dd097a",
+      "installMode": "copy",
+      "skillPath": "skills/pixelcore/SKILL.md",
+      "source": "xikhar/pixelcore",
+      "sourceType": "github"
+    },
+    "prd": {
+      "computedHash": "",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "skill-creator": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc",
+      "installMode": "copy",
+      "skillPath": "skills/skill-creator/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "unslop": {
+      "commit": "8091f22aaf303843caf45528541f746b4767e3de",
+      "computedHash": "304629915f4c8a94e67a467c3b4d2bfe25d092de900a08441aacf0737b7db604",
+      "installMode": "copy",
+      "skillPath": "skills/unslop/SKILL.md",
+      "source": "heydamir/unslop",
+      "sourceType": "github"
+    },
+    "writing-plans": {
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "ef082ddb5354d736059397133b3682e8a0c85c57906affe47c9da354cbb7c91e",
+      "skillPath": "skills/writing-plans/SKILL.md",
+      "source": "obra/superpowers",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
