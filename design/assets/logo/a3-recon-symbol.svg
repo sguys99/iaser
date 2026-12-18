@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="48" height="48" role="img" aria-label="iaser 심볼 재구성본">
+<!-- iaser A3 심볼 재구성본(기본안(대칭형)). 원본 없음. 사용자 확인 전 확정 자산 아님. 선은 currentColor, 강조점 3개만 시트론 #DCE04A. 구성은 design/assets/logo/README.md -->
+<title>iaser 심볼 재구성본 — 기본안(대칭형)</title>
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg>

@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>iaser 디자인 토큰 견본 초안 v0.1</title>
+<meta name="description" content="iaser 디자인 시스템 초안 v0.1의 로고 재구성본, 색, 글자, 상태 표기와 공통 컴포넌트 견본">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="ui.css">
+<style>
+  /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by docs/basic-plan.md ch.4 */
+  .page { width: min(100%, 1200px); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-16); display: grid; gap: var(--space-16); }
+  .top { display: grid; gap: var(--space-4); }
+  .top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
+  .brand { display: flex; align-items: center; gap: var(--space-4); color: var(--text); }
+  .notice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: var(--line-w) solid var(--text); border-radius: var(--radius-m); background: var(--surface); max-width: 72ch; }
+  .notice .mk { margin-top: var(--space-1); }
+  .toc { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-small); }
+  .seg { display: inline-flex; border: var(--line-w) solid var(--control); border-radius: var(--radius-m); padding: 2px; gap: 2px; }
+  .seg .btn { height: 28px; border-color: transparent; background: transparent; }
+  .seg .btn[aria-pressed="true"] { background: var(--raised); }
+  section { display: grid; gap: var(--space-6); scroll-margin-top: var(--space-6); }
+  .sec-head { display: grid; gap: var(--space-2); max-width: 72ch; }
+  .sub { display: grid; gap: var(--space-3); }
+  .logo-set { display: grid; gap: var(--space-3); }
+  .logo-head { display: grid; gap: var(--space-1); max-width: 72ch; }
+  .logo-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
+  .logo-panel { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); color: var(--logo-line); }
+  .logo-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-6); }
+  .logo-size { display: grid; justify-items: start; gap: var(--space-2); }
+  .lockups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
+  .lockup-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); padding: var(--space-6) var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); color: var(--logo-line); }
+  .pals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
+  .pal { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
+  .pal-list { display: grid; }
+  .sw { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); }
+  .sw:last-child { border-bottom: 0; }
+  .sw-chip { width: 32px; height: 32px; border-radius: var(--radius-s); background: var(--c); border: var(--line-w) solid var(--control); }
+  .sw-name { display: grid; min-width: 0; }
+  .sw-val { display: grid; justify-items: end; text-align: right; }
+  .scroll { overflow-x: auto; padding: var(--space-1) var(--space-2); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+  .scroll .table { min-width: 640px; }
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-3); }
+  .rule { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
+  .rule ul { display: grid; gap: var(--space-1); }
+  .rule li { display: flex; gap: var(--space-2); align-items: baseline; }
+  .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .type-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); }
+  .term { padding: var(--space-3) var(--space-4); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); font-family: var(--font-mono); font-size: var(--fs-code); line-height: var(--lh-code); white-space: pre; overflow-x: auto; }
+  .gray-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
+  .gray-box { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
+  .gray-box[data-gray] { filter: grayscale(1); }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: var(--space-6) var(--space-8); align-items: start; }
+  .comp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+  .comp > h3 { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); color: var(--text-3); }
+  .thread { display: grid; gap: var(--space-4); padding: var(--space-4); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
+  .msg { display: grid; gap: var(--space-1); max-width: var(--w-measure); }
+  .stage { display: grid; place-items: center; padding: var(--space-8) var(--space-4); background: var(--scrim); border-radius: var(--radius-l); }
+  .stage .dialog { display: grid; gap: var(--space-4); }
+  .widths { display: grid; gap: var(--space-3); }
+  .w-box { display: grid; gap: var(--space-1); padding: var(--space-3); border: var(--line-w) dashed var(--control); border-radius: var(--radius-m); min-width: 0; }
+  .w-box[data-w="360"] { max-width: 360px; } .w-box[data-w="240"] { max-width: 240px; }
+  .foot { display: grid; gap: var(--space-2); padding-top: var(--space-6); border-top: var(--line-w) solid var(--line); font-size: var(--fs-small); color: var(--text-3); }
+  @media (max-width: 640px) {
+    .page { padding: var(--space-6) var(--space-4) var(--space-12); gap: var(--space-12); }
+    .type-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+    .logo-sizes { gap: var(--space-4); }
+    .seg .btn { height: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+<header class="top">
+  <div class="top-row">
+    <div class="brand" role="img" aria-label="iaser"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="113" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg></div>
+    <div class="seg" role="group" aria-label="테마">
+      <button class="btn" type="button" data-set-theme="" aria-pressed="true">시스템</button>
+      <button class="btn" type="button" data-set-theme="light" aria-pressed="false">밝게</button>
+      <button class="btn" type="button" data-set-theme="dark" aria-pressed="false">어둡게</button>
+    </div>
+  </div>
+  <h1 class="t-display">디자인 토큰 견본</h1>
+  <p class="t-body t-2">초안 v0.1, 2026-12-18. D02에서 A·B·C 시안을 만들 때 쓰는 색, 글자, 상태 표기와 공통 컴포넌트의 기본 모양이다. 화면 배치는 정하지 않았다.</p>
+  <div class="notice" role="note"><span class="mk mk-act" aria-hidden="true"></span><p class="t-small"><strong>로고는 재구성본이다.</strong> A3 원본 파일이 없어 규칙만 보고 다시 그렸다. 사용자가 확인하기 전에는 확정 자산으로 쓰지 않는다. 이 견본도 D03 확정 전에는 제품 코드에 옮기지 않는다.</p></div>
+  <nav class="toc" aria-label="목차"><a href="#logo">로고</a><a href="#color">색</a><a href="#type">글자</a><a href="#status">상태 표기</a><a href="#account">계정 표기</a><a href="#comp">공통 컴포넌트</a><a href="#long">긴 이름</a></nav>
+</header>
+
+<section id="logo" aria-labelledby="logo-h">
+  <div class="sec-head"><h2 class="t-title" id="logo-h">로고 재구성본</h2>
+  <p class="t-ui t-2">세 안 모두 같은 규칙을 지킨다. 왼쪽 아래 작은 원에서 곡선 셋이 나오고, 위아래 곡선이 한 번씩 갈라진다. 두 분기점과 가운데 곡선의 끝점만 시트론이다. 가장 가까운 안을 골라 주면 그 안만 다듬는다.</p></div>
+
+<div class="logo-set">
+  <div class="logo-head"><h3 class="t-title-s">기본안, 대칭형</h3><p class="t-small t-2">위아래 곡선이 대각선을 기준으로 거울상이다. 갈래 하나는 원호를 이어 가고 하나는 접선 방향으로 곧게 나간다. 24px 이하는 작은 크기용 파일을 쓴다.</p></div>
+  <div class="logo-panels">
+    <div class="logo-panel" data-theme="light"><span class="t-meta t-3">밝은 배경, 차콜</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0.77 -0.54 15.77 15.77" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="3" cy="13" r="1.6"/>
+<path d="M2.89 11.4A18 18 0 0 1 3.24 6.41"/>
+<path d="M3.24 6.41A18 18 0 0 1 5.92 0.08"/>
+<path d="M3.24 6.41L4.07 2.49"/>
+<path d="M4.13 11.87A40 40 0 0 1 8.9 7.79"/>
+<path d="M4.6 13.11A18 18 0 0 0 9.59 12.76"/>
+<path d="M9.59 12.76A18 18 0 0 0 15.92 10.08"/>
+<path d="M9.59 12.76L13.51 11.93"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="0.8">
+<circle cx="3.24" cy="6.41" r="1.2"/>
+<circle cx="8.9" cy="7.79" r="1.2"/>
+<circle cx="9.59" cy="12.76" r="1.2"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16 작은 크기용</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0.77 -0.54 15.77 15.77" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="3" cy="13" r="1.6"/>
+<path d="M2.89 11.4A18 18 0 0 1 3.24 6.41"/>
+<path d="M3.24 6.41A18 18 0 0 1 5.92 0.08"/>
+<path d="M3.24 6.41L4.07 2.49"/>
+<path d="M4.13 11.87A40 40 0 0 1 8.9 7.79"/>
+<path d="M4.6 13.11A18 18 0 0 0 9.59 12.76"/>
+<path d="M9.59 12.76A18 18 0 0 0 15.92 10.08"/>
+<path d="M9.59 12.76L13.51 11.93"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="0.8">
+<circle cx="3.24" cy="6.41" r="1.2"/>
+<circle cx="8.9" cy="7.79" r="1.2"/>
+<circle cx="9.59" cy="12.76" r="1.2"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24 작은 크기용</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+    <div class="logo-panel" data-theme="dark"><span class="t-meta t-3">어두운 배경, 아이보리</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0.77 -0.54 15.77 15.77" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="3" cy="13" r="1.6"/>
+<path d="M2.89 11.4A18 18 0 0 1 3.24 6.41"/>
+<path d="M3.24 6.41A18 18 0 0 1 5.92 0.08"/>
+<path d="M3.24 6.41L4.07 2.49"/>
+<path d="M4.13 11.87A40 40 0 0 1 8.9 7.79"/>
+<path d="M4.6 13.11A18 18 0 0 0 9.59 12.76"/>
+<path d="M9.59 12.76A18 18 0 0 0 15.92 10.08"/>
+<path d="M9.59 12.76L13.51 11.93"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="0.8">
+<circle cx="3.24" cy="6.41" r="1.2"/>
+<circle cx="8.9" cy="7.79" r="1.2"/>
+<circle cx="9.59" cy="12.76" r="1.2"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16 작은 크기용</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0.77 -0.54 15.77 15.77" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="3" cy="13" r="1.6"/>
+<path d="M2.89 11.4A18 18 0 0 1 3.24 6.41"/>
+<path d="M3.24 6.41A18 18 0 0 1 5.92 0.08"/>
+<path d="M3.24 6.41L4.07 2.49"/>
+<path d="M4.13 11.87A40 40 0 0 1 8.9 7.79"/>
+<path d="M4.6 13.11A18 18 0 0 0 9.59 12.76"/>
+<path d="M9.59 12.76A18 18 0 0 0 15.92 10.08"/>
+<path d="M9.59 12.76L13.51 11.93"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="0.8">
+<circle cx="3.24" cy="6.41" r="1.2"/>
+<circle cx="8.9" cy="7.79" r="1.2"/>
+<circle cx="9.59" cy="12.76" r="1.2"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24 작은 크기용</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+  </div>
+</div>
+
+<div class="logo-set">
+  <div class="logo-head"><h3 class="t-title-s">대안 1, 회전형</h3><p class="t-small t-2">같은 원호 셋을 원 중심으로 45°씩 돌려 놓았다. 세 강조점이 원에서 같은 거리에 있고 갈래는 Y자로 나뉜다.</p></div>
+  <div class="logo-panels">
+    <div class="logo-panel" data-theme="light"><span class="t-meta t-3">밝은 배경, 차콜</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+    <div class="logo-panel" data-theme="dark"><span class="t-meta t-3">어두운 배경, 아이보리</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="1.72 5.57 40.49 40.49" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M8.56 33.02A40 40 0 0 1 10.16 17.84"/>
+<path d="M10.16 17.84A24 24 0 0 1 15.56 8.49"/>
+<path d="M10.16 17.84A24 24 0 0 0 10.91 7.07"/>
+<path d="M12.21 34.17A40 40 0 0 1 24.08 24.56"/>
+<path d="M13.98 37.56A40 40 0 0 1 29.16 39.16"/>
+<path d="M29.16 39.16A24 24 0 0 1 38.51 44.56"/>
+<path d="M29.16 39.16A24 24 0 0 0 39.93 39.91"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="10.16" cy="17.84" r="2.4"/>
+<circle cx="24.08" cy="24.56" r="2.4"/>
+<circle cx="29.16" cy="39.16" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+  </div>
+</div>
+
+<div class="logo-set">
+  <div class="logo-head"><h3 class="t-title-s">대안 2, 흐름형</h3><p class="t-small t-2">곡선이 오른쪽 평행선으로 모이고 갈래도 평행선으로 이어진다. 가로형에서 선이 글자 쪽을 향한다. 24px 이하에서는 선이 뭉친다.</p></div>
+  <div class="logo-panels">
+    <div class="logo-panel" data-theme="light"><span class="t-meta t-3">밝은 배경, 차콜</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+    <div class="logo-panel" data-theme="dark"><span class="t-meta t-3">어두운 배경, 아이보리</span>
+      <div class="logo-sizes"><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="16" height="16" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">16</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="24" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">24</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="64" height="64" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 2.94 43.12 43.12" width="128" height="128" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="36" r="5"/>
+<path d="M9 31A16 16 0 0 1 25 15"/>
+<path d="M25 15L44 15"/>
+<path d="M25 15A7 7 0 0 0 31.06 11.5A7 7 0 0 1 37.12 8L44.12 8"/>
+<path d="M12.54 32.46L20.67 24.33A8 8 0 0 1 26.32 21.99L41.32 21.99"/>
+<path d="M14 36A7 7 0 0 0 20.06 32.5A7 7 0 0 1 26.12 29"/>
+<path d="M26.12 29L43.92 29"/>
+<path d="M26.12 29A7 7 0 0 1 32.19 32.5A7 7 0 0 0 38.25 36L43.95 36"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="25" cy="15" r="2.4"/>
+<circle cx="41.32" cy="21.99" r="2.4"/>
+<circle cx="26.12" cy="29" r="2.4"/>
+</g>
+</svg><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
+    </div>
+  </div>
+</div>
+  <div class="sub"><h3 class="t-title-s">가로형</h3><p class="t-small t-2">기본안 오른쪽에 소문자 iaser. 워드마크는 Pretendard SemiBold 윤곽선이라 글꼴 설치와 관계없이 같게 보인다. 높이 24px 미만에서는 심볼만 쓴다.</p>
+  <div class="lockups"><div class="lockup-panel" data-theme="light"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="170" height="48" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="113" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="85" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg></div><div class="lockup-panel" data-theme="dark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="170" height="48" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="113" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 124.7 35.21" width="85" height="24" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+<path fill="currentColor" d="M49.85 44L54.35 44L54.35 24.91L49.85 24.91ZM52.14 22.20C53.58 22.20 54.74 21.11 54.74 19.74C54.74 18.41 53.58 17.32 52.14 17.32C50.73 17.32 49.54 18.41 49.54 19.74C49.54 21.11 50.73 22.20 52.14 22.20ZM57.40 38.62C57.40 42.38 60.15 44.39 63.80 44.39C66.79 44.39 68.58 42.98 69.43 41.36L69.57 41.36L69.57 44L73.86 44L73.86 31.24C73.86 26.14 69.67 24.66 66.05 24.66C61.27 24.66 58.35 27.13 58.04 30.36L62.36 30.36C62.71 28.99 63.94 28.07 65.95 28.07C68.16 28.07 69.39 29.16 69.39 31.06L69.39 32.57C68.57 32.61 65.82 32.77 64.51 32.86C60.96 33.07 57.40 34.33 57.40 38.62ZM61.73 38.59C61.73 36.90 63.06 36.02 65.21 35.84L69.43 35.56L69.43 37.14C69.43 39.29 67.67 41.08 64.96 41.08C63.06 41.08 61.73 40.24 61.73 38.59ZM88.54 30.36L92.80 30.36C92.48 26.88 89.67 24.66 85.10 24.66C80.42 24.66 77.40 26.98 77.40 30.50C77.40 33.24 79.23 35.11 82.78 35.81L85.84 36.48C87.74 36.90 88.61 37.60 88.61 38.69C88.61 40.10 87.17 40.98 85.03 40.98C82.95 40.98 81.69 40.17 81.41 38.55L76.84 38.55C77.29 42.21 80.18 44.39 85.03 44.39C90.02 44.39 93.15 41.89 93.19 38.30C93.15 35.56 91.43 33.91 87.81 33.10L84.57 32.43C82.64 31.98 81.83 31.24 81.86 30.25C81.83 28.95 83.24 28.00 85.17 28.00C87.07 28.00 88.26 28.92 88.54 30.36ZM104.71 44.39C109.14 44.39 112.20 42.21 113.00 38.90L108.61 38.90C108.05 40.03 106.71 40.87 104.74 40.87C101.83 40.87 99.91 38.96 99.86 35.70L113.18 35.70L113.18 34.30C113.18 27.58 109.14 24.66 104.46 24.66C99.01 24.66 95.43 28.67 95.43 34.58C95.43 40.55 98.94 44.39 104.71 44.39ZM99.89 32.64C100.03 30.20 101.83 28.14 104.53 28.14C107.13 28.14 108.86 30.04 108.89 32.64ZM116.30 44L120.80 44L120.80 32.75C120.80 30.32 122.63 28.60 125.13 28.60C125.86 28.60 126.81 28.74 127.20 28.88L127.20 24.73C126.78 24.66 126.07 24.63 125.58 24.63C123.40 24.63 121.54 25.89 120.87 28.07L120.66 28.07L120.66 24.91L116.30 24.91Z"/>
+</svg></div></div></div>
+</section>
+
+<section id="color" aria-labelledby="color-h">
+  <div class="sec-head"><h2 class="t-title" id="color-h">색</h2>
+  <p class="t-ui t-2">중립 단계 위에 강조색은 시트론 하나다. 상태와 계정은 색이 아니라 낱말과 모양으로 구분한다. 대비는 WCAG 2.x 공식으로 계산했다.</p></div>
+  <div class="pals"><div class="pal" data-theme="light"><h3 class="t-ui t-medium">밝은 테마(기본)</h3><ul class="pal-list">
+  <li class="sw"><span class="sw-chip" style="--c:var(--bg)"></span><span class="sw-name"><code>--bg</code><span class="t-meta t-3">화면 바탕</span></span><span class="sw-val t-small num"><code>#F4F4F0</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--surface)"></span><span class="sw-name"><code>--surface</code><span class="t-meta t-3">패널, 입력란</span></span><span class="sw-val t-small num"><code>#FBFBF8</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--raised)"></span><span class="sw-name"><code>--raised</code><span class="t-meta t-3">가리킴, 선택, 추가된 줄</span></span><span class="sw-val t-small num"><code>#EAEAE4</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--line)"></span><span class="sw-name"><code>--line</code><span class="t-meta t-3">구분선</span></span><span class="sw-val t-small num"><code>#DCDCD4</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--control)"></span><span class="sw-name"><code>--control</code><span class="t-meta t-3">입력란·버튼 테두리</span></span><span class="sw-val t-small num"><code>#8C8C82</code><span class="t-3">바탕 대비 3.08</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text)"></span><span class="sw-name"><code>--text</code><span class="t-meta t-3">본문, 로고 선</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">바탕 대비 14.86</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text-2)"></span><span class="sw-name"><code>--text-2</code><span class="t-meta t-3">보조 글</span></span><span class="sw-val t-small num"><code>#4B4C45</code><span class="t-3">바탕 대비 7.87</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text-3)"></span><span class="sw-name"><code>--text-3</code><span class="t-meta t-3">메타, 시각</span></span><span class="sw-val t-small num"><code>#67685F</code><span class="t-3">바탕 대비 5.12</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--accent)"></span><span class="sw-name"><code>--accent</code><span class="t-meta t-3">이음점, 선택 영역</span></span><span class="sw-val t-small num"><code>#DCE04A</code><span class="t-3">바탕 대비 1.29</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--on-accent)"></span><span class="sw-name"><code>--on-accent</code><span class="t-meta t-3">시트론 위 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">시트론 대비 11.55</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--inverse)"></span><span class="sw-name"><code>--inverse</code><span class="t-meta t-3">주 버튼, 쓰기 태그, 알림</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">바탕 대비 14.86</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--on-inverse)"></span><span class="sw-name"><code>--on-inverse</code><span class="t-meta t-3">주 버튼 글자</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">주 버튼 대비 13.86</span></span></li></ul></div><div class="pal" data-theme="dark"><h3 class="t-ui t-medium">어두운 테마</h3><ul class="pal-list">
+  <li class="sw"><span class="sw-chip" style="--c:var(--bg)"></span><span class="sw-name"><code>--bg</code><span class="t-meta t-3">화면 바탕</span></span><span class="sw-val t-small num"><code>#161714</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--surface)"></span><span class="sw-name"><code>--surface</code><span class="t-meta t-3">패널, 입력란</span></span><span class="sw-val t-small num"><code>#1D1E1A</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--raised)"></span><span class="sw-name"><code>--raised</code><span class="t-meta t-3">가리킴, 선택, 추가된 줄</span></span><span class="sw-val t-small num"><code>#272823</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--line)"></span><span class="sw-name"><code>--line</code><span class="t-meta t-3">구분선</span></span><span class="sw-val t-small num"><code>#33342E</code></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--control)"></span><span class="sw-name"><code>--control</code><span class="t-meta t-3">입력란·버튼 테두리</span></span><span class="sw-val t-small num"><code>#74756B</code><span class="t-3">바탕 대비 3.86</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text)"></span><span class="sw-name"><code>--text</code><span class="t-meta t-3">본문, 로고 선</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">바탕 대비 15.23</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text-2)"></span><span class="sw-name"><code>--text-2</code><span class="t-meta t-3">보조 글</span></span><span class="sw-val t-small num"><code>#BDBAB0</code><span class="t-3">바탕 대비 9.27</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--text-3)"></span><span class="sw-name"><code>--text-3</code><span class="t-meta t-3">메타, 시각</span></span><span class="sw-val t-small num"><code>#96948A</code><span class="t-3">바탕 대비 5.91</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--accent)"></span><span class="sw-name"><code>--accent</code><span class="t-meta t-3">이음점, 선택 영역</span></span><span class="sw-val t-small num"><code>#DCE04A</code><span class="t-3">바탕 대비 12.69</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--on-accent)"></span><span class="sw-name"><code>--on-accent</code><span class="t-meta t-3">시트론 위 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">시트론 대비 11.55</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--inverse)"></span><span class="sw-name"><code>--inverse</code><span class="t-meta t-3">주 버튼, 쓰기 태그, 알림</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">바탕 대비 15.23</span></span></li>
+  <li class="sw"><span class="sw-chip" style="--c:var(--on-inverse)"></span><span class="sw-name"><code>--on-inverse</code><span class="t-meta t-3">주 버튼 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">주 버튼 대비 13.86</span></span></li></ul></div></div>
+  <div class="scroll" data-scroll><table class="table">
+    <thead><tr><th scope="col">글자·도형</th><th scope="col">바탕</th><th scope="col" class="num">밝은 테마</th><th scope="col" class="num">어두운 테마</th><th scope="col">판정(밝은 / 어두운)</th></tr></thead>
+    <tbody><tr><td><code>--text</code></td><td><code>--bg</code></td><td class="num">14.86</td><td class="num">15.23</td><td>AAA / AAA</td></tr><tr><td><code>--text</code></td><td><code>--surface</code></td><td class="num">15.80</td><td class="num">14.18</td><td>AAA / AAA</td></tr><tr><td><code>--text</code></td><td><code>--raised</code></td><td class="num">13.57</td><td class="num">12.56</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--bg</code></td><td class="num">7.87</td><td class="num">9.27</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--surface</code></td><td class="num">8.37</td><td class="num">8.63</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--raised</code></td><td class="num">7.19</td><td class="num">7.65</td><td>AAA / AAA</td></tr><tr><td><code>--text-3</code></td><td><code>--bg</code></td><td class="num">5.12</td><td class="num">5.91</td><td>AA / AA</td></tr><tr><td><code>--text-3</code></td><td><code>--surface</code></td><td class="num">5.44</td><td class="num">5.51</td><td>AA / AA</td></tr><tr><td><code>--text-3</code></td><td><code>--raised</code></td><td class="num">4.67</td><td class="num">4.88</td><td>AA / AA</td></tr><tr><td><code>--on-inverse</code></td><td><code>--inverse</code></td><td class="num">13.86</td><td class="num">13.86</td><td>AAA / AAA</td></tr><tr><td><code>--on-accent</code></td><td><code>--accent</code></td><td class="num">11.55</td><td class="num">11.55</td><td>AAA / AAA</td></tr><tr><td><code>--accent</code></td><td><code>--bg</code></td><td class="num">1.29</td><td class="num">12.69</td><td>글자·단독 도형 금지 / 점·선 사용 가능(3:1 이상)</td></tr><tr><td><code>--accent</code></td><td><code>--surface</code></td><td class="num">1.37</td><td class="num">11.82</td><td>글자·단독 도형 금지 / 점·선 사용 가능(3:1 이상)</td></tr><tr><td><code>--control</code></td><td><code>--bg</code></td><td class="num">3.08</td><td class="num">3.86</td><td>테두리 기준 충족(3:1) / 테두리 기준 충족(3:1)</td></tr><tr><td><code>--control</code></td><td><code>--surface</code></td><td class="num">3.27</td><td class="num">3.59</td><td>테두리 기준 충족(3:1) / 테두리 기준 충족(3:1)</td></tr></tbody>
+  </table></div>
+  <div class="rules">
+    <div class="rule"><h3 class="t-ui t-medium">시트론을 쓰는 곳</h3><ul class="t-small">
+      <li><span class="joint" aria-hidden="true"></span>로고의 강조점 셋, 인계 기록의 이음점(항상 선 색 테두리와 함께)</li>
+      <li><mark>선택한 글자</mark>와 검색 일치 표시의 배경(차콜 글자 11.55:1)</li>
+      <li>어두운 테마의 초점 링(바탕 대비 12.69:1)</li></ul></div>
+    <div class="rule"><h3 class="t-ui t-medium">시트론을 쓰지 않는 곳</h3><ul class="t-small">
+      <li>밝은 바탕의 글자, 아이콘, 테두리 없는 점(1.29:1)</li>
+      <li>버튼 채움, 상태 표시, 링크, 넓은 면</li>
+      <li>성공·경고 같은 의미 색. 의미는 낱말이 맡는다</li></ul></div>
+  </div>
+</section>
+
+<section id="type" aria-labelledby="type-h">
+  <div class="sec-head"><h2 class="t-title" id="type-h">글자</h2>
+  <p class="t-ui t-2">본문은 Pretendard, 코드와 터미널은 D2Coding. 굵기는 400, 500, 600 세 단계다. 크기는 화면 폭에 따라 바꾸지 않는다.</p></div>
+  <div>
+    <div class="type-row"><span class="t-meta t-3 num">.t-display 28/36, 600, −0.02em</span><p class="t-display">작업창을 다시 열면 마지막 메시지가 두 번 보입니다</p></div><div class="type-row"><span class="t-meta t-3 num">.t-title 22/30, 600, −0.01em</span><p class="t-title">메시지 중복 수정</p></div><div class="type-row"><span class="t-meta t-3 num">.t-title-s 18/26, 600</span><p class="t-title-s">변경 파일 2개</p></div><div class="type-row"><span class="t-meta t-3 num">.t-body 16/26, 400</span><p class="t-body">@코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</p></div><div class="type-row"><span class="t-meta t-3 num">.t-ui 14/22, 400·500</span><p class="t-ui">테스트를 통과하면 클로드-검토에 변경분을 넘깁니다.</p></div><div class="type-row"><span class="t-meta t-3 num">.t-small 13/20, 400</span><p class="t-small">마지막 확인 14:32:10, 실행기 0.1.0</p></div><div class="type-row"><span class="t-meta t-3 num">.t-meta 12/18, 400</span><p class="t-meta">입력 버전 1, 시도 1</p></div>
+    <div class="type-row"><span class="t-meta t-3 num">.t-code 13/20, D2Coding</span><code class="t-code">pnpm test reopen → 12건 통과, 0건 실패, 3.84초</code></div>
+  </div>
+  <div class="sub"><h3 class="t-title-s">한글이 섞인 고정폭</h3><p class="t-small t-2">D2Coding은 영문 0.5em, 한글 1em이라 한글 한 글자가 정확히 두 칸이다. 실제 터미널과 같은 규칙이라 열이 맞는다.</p>
+  <div class="term" data-scroll>계정          공급자        모드        위치
+코덱스-개발   Codex         쓰기        이 Mac
+클로드-검토   Claude Code   읽기 전용   이 Mac
+// 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다</div></div>
+</section>
+
+<section id="status" aria-labelledby="status-h">
+  <div class="sec-head"><h2 class="t-title" id="status-h">상태 표기</h2>
+  <p class="t-ui t-2">모든 상태는 낱말과 일곱 가지 표식 모양으로 쓴다. 사용자가 무언가 해야 하는 상태만 굵은 글자와 진한 테두리를 쓴다. <code>waiting</code>은 ‘대기’라고만 쓰지 않고 사유를 이름으로 쓴다.</p></div>
+  <div class="scroll" data-scroll><table class="table">
+    <thead><tr><th scope="col">규격 상태</th><th scope="col">표시</th><th scope="col">사용자가 할 수 있는 다음 행동</th></tr></thead>
+    <tbody><tr><td><code>queued</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span></td><td>지시 수정, 취소</td></tr><tr><td><code>claimed</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span></td><td>취소</td></tr><tr><td><code>waiting(Mac 오프라인)</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></td><td>지시 수정, 취소. Mac에서 실행기 켜기</td></tr><tr><td><code>waiting(AUTH_EXPIRED)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></td><td>같은 계정으로 다시 로그인</td></tr><tr><td><code>waiting(ACCOUNT_MISMATCH)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span></td><td>선택한 계정으로 다시 로그인</td></tr><tr><td><code>waiting(QUOTA_EXHAUSTED)</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span></td><td>회복 예정 시각 확인, 취소</td></tr><tr><td><code>waiting(COST_UNKNOWN, EXTRA_COST)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span></td><td>비용 조건 확인 후 승인 또는 거절</td></tr><tr><td><code>waiting(승인 대기, APPROVAL_EXPIRED)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></td><td>현재 내용으로 승인 또는 거절</td></tr><tr><td><code>dispatching</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span></td><td>취소 요청</td></tr><tr><td><code>running</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span></td><td>진행 보기, 취소 요청</td></tr><tr><td><code>reconciling</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span></td><td>실행기 조회 기다리기. 결과 불명이면 공식 앱에서 종료 확인</td></tr><tr><td><code>cancel_pending</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span></td><td>실행기 조회 기다리기, 공식 앱에서 종료 확인</td></tr><tr><td><code>cancelled</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span></td><td>새 지시로 다시 요청</td></tr><tr><td><code>failed</code></td><td><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span></td><td>로그 보기, 원인 해결 후 다시 시도 또는 새 버전 접수</td></tr><tr><td><code>succeeded</code></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span></td><td>결과 보기, 다음 단계 확인</td></tr><tr><td><code>closed_unknown</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span></td><td>필요하면 새 시도 요청</td></tr><tr><td><code>superseded</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span></td><td>최신 지시 보기</td></tr>
+    <tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span></td><td>변경분 보기</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span></td><td>실패한 검사와 로그 보기, Mac에서 원인 해결</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></td><td>검토 계정 확인, 취소</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span></td><td>진행 보기</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></td><td>의견 보기, 보완 지시</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></td><td>대상·계정·내용 확인 후 승인 또는 거절</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></td><td>지시 수정, 취소</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span></td><td>진행 보기, 취소 요청</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span></td><td>병합 승인 요청</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></td><td>같은 계정으로 다시 로그인</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></td><td>Mac에서 실행기 확인</td></tr></tbody>
+  </table></div>
+  <div class="gray-pair"><div class="gray-box" ><span class="t-meta t-3">색 켬</span>
+    <div class="chips"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div>
+    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span></div></div><div class="gray-box" data-gray><span class="t-meta t-3">색 끔(회색조 필터)</span>
+    <div class="chips"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div>
+    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
+<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="9" cy="38" r="5"/>
+<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
+<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
+<path d="M13.66 19.46L20.44 10.79"/>
+<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
+<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
+<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
+<path d="M27.54 33.34L36.21 26.56"/>
+</g>
+<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
+<circle cx="13.66" cy="19.46" r="2.4"/>
+<circle cx="24.06" cy="25.46" r="2.4"/>
+<circle cx="27.54" cy="33.34" r="2.4"/>
+</g>
+</svg><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span></div></div></div>
+</section>
+
+<section id="account" aria-labelledby="account-h">
+  <div class="sec-head"><h2 class="t-title" id="account-h">계정, 실행 위치, 모드</h2>
+  <p class="t-ui t-2">별칭, 공급자, 모드, 실행 위치, 과금 순서로 쓴다. 자리가 모자라면 태그를 다음 줄로 내리고, 한 줄만 허용하는 곳은 실행 위치와 과금을 접는다. 별칭과 모드는 접지 않는다. 쓰기는 채운 태그, 읽기 전용은 테두리 태그다.</p></div>
+  <div class="widths">
+    <div class="w-box"><span class="t-meta t-3">넓은 폭</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box"><span class="t-meta t-3">넓은 폭</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
+    <div class="w-box" data-w="360"><span class="t-meta t-3">360px, 긴 별칭</span><span class="acct"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box" data-w="360"><span class="t-meta t-3">360px, 긴 별칭</span><span class="acct"><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></div>
+    <div class="w-box" data-w="240"><span class="t-meta t-3">240px, 위치·과금 접음</span><span class="acct" data-compact><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box" data-w="240"><span class="t-meta t-3">240px, 위치·과금 접음</span><span class="acct" data-compact><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></div>
+  </div>
+</section>
+
+<section id="comp" aria-labelledby="comp-h">
+  <div class="sec-head"><h2 class="t-title" id="comp-h">공통 컴포넌트 기본형</h2>
+  <p class="t-ui t-2">기본 모양만 정했다. 어디에 두고 어떤 순서로 조작하는지는 D02의 A·B·C 시안이 정한다.</p></div>
+  <div class="comp-grid">
+    <div class="comp"><h3>버튼</h3>
+      <div class="demo-row"><button class="btn btn-primary" type="button">보내기</button><button class="btn" type="button">변경분 보기</button><button class="btn btn-quiet" type="button">취소</button><button class="btn" type="button" disabled>병합</button><button class="btn" type="button" aria-busy="true"><span class="mk mk-run" aria-hidden="true"></span>보내는 중</button></div>
+      <div class="demo-row"><button class="btn btn-primary btn-touch" type="button">승인</button><button class="btn btn-touch" type="button">거절</button><span class="t-meta t-3">모바일 44px</span></div></div>
+    <div class="comp"><h3>입력란</h3>
+      <div class="field"><label class="label" for="f-alias">계정 별칭</label><input class="input" id="f-alias" value="코덱스-개발"><span class="hint">작업창에서 @코덱스-개발로 부릅니다.</span></div>
+      <div class="field"><label class="label" for="f-alias2">계정 별칭</label><input class="input" id="f-alias2" value="코덱스-개발" aria-invalid="true" aria-describedby="f-alias2-e"><span class="hint" data-error id="f-alias2-e"><span class="mk mk-fail" aria-hidden="true"></span>같은 별칭이 이미 있습니다. 다른 이름을 쓰세요.</span></div></div>
+    <div class="comp"><h3>입력 상자</h3>
+      <div class="composer"><textarea id="f-msg" rows="2" aria-label="지시">@코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</textarea>
+        <div class="composer-bar"><span class="target"><span class="acct-name" title="코덱스-개발">@코덱스-개발</span><span class="tag tag-write">쓰기</span></span><span class="target"><span class="acct-name" title="클로드-검토">@클로드-검토</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+        <div class="composer-bar" style="justify-content: space-between"><span class="t-meta t-3">병합 보류, 테스트 실패 시 정지</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘</span><span class="kbd">↩</span></button></div></div></div>
+    <div class="comp"><h3>탭</h3>
+      <div class="tabs" role="tablist" aria-label="결과"><button class="tab" role="tab" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" aria-selected="false" type="button">검사</button><button class="tab" role="tab" aria-selected="false" type="button">검토 의견 <span class="t-3 num">2</span></button></div></div>
+    <div class="comp"><h3>목록 행</h3>
+      <div><a class="row" href="#comp"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="acct"><span class="acct-name">수정</span><span class="acct-provider">코덱스-개발</span><span class="tag tag-write">쓰기</span></span><span class="row-meta">T-1842-1 14:10</span></a><a class="row" href="#comp" aria-current="true"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="acct"><span class="acct-name">검토</span><span class="acct-provider">클로드-검토</span><span class="tag tag-read">읽기 전용</span></span><span class="row-meta">T-1842-2 14:10</span></a></div></div>
+    <div class="comp"><h3>표</h3>
+      <div class="scroll" data-scroll><table class="table"><thead><tr><th scope="col">비서</th><th scope="col">지원 범위</th><th scope="col">근거</th></tr></thead><tbody>
+      <tr><td>코덱스-개발, 클로드-검토</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>자동 인계 가능</span></td><td>지시와 결과 수신 검증</td></tr>
+      <tr><td>닷츠</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>미검증</span></td><td>이벤트 구독과 결과 제출 시험 전</td></tr><tr><td>뮤즈</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></td><td>본인 메일로 보낼 때마다 승인</td></tr><tr><td>Claude Duet</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>미검증</span></td><td>듀엣에서 시작한 작업 수신 시험 전, 직접 호출 보류</td></tr><tr><td>피클</td><td><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>수동 처리</span></td><td>공식 앱에서 처리할 요청문만 준비</td></tr></tbody></table></div></div>
+    <div class="comp"><h3>인계 기록과 대화</h3>
+      <div class="thread">
+        <div class="msg"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="tag tag-write">쓰기</span><span class="row-meta">14:10</span></span><p class="t-body">수정을 마쳤습니다. 파일 2개를 고쳤고 검사 2건이 통과했습니다. 병합은 보류합니다.</p></div>
+        <details class="handoff"><summary><span class="joint" aria-hidden="true"></span><span class="handoff-route"><span class="acct-name">코덱스-개발</span><span aria-hidden="true">→</span><span class="sr-only">에서</span><span class="acct-name">클로드-검토</span></span><span class="t-small">변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="row-meta">14:10</span></summary>
+          <dl class="handoff-body"><dt>작업</dt><dd>T-1842</dd><dt>출처</dt><dd>코덱스-개발, 단계 T-1842-1</dd><dt>버전</dt><dd><code>h:7f3d2c1</code></dd><dt>검사</dt><dd>검사 2건 통과(pnpm test reopen, pnpm run typecheck)</dd><dt>요약</dt><dd>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</dd><dt>다음 계정</dt><dd>클로드-검토, 읽기 전용</dd><dt>넘기지 않음</dt><dd>전체 대화, 기존 세션, 쓰기 권한, 이전 승인</dd></dl></details>
+        <details class="handoff" open><summary><span class="joint" aria-hidden="true"></span><span class="handoff-route"><span class="acct-name">코덱스-개발</span><span aria-hidden="true">→</span><span class="sr-only">에서</span><span class="acct-name">클로드-검토</span></span><span class="t-small">의견 2건, 차단 0건</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="row-meta">14:13</span></summary>
+          <dl class="handoff-body"><dt>결론</dt><dd>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</dd><dt>의견 1</dt><dd><code>restoreMessages.ts:15</code> 같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어 두면 좋겠습니다.</dd><dt>의견 2</dt><dd><code>restoreMessages.test.ts:21</code> 순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</dd><dt>미해결</dt><dd class="num">2건</dd><dt>파일 변경</dt><dd>없음 확인</dd></dl></details>
+      </div></div>
+    <div class="comp"><h3>변경분</h3>
+      <div class="code"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
+      <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div></div>
+    <div class="comp"><h3>승인</h3>
+      <div class="approval" role="group" aria-labelledby="ap-h"><div class="demo-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><h4 class="t-ui t-medium" id="ap-h">병합 승인</h4></div>
+        <dl><dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</dd><dt>실행 계정</dt><dd>코덱스-개발, 쓰기, 이 Mac</dd><dt>내용</dt><dd>변경 파일 2개, +22 −2, 검사 2건 통과, 검토 의견 2건(차단 0건)</dd><dt>비용</dt><dd>구독 포함</dd><dt>만료</dt><dd class="num">15:10</dd></dl>
+        <div class="actions"><button class="btn btn-primary" type="button">병합 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button">변경분 보기</button></div></div></div>
+    <div class="comp"><h3>대화상자</h3>
+      <div class="stage"><div class="dialog" role="dialog" aria-labelledby="dlg-h" aria-describedby="dlg-d"><h4 class="t-title-s" id="dlg-h">실행을 취소할까요?</h4><p class="t-ui t-2" id="dlg-d">T-1845-1에 중단을 요청합니다. 실행기가 중단을 확인할 때까지 ‘취소 미확인’으로 표시합니다.</p><div class="actions"><button class="btn btn-primary" type="button">취소 요청</button><button class="btn" type="button">계속 실행</button></div></div></div></div>
+    <div class="comp"><h3>키캡</h3>
+      <div class="demo-row t-small"><span><span class="kbd">⌘</span> <span class="kbd">K</span> 계정 검색</span><span><span class="kbd">⌘</span> <span class="kbd">1</span>~<span class="kbd">9</span> 작업창 전환</span><span><span class="kbd">⌘</span> <span class="kbd">↩</span> 보내기</span><span><span class="kbd">Esc</span> 닫기</span></div></div>
+    <div class="comp"><h3>알림</h3>
+      <div class="toast" role="status"><span class="t-ui">코덱스-개발에서 클로드-검토로 넘겼습니다.</span><button class="btn" type="button">보기</button></div>
+      <div class="toast" role="status"><span class="t-ui">클로드-검토 인증이 만료됐습니다.</span><button class="btn" type="button">다시 로그인</button></div></div>
+  </div>
+</section>
+
+<section id="long" aria-labelledby="long-h">
+  <div class="sec-head"><h2 class="t-title" id="long-h">긴 이름</h2>
+  <p class="t-ui t-2">파일 경로는 폴더부터 줄이고 파일 이름을 남긴다. 줄인 이름은 가리키면 전체가 보인다.</p></div>
+  <div class="widths">
+    <div class="w-box"><span class="t-meta t-3">넓은 폭</span><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span></div>
+    <div class="w-box" data-w="360"><span class="t-meta t-3">360px</span><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span></div>
+    <div class="w-box" data-w="240"><span class="t-meta t-3">240px</span><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span></div>
+    <div class="w-box" data-w="240"><span class="t-meta t-3">240px, 프로젝트 이름</span><span class="truncate t-medium" title="사내-결제-정산-백오피스-모노레포-2026">사내-결제-정산-백오피스-모노레포-2026</span></div>
+  </div>
+</section>
+
+<footer class="foot"><p>예시 자료: <a href="../fixtures/scenario.md">design/fixtures/scenario.md</a>. 기준 문서: <a href="../../DESIGN.md">DESIGN.md</a> 초안 v0.1.</p><p>로고 파일: <a href="../assets/logo/README.md">design/assets/logo</a>. 모두 재구성본이며 사용자 확인 전 확정 자산이 아니다.</p></footer>
+</div>
+<script>
+  // 테마 선택은 보기용. 스크립트가 없어도 시스템 테마로 모든 내용이 보인다.
+  document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.setTheme; if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
+    document.querySelectorAll('[data-set-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+</script>
+</body>
+</html>
