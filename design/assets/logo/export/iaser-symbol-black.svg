@@ -1,0 +1,6 @@
+<svg fill="#000000" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="iaser"><title>iaser</title>
+<!-- iaser 로고 단색판(export_variants.py). 원본은 design/assets/logo/ 의 같은 이름 SVG -->
+
+<path class="logo-body" fill="#000000" d="M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z"/>
+<path class="logo-accent" fill="#000000" d="M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z"/>
+</svg>

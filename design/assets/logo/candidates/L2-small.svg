@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="iaser">
+<!-- iaser 새 로고 후보 L2 나란히(작은 크기용, 16~24px). 2026-12-19 시안, 사용자 선택 전 확정 자산 아님. 선·면은 currentColor, 강조점은 시트론 #DCE04A 채움 + 차콜 #1F201C 고정 테두리. 구성은 design/assets/logo/README.md. 16 격자, 선 2(가로세로 선은 홀수 좌표라 16px·24px에서 화소에 맞는다), 원 중심 (3,13) 반지름 2, 새 선 x=7(y 5부터)·y=9(x 11부터), 이음점 (5,5)·(11,11)·(6.5,9.5), 강조점 반지름 1 + 테두리 0.75 -->
+<title>iaser 로고 후보 L2 나란히 — 작은 크기용</title>
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="round"><path d="M3 11V0"/><path d="M7 5V0"/><path d="M5 13H16"/><path d="M11 9H16"/><path d="M4.41 11.59L6.5 9.5"/><circle cx="3" cy="13" r="2"/></g><g><circle cx="5" cy="5" r="1.75" fill="#1F201C"/><circle cx="5" cy="5" r="1" fill="#DCE04A"/><circle cx="11" cy="11" r="1.75" fill="#1F201C"/><circle cx="11" cy="11" r="1" fill="#DCE04A"/><circle cx="6.5" cy="9.5" r="1.75" fill="#1F201C"/><circle cx="6.5" cy="9.5" r="1" fill="#DCE04A"/></g>
+</svg>

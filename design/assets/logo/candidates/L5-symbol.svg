@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="iaser">
+<!-- iaser 새 로고 후보 L5 ㄱㄴ 맞물림(심볼, 32px 이상). 2026-12-19 시안, 사용자 선택 전 확정 자산 아님. 선·면은 currentColor, 강조점은 시트론 #DCE04A 채움 + 차콜 #1F201C 고정 테두리. 구성은 design/assets/logo/README.md. A3 규칙 아님. 48 격자, 면 40(4~44) 모서리 반지름 8, 이음매 폭 4(가로 y=16·32, 세로 x=24), 이음점 (24,24) 반지름 4 + 테두리 1.5 -->
+<title>iaser 로고 후보 L5 ㄱㄴ 맞물림 — 심볼</title>
+<defs><mask id="L5m" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48"><rect width="48" height="48" fill="#fff"/><g fill="none" stroke="#000" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"><path d="M0 16H24V32H48"/></g></mask></defs><rect x="4" y="4" width="40" height="40" rx="8" fill="currentColor" mask="url(#L5m)"/><g><circle cx="24" cy="24" r="5.5" fill="#1F201C"/><circle cx="24" cy="24" r="4" fill="#DCE04A"/></g>
+</svg>

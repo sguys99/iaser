@@ -1,18 +1,30 @@
 // 시안 전체의 로고 교체 지점. 모든 시안은 <span class="logo" data-logo="symbol|horizontal" data-size="20"></span>만 쓰고
-// 로고 모양은 이 파일의 SYMBOL 하나로 바꾼다. 지금 값은 새 로고 선택 전 임시 표식이다(A3 재구성본은 2026-12-19 반려).
+// 로고 모양은 이 파일 하나로 바꾼다. 확정안: 3차 A 이음 타일(2026-12-19). 원본 SVG와 사용 규칙은 design/assets/logo/README.md.
+// 본체는 currentColor(= --logo-line), 오른쪽 아래 조각은 --logo-accent(밝은 테마 차콜, 어두운 테마 시트론)로 칠한다.
 (() => {
-  const TEMP = true; // 새 로고를 고르면 SYMBOL을 바꾸고 false로 둔다
-  const SYMBOL = (s) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" focusable="false">
-    <rect x="2.5" y="2.5" width="19" height="19" rx="4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/>
-    <circle cx="12" cy="12" r="2.5" fill="var(--brand-citron)" stroke="currentColor" stroke-width="1"/></svg>`;
+  const TEMP = false; // true면 접근성 이름을 '로고 자리(임시)'로 둔다
+  // 256 단위. [본체, 강조 조각]. 표준판은 25px 이상, 작은 판(16칸 격자, 홈 3칸)은 24px 이하.
+  const STD = ['M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z',
+    'M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z'];
+  const SMALL = ['M32 0H104A104 104 0 0 1 0 104V32A32 32 0 0 1 32 0ZM152 0H224A32 32 0 0 1 256 32V104A152 152 0 0 0 104 256H32A32 32 0 0 1 0 224V152A152 152 0 0 0 152 0Z',
+    'M152 256A104 104 0 0 1 256 152V224A32 32 0 0 1 224 256Z'];
+  // Pretendard SemiBold 윤곽선을 가로형 좌표(폭 828)에 구워 넣었다. 글꼴이 없어도 같게 보인다.
+  const WORD = 'M306.0 190.4L335.4 190.4L335.4 65.6L306.0 65.6ZM321.0 47.9C330.4 47.9 338.0 40.8 338.0 31.8C338.0 23.1 330.4 16.0 321.0 16.0C311.8 16.0 304.0 23.1 304.0 31.8C304.0 40.8 311.8 47.9 321.0 47.9ZM355.4 155.2C355.4 179.8 373.4 192.9 397.2 192.9C416.8 192.9 428.5 183.7 434.0 173.1L434.9 173.1L434.9 190.4L463.0 190.4L463.0 107.0C463.0 73.7 435.6 64.0 411.9 64.0C380.7 64.0 361.6 80.1 359.6 101.2L387.8 101.2C390.1 92.3 398.1 86.3 411.3 86.3C425.7 86.3 433.7 93.4 433.7 105.8L433.7 115.7C428.4 115.9 410.4 117.0 401.8 117.6C378.6 118.9 355.4 127.2 355.4 155.2ZM383.7 155.0C383.7 144.0 392.4 138.2 406.4 137.1L434.0 135.2L434.0 145.6C434.0 159.6 422.5 171.3 404.8 171.3C392.4 171.3 383.7 165.8 383.7 155.0ZM558.9 101.2L586.8 101.2C584.7 78.5 566.3 64.0 536.4 64.0C505.8 64.0 486.1 79.1 486.1 102.1C486.1 120.1 498.1 132.3 521.3 136.9L541.3 141.2C553.7 144.0 559.4 148.6 559.4 155.7C559.4 164.9 550.0 170.6 536.0 170.6C522.4 170.6 514.1 165.4 512.3 154.8L482.4 154.8C485.4 178.7 504.3 192.9 536.0 192.9C568.6 192.9 589.0 176.6 589.3 153.1C589.0 135.2 577.8 124.4 554.1 119.1L533.0 114.8C520.4 111.8 515.1 107.0 515.3 100.5C515.1 92.0 524.3 85.8 536.9 85.8C549.3 85.8 557.1 91.8 558.9 101.2ZM664.6 192.9C693.6 192.9 713.6 178.7 718.8 157.1L690.1 157.1C686.4 164.4 677.7 169.9 664.8 169.9C645.8 169.9 633.2 157.4 632.9 136.1L720.0 136.1L720.0 127.0C720.0 83.1 693.6 64.0 663.0 64.0C627.4 64.0 604.0 90.2 604.0 128.8C604.0 167.8 626.9 192.9 664.6 192.9ZM633.1 116.1C634.0 100.2 645.8 86.7 663.4 86.7C680.4 86.7 691.7 99.1 691.9 116.1ZM740.4 190.4L769.8 190.4L769.8 116.9C769.8 101.0 781.7 89.7 798.1 89.7C802.9 89.7 809.1 90.6 811.6 91.6L811.6 64.4C808.9 64.0 804.2 63.8 801.0 63.8C786.8 63.8 774.6 72.0 770.2 86.3L768.9 86.3L768.9 65.6L740.4 65.6Z';
+  const SYMBOL = (small) => {
+    const [body, accent] = small ? SMALL : STD;
+    return `<path fill="currentColor" d="${body}"/><path fill="var(--logo-accent)" d="${accent}"/>`;
+  };
   for (const el of document.querySelectorAll('[data-logo]')) {
     const size = Number(el.dataset.size || 20);
-    const label = TEMP ? 'iaser 로고 자리(임시)' : 'iaser';
+    const wide = el.dataset.logo === 'horizontal';
+    const small = size <= 24;
+    // 작은 판은 타일이 여백 없이 꽉 차므로 워드마크를 16 밀어 타일과의 간격(64)을 표준판과 같게 둔다.
+    const shift = small ? 16 : 0;
+    const w = wide ? 828 + shift : 256;
     el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', label);
-    el.style.cssText += ';display:inline-flex;align-items:center;gap:' + Math.round(size * 0.4) + 'px;color:var(--logo-line);line-height:1';
-    el.innerHTML = SYMBOL(size) + (el.dataset.logo === 'horizontal'
-      ? `<span style="font:var(--fw-bold) ${Math.round(size * 0.9)}px/1 var(--font-sans);color:var(--text);letter-spacing:-0.01em">iaser</span>`
-      : '');
+    el.setAttribute('aria-label', TEMP ? 'iaser 로고 자리(임시)' : 'iaser');
+    el.style.cssText += ';display:inline-flex;align-items:center;color:var(--logo-line);line-height:1';
+    el.innerHTML = `<svg viewBox="0 0 ${w} 256" width="${size * w / 256}" height="${size}" aria-hidden="true" focusable="false">`
+      + SYMBOL(small) + (wide ? `<path fill="currentColor" transform="translate(${shift} 0)" d="${WORD}"/>` : '') + '</svg>';
   }
 })();

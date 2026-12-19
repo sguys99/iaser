@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" role="img" aria-label="iaser">
+<!-- iaser 새 로고 후보 L4 이어달리기(작은 크기용, 16~24px). 2026-12-19 시안, 사용자 선택 전 확정 자산 아님. 선·면은 currentColor, 강조점은 시트론 #DCE04A 채움 + 차콜 #1F201C 고정 테두리. 구성은 design/assets/logo/README.md. 16 격자, 선 2, 앞 선 y=5(x 2~8), 다음 선 y=11(x 8~14), 이음점 (8,8) 반지름 1.5 + 테두리 1 -->
+<title>iaser 로고 후보 L4 이어달리기 — 작은 크기용</title>
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5H8"/><path d="M8 11H14"/></g><g><circle cx="8" cy="8" r="2.5" fill="#1F201C"/><circle cx="8" cy="8" r="1.5" fill="#DCE04A"/></g>
+</svg>

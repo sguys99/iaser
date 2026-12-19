@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="iaser">
+<!-- iaser 로고(3차 A 이음 타일, 2026-12-19 확정). 구성과 사용 규칙은 design/assets/logo/README.md. 작은 크기용 심볼, 14~24px. 16칸 격자, 홈 3칸. currentColor: 밝은 바탕 차콜 #1F201C. 인라인 SVG로 넣어야 색이 바뀐다 -->
+<title>iaser</title>
+<path class="logo-body" fill="currentColor" d="M32 0H104A104 104 0 0 1 0 104V32A32 32 0 0 1 32 0ZM152 0H224A32 32 0 0 1 256 32V104A152 152 0 0 0 104 256H32A32 32 0 0 1 0 224V152A152 152 0 0 0 152 0Z"/>
+<path class="logo-accent" fill="currentColor" d="M152 256A104 104 0 0 1 256 152V224A32 32 0 0 1 224 256Z"/>
+</svg>

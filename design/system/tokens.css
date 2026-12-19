@@ -46,6 +46,7 @@
   --danger: #B42318;      /* 되돌리기 어려운 동작과 실패에만. 낱말·표식에 덧붙이기만 한다 */
   --on-danger: #FBFBF8;
   --logo-line: var(--brand-charcoal);
+  --logo-accent: var(--brand-charcoal); /* 로고 오른쪽 아래 조각. 밝은 바탕은 차콜 단색 */
 
   --scrim: rgb(31 32 28 / 0.32);
   --shadow-float: 0 8px 24px rgb(31 32 28 / 0.10), 0 1px 2px rgb(31 32 28 / 0.08);
@@ -113,6 +114,7 @@
     --danger: #F97066;
     --on-danger: #161714;
     --logo-line: var(--brand-ivory);
+    --logo-accent: var(--brand-citron);
     --scrim: rgb(0 0 0 / 0.56);
     --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);
   }
@@ -136,6 +138,7 @@
   --danger: #F97066;
   --on-danger: #161714;
   --logo-line: var(--brand-ivory);
+  --logo-accent: var(--brand-citron);
   --scrim: rgb(0 0 0 / 0.56);
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);
 }

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="iaser">
+<!-- iaser 로고(3차 A 이음 타일, 2026-12-19 확정). 구성과 사용 규칙은 design/assets/logo/README.md. 어두운 바탕 색판: 아이보리, 오른쪽 아래 사분원판만 시트론 -->
+<title>iaser</title>
+<path class="logo-body" fill="#EFECE2" d="M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z"/>
+<path class="logo-accent" fill="#DCE04A" d="M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z"/>
+</svg>

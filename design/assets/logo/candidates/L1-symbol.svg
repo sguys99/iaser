@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="iaser">
+<!-- iaser 새 로고 후보 L1 노선도(심볼, 32px 이상). 2026-12-19 시안, 사용자 선택 전 확정 자산 아님. 선·면은 currentColor, 강조점은 시트론 #DCE04A 채움 + 차콜 #1F201C 고정 테두리. 구성은 design/assets/logo/README.md. A3 규칙 유지. 48 격자, 선 4(바깥 끝 네 곳은 평평하게 잘라 틀 밖으로 이어지는 듯 둔다), 원 중심 (10,38) 반지름 4.5, 분기점 (10,22)·(26,38), 갈래 간격 10, 가운데 끝점 (24,24), 강조점 반지름 1.6 + 차콜 테두리 0.9 -->
+<title>iaser 로고 후보 L1 노선도 — 심볼</title>
+<g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="butt" stroke-linejoin="round"><path d="M10 33.5V3"/><path d="M10 22L20 12V3"/><path d="M14.5 38H45"/><path d="M26 38L36 28H45"/><path d="M13.18 34.82L24 24"/><circle cx="10" cy="38" r="4.5"/></g><g><circle cx="10" cy="22" r="2.5" fill="#1F201C"/><circle cx="10" cy="22" r="1.6" fill="#DCE04A"/><circle cx="26" cy="38" r="2.5" fill="#1F201C"/><circle cx="26" cy="38" r="1.6" fill="#DCE04A"/><circle cx="24" cy="24" r="2.5" fill="#1F201C"/><circle cx="24" cy="24" r="1.6" fill="#DCE04A"/></g>
+</svg>
