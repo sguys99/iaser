@@ -119,7 +119,7 @@ window.IASER_SCENARIO = {
       logTail: ['FAIL  restoreMessages.test.ts > 다시 열어도 마지막 메시지를 한 번만 보여 준다', 'AssertionError: expected [ …(3) ] to have a length of 2 but got 3', 'Tests  1 failed | 11 passed (12)'],
       message: 'Mac에서 검사 원인을 해결하세요. 사본을 수정하면 새 버전으로 접수하세요.',
     },
-    authExpired: { accountId: 'a2', accountAlias: '클로드-검토', state: 'waiting', stateLabel: '인증 만료', code: 'AUTH_EXPIRED', at: '2026-12-18T14:47:20+09:00', macConnected: true, waitingSteps: [], message: '같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.' },
+    authExpired: { accountId: 'a2', accountAlias: '클로드-검토', state: 'waiting', stateLabel: '인증 만료', code: 'AUTH_EXPIRED', at: '2026-12-18T14:47:20+09:00', reloginAt: '2026-12-18T19:23:10+09:00', macConnected: true, waitingSteps: [], message: '같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.' },
     macDisconnected: { deviceId: 'm1', stateLabel: '연결 끊김', localLabel: '실행기 꺼짐', since: '2026-12-18T19:05:00+09:00', until: '2026-12-18T19:21:30+09:00', lastSeenAt: '2026-12-18T19:04:52+09:00', waitingSteps: ['T-1850-1'], message: 'Mac에서 실행기가 켜져 있는지 확인하세요. 다시 연결되면 대기 중인 작업을 재검사합니다.' },
     cancelPending: { stepId: 'T-1845-1', accountAlias: '코덱스-개발', state: 'cancel_pending', stateLabel: '취소 미확인', code: 'CANCEL_UNCONFIRMED', at: '2026-12-18T15:02:30+09:00', message: '중단 여부를 확인하고 있습니다. 실행기가 기존 세션을 조회합니다.' },
     costUnknown: { taskId: 'T-1846', text: '복원 성능을 재는 시험을 추가해 줘.', stepId: 'T-1846-1', accountAlias: '코덱스-개발', state: 'waiting', stateLabel: '비용 확인 필요', code: 'COST_UNKNOWN', at: '2026-12-18T15:20:12+09:00', approvalId: 'ap-1846-c', scope: '이번 실행 1회', expiresAt: '2026-12-18T15:50:00+09:00', message: '비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.' },
@@ -145,7 +145,7 @@ window.IASER_SCENARIO = {
   // v0.2: 버전 흐름은 이 셋뿐이다
   versions: [
     { id: 'h:7f3d2c1', at: '2026-12-18T14:09:52+09:00', note: '1회차, 검사 2건 통과, 검토 완료' },
-    { id: 'h:c52e8a9', at: '2026-12-18T15:05:20+09:00', note: 'T-1845 결과 미확인 뒤 사본 확인, restoreMessages.ts +1 −0, 검사·검토 없음' },
+    { id: 'h:c52e8a9', at: '2026-12-18T15:05:20+09:00', note: 'T-1845 결과 미확인 뒤 사본 확인, restoreMessages.ts +1 −0(15행 주석 // 같은 순번이 겹치면 나중에 온 서버 응답을 남긴다.), 검사·검토 없음' },
     { id: 'h:9c04b7e', at: '2026-12-18T19:25:58+09:00', note: 'T-1850 반영, 검사 통과. 1회차 대비 +7 −0, 직전 대비 +6 −0, 재검토 대상' },
   ],
   muse: { taskId: 'T-1843', approvalId: 'ap-1843-s', to: 'me@example.com', requestedAt: '2026-12-18T14:16:30+09:00', expiresAt: '2026-12-18T14:46:30+09:00', approvedAt: '2026-12-18T14:18:05+09:00', sentAt: '2026-12-18T14:18:09+09:00' },
@@ -175,6 +175,7 @@ window.IASER_SCENARIO = {
     { at: '2026-12-18T19:16:20+09:00', text: 'T-1851 대기 취소' },
     { at: '2026-12-18T19:21:30+09:00', text: '실행기 켜짐, 재연결' },
     { at: '2026-12-18T19:21:34+09:00', text: 'T-1850-1 실행' },
+    { at: '2026-12-18T19:23:10+09:00', text: '클로드-검토 다시 로그인(같은 로그인 주체 확인)' },
     { at: '2026-12-18T19:25:58+09:00', text: '검사 통과, 새 버전 h:9c04b7e' },
   ],
 };

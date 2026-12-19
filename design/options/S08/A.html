@@ -1,0 +1,1224 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S08 CLI A안 대화 중심</title>
+<meta name="description" content="iaser D02 S08 CLI A안 대화 중심. 같은 예시 자료로 상태, 도움말, 계정·작업 조회, 승인·거절, 결과·오류, 대기 취소, 기계 판독 출력을 40·80·120열 터미널에 그린다.">
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/ui.css">
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<header class="opt-head">
+  <div class="opt-row">
+    <div class="opt-title"><span class="logo" data-logo="horizontal" data-size="20"></span><h1>S08 CLI</h1><span class="t-2">A안 대화 중심</span></div>
+    <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html" aria-current="page">A안</a><a href="B.html">B안</a><a href="C.html">C안</a></nav>
+  </div>
+  <p class="opt-sum">첫 줄에 심볼과 워드마크를 두고, 그 아래 첫 줄에 Mac 연결과 확인할 것의 수를 씁니다. 결과는 시각과 계정 순서대로 문장으로 씁니다. 인수 없이 실행하면 확인할 것에 번호를 붙여 고르게 합니다. 승인과 거절은 터미널에서 한 질문에 y, n으로 고릅니다.</p>
+  <div class="opt-row">
+    <fieldset class="tt-switch"><legend>터미널 바탕</legend>
+      <label><input type="radio" name="tt" id="tt-auto" checked>페이지 따라</label>
+      <label><input type="radio" name="tt" id="tt-light">밝은</label>
+      <label><input type="radio" name="tt" id="tt-dark">어두운</label>
+      <label><input type="radio" name="tt" id="tt-plain">무색</label>
+    </fieldset>
+    <p class="opt-legend">줄 왼쪽 <span class="gut">err</span>는 표준 오류, <span class="gut">tty</span>는 터미널 장치(/dev/tty)에 직접 쓰고 받는 승인 블록과 질문, 표시 없는 줄은 표준 출력입니다. 밑줄은 사용자가 친 글자, 막대는 커서입니다. 한 열은 1ch, 한글은 2열입니다.</p>
+  </div>
+  <p class="opt-legend">장면 시각(2026-12-18 한국 시각): 검사 실패 11:27, 작업 조회 14:14, 인증 만료 14:48, 긴 이름 15:13, 승인 만료 15:50, 대기 취소 19:16:20, 나머지 15:21.</p>
+  <nav class="opt-states" aria-label="장면으로 이동"><a href="#s1">첫 실행과 상태</a><a href="#s2">도움말</a><a href="#s3">계정 조회</a><a href="#s4">작업 조회 T-1842</a><a href="#s5a">승인 ap-1846-c</a><a href="#s5b">거절 ap-1846-c</a><a href="#s5c">승인: 터미널 없음</a><a href="#s5d">승인: 답하는 사이 만료</a><a href="#s6a">결과: 검사 실패</a><a href="#s6b">오류: 인증 만료</a><a href="#s7">대기 취소 T-1851</a><a href="#s8a">기계 판독: --json</a><a href="#s8b">기계 판독: 파이프</a><a href="#s9a">긴 이름: 상태</a><a href="#s9b">긴 이름: 작업 조회 T-1849</a><a href="#s9c">긴 이름: 승인 블록</a><a href="#s10">세 바탕 대조</a><a href="#s11">모호 폭 2칸 터미널</a></nav>
+</header>
+<main class="frames">
+<section class="frame" id="s1" aria-labelledby="s1-h"><div class="frame-head"><h2 id="s1-h">첫 실행과 상태</h2><p>로고 줄(표준 오류) 아래 표준 출력 첫 줄에 Mac 연결과 확인할 것의 수를 쓰고, 할 일을 문장으로 씁니다. 번호를 고르면 그 항목을 이어서 보여 줍니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 복원 성능을 재는 시험을 추가해 줘.</span>
+<span class="l">    코덱스-개발이 실행 전에 비용을 확인하지 못했습니다. <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    15:50에 만료됩니다. 승인이나 거절: iaser approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">[2] 클로드-검토 인증이 14:47:20에 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">    같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">[3] T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">    병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">    없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">[4] T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">    15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">    Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호를 고르면 이어서 보여 줍니다. 끝내려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 복원 성능을 재는 시험을 추가해 줘.</span>
+<span class="l">    코덱스-개발이 실행 전에 비용을 확인하지 못했습니다. <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    15:50에 만료됩니다. 승인이나 거절: iaser approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">[2] 클로드-검토 인증이 14:47:20에 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">    같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">[3] T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">    병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">    없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">[4] T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">    15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">    Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호를 고르면 이어서 보여 줍니다. 끝내려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    코덱스-개발, 15:50 만료</span>
+<span class="l">    iaser approve ap-1846-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">◆ 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 ‖ 병합 보류</span>
+<span class="l">    ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 ■ 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s2" aria-labelledby="s2-h"><div class="frame-head"><h2 id="s2-h">도움말</h2><p>명령 없이 실행했을 때의 번호 고르기와, 승인은 터미널에서만 답한다는 규칙을 적습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser --help</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">여러 AI 코딩 계정에 맡긴 일을 같은 작업 ID로 이어서 확인합니다.</span>
+<span class="l"></span>
+<span class="l">사용법  iaser [명령] [ID] [옵션]</span>
+<span class="l"></span>
+<span class="l">명령 없이 실행하면 확인할 것을 번호와 함께 보여 주고 고르게 합니다. 파이프로</span>
+<span class="l">넘기면 번호와 질문 없이 목록만 씁니다.</span>
+<span class="l"></span>
+<span class="l">승인과 거절은 터미널(/dev/tty)에서 직접 답할 때만 합니다. 터미널이 없거나</span>
+<span class="l">--json이나 파이프로 실행하면 결정하지 않고 종료 코드 3으로 끝납니다. 질문을</span>
+<span class="l">건너뛰는 옵션은 없습니다.</span>
+<span class="l"></span>
+<span class="l">명령</span>
+<span class="l">  show &lt;작업 ID&gt;          대화 순서로 봅니다. --handoff를 붙이면 전달본까지</span>
+<span class="l">  show &lt;단계 ID&gt;          그 단계만</span>
+<span class="l">  accounts                계정과 연결 상태</span>
+<span class="l">  accounts test &lt;별칭&gt;    로그인 상태 확인</span>
+<span class="l">  accounts login &lt;별칭&gt;   같은 계정으로 다시 로그인</span>
+<span class="l">  approve &lt;승인 ID&gt;       승인 요청을 보고 승인(y)하거나 거절(n)</span>
+<span class="l">  cancel &lt;작업 ID&gt;        대기 중인 작업을 바로 취소</span>
+<span class="l">  new                     새 지시 쓰기</span>
+<span class="l">  new --from &lt;작업 ID&gt;    취소한 작업의 지시로 다시 요청</span>
+<span class="l"></span>
+<span class="l">옵션</span>
+<span class="l">  --json                  조회 결과를 JSON으로 씁니다. 로고와 색이 없습니다</span>
+<span class="l">  --color=never           색을 끕니다. NO_COLOR도 같습니다</span>
+<span class="l">  --ascii                 폭이 모호한 표식을 ASCII로 바꿉니다</span>
+<span class="l">  -h, --help              이 도움말</span>
+<span class="l"></span>
+<span class="l">종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser --help</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">여러 AI 코딩 계정에 맡긴 일을 같은 작업 ID로 이어서 확인합니다.</span>
+<span class="l"></span>
+<span class="l">사용법  iaser [명령] [ID] [옵션]</span>
+<span class="l"></span>
+<span class="l">명령 없이 실행하면 확인할 것을 번호와 함께 보여 주고 고르게 합니다. 파이프로</span>
+<span class="l">넘기면 번호와 질문 없이 목록만 씁니다.</span>
+<span class="l"></span>
+<span class="l">승인과 거절은 터미널(/dev/tty)에서 직접 답할 때만 합니다. 터미널이 없거나</span>
+<span class="l">--json이나 파이프로 실행하면 결정하지 않고 종료 코드 3으로 끝납니다. 질문을</span>
+<span class="l">건너뛰는 옵션은 없습니다.</span>
+<span class="l"></span>
+<span class="l">명령</span>
+<span class="l">  show &lt;작업 ID&gt;          대화 순서로 봅니다. --handoff를 붙이면 전달본까지</span>
+<span class="l">  show &lt;단계 ID&gt;          그 단계만</span>
+<span class="l">  accounts                계정과 연결 상태</span>
+<span class="l">  accounts test &lt;별칭&gt;    로그인 상태 확인</span>
+<span class="l">  accounts login &lt;별칭&gt;   같은 계정으로 다시 로그인</span>
+<span class="l">  approve &lt;승인 ID&gt;       승인 요청을 보고 승인(y)하거나 거절(n)</span>
+<span class="l">  cancel &lt;작업 ID&gt;        대기 중인 작업을 바로 취소</span>
+<span class="l">  new                     새 지시 쓰기</span>
+<span class="l">  new --from &lt;작업 ID&gt;    취소한 작업의 지시로 다시 요청</span>
+<span class="l"></span>
+<span class="l">옵션</span>
+<span class="l">  --json                  조회 결과를 JSON으로 씁니다. 로고와 색이 없습니다</span>
+<span class="l">  --color=never           색을 끕니다. NO_COLOR도 같습니다</span>
+<span class="l">  --ascii                 폭이 모호한 표식을 ASCII로 바꿉니다</span>
+<span class="l">  -h, --help              이 도움말</span>
+<span class="l"></span>
+<span class="l">종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser --help</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">여러 AI 코딩 계정에 맡긴 일을 같은 작업</span>
+<span class="l">ID로 이어서 확인합니다.</span>
+<span class="l"></span>
+<span class="l">사용법  iaser [명령] [ID] [옵션]</span>
+<span class="l"></span>
+<span class="l">명령 없이 실행하면 확인할 것을 번호와</span>
+<span class="l">함께 보여 주고 고르게 합니다. 파이프로</span>
+<span class="l">넘기면 번호와 질문 없이 목록만 씁니다.</span>
+<span class="l"></span>
+<span class="l">승인과 거절은 터미널(/dev/tty)에서 직접</span>
+<span class="l">답할 때만 합니다. 터미널이 없거나</span>
+<span class="l">--json이나 파이프로 실행하면 결정하지</span>
+<span class="l">않고 종료 코드 3으로 끝납니다. 질문을</span>
+<span class="l">건너뛰는 옵션은 없습니다.</span>
+<span class="l"></span>
+<span class="l">명령</span>
+<span class="l">  show &lt;작업 ID&gt;</span>
+<span class="l">      대화 순서로 봅니다. --handoff를</span>
+<span class="l">      붙이면 전달본까지</span>
+<span class="l">  show &lt;단계 ID&gt;</span>
+<span class="l">      그 단계만</span>
+<span class="l">  accounts</span>
+<span class="l">      계정과 연결 상태</span>
+<span class="l">  accounts test &lt;별칭&gt;</span>
+<span class="l">      로그인 상태 확인</span>
+<span class="l">  accounts login &lt;별칭&gt;</span>
+<span class="l">      같은 계정으로 다시 로그인</span>
+<span class="l">  approve &lt;승인 ID&gt;</span>
+<span class="l">      승인 요청을 보고 승인(y)하거나</span>
+<span class="l">      거절(n)</span>
+<span class="l">  cancel &lt;작업 ID&gt;</span>
+<span class="l">      대기 중인 작업을 바로 취소</span>
+<span class="l">  new</span>
+<span class="l">      새 지시 쓰기</span>
+<span class="l">  new --from &lt;작업 ID&gt;</span>
+<span class="l">      취소한 작업의 지시로 다시 요청</span>
+<span class="l"></span>
+<span class="l">옵션</span>
+<span class="l">  --json</span>
+<span class="l">      조회 결과를 JSON으로 씁니다.</span>
+<span class="l">      로고와 색이 없습니다</span>
+<span class="l">  --color=never</span>
+<span class="l">      색을 끕니다. NO_COLOR도 같습니다</span>
+<span class="l">  --ascii</span>
+<span class="l">      폭이 모호한 표식을 ASCII로</span>
+<span class="l">      바꿉니다</span>
+<span class="l">  -h, --help</span>
+<span class="l">      이 도움말</span>
+<span class="l"></span>
+<span class="l">종료 코드  0 성공, 1 요청 실패, 2 사용법</span>
+<span class="l">           오류, 3 조치 필요, 4 연결</span>
+<span class="l">           오류</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s3" aria-labelledby="s3-h"><div class="frame-head"><h2 id="s3-h">계정 조회</h2><p>계정마다 표기 한 줄과 상태 문장을 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser accounts</span>
+<span class="l">코덱스-개발 Codex [쓰기] 이 Mac 구독 포함</span>
+<span class="l">  ✓ 연결됨. 자동 인계 가능.</span>
+<span class="l"></span>
+<span class="l">클로드-검토 Claude Code [읽기 전용] 이 Mac 구독 포함</span>
+<span class="l">  14:47:20에 인증이 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">  같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser accounts</span>
+<span class="l">코덱스-개발 Codex [쓰기] 이 Mac 구독 포함</span>
+<span class="l">  ✓ 연결됨. 자동 인계 가능.</span>
+<span class="l"></span>
+<span class="l">클로드-검토 Claude Code [읽기 전용] 이 Mac 구독 포함</span>
+<span class="l">  14:47:20에 인증이 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">  같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser accounts</span>
+<span class="l">코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l">  구독 포함</span>
+<span class="l">  ✓ 연결됨. 자동 인계 가능.</span>
+<span class="l"></span>
+<span class="l">클로드-검토 Claude Code [읽기 전용]</span>
+<span class="l">  이 Mac 구독 포함</span>
+<span class="l">  14:47:20에 인증이 만료됐습니다.</span>
+<span class="l">  <b class="b">◆ 인증 만료</b></span>
+<span class="l">  같은 계정으로 다시 로그인하세요.</span>
+<span class="l">  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s4" aria-labelledby="s4-h"><div class="frame-head"><h2 id="s4-h">작업 조회 T-1842</h2><p>대화 순서대로 지시, 코덱스-개발 응답, 인계 기록, 검토, 병합 승인을 씁니다. 파일 목록은 --handoff로 펼칩니다(이 범위에서는 그리지 않음).</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l">T-1842 메시지 중복 수정, 작업창 w1, 버전 h:7f3d2c1</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:02:11</span> 지시, 웹에서 접수</span>
+<span class="l">  @코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</span>
+<span class="l">  테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:05</span> 코덱스-개발 Codex [쓰기] ✓ 완료</span>
+<span class="l">  복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만</span>
+<span class="l">  남겼습니다. 검사 2건 통과(14:09:52).</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:07</span> 코덱스-개발 -&gt; 클로드-검토 / 변경 파일 2개 / 검토 대기</span>
+<span class="l">  전달본과 파일 목록: iaser show T-1842 --handoff</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 클로드-검토 Claude Code [읽기 전용] ✓ 검토 완료</span>
+<span class="l">  수정 방향이 맞습니다. 병합을 막을 문제는 없습니다. 의견 2건, 차단 0건.</span>
+<span class="l">  의견 보기: iaser show T-1842-2</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 병합 승인 요청 ap-1842-m <b class="b">◆ 승인 필요</b></span>
+<span class="l">  main h:7f3d2c1, 15:10 만료. 승인 전까지 병합을 보류합니다. ‖ 병합 보류</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l">T-1842 메시지 중복 수정, 작업창 w1, 버전 h:7f3d2c1</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:02:11</span> 지시, 웹에서 접수</span>
+<span class="l">  @코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</span>
+<span class="l">  테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:05</span> 코덱스-개발 Codex [쓰기] ✓ 완료</span>
+<span class="l">  복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만</span>
+<span class="l">  남겼습니다. 검사 2건 통과(14:09:52).</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:07</span> 코덱스-개발 -&gt; 클로드-검토 / 변경 파일 2개 / 검토 대기</span>
+<span class="l">  전달본과 파일 목록: iaser show T-1842 --handoff</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 클로드-검토 Claude Code [읽기 전용] ✓ 검토 완료</span>
+<span class="l">  수정 방향이 맞습니다. 병합을 막을 문제는 없습니다. 의견 2건, 차단 0건.</span>
+<span class="l">  의견 보기: iaser show T-1842-2</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 병합 승인 요청 ap-1842-m <b class="b">◆ 승인 필요</b></span>
+<span class="l">  main h:7f3d2c1, 15:10 만료. 승인 전까지 병합을 보류합니다. ‖ 병합 보류</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l">T-1842 메시지 중복 수정, 작업창 w1, 버전</span>
+<span class="l">h:7f3d2c1</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:02:11</span> 지시, 웹에서 접수</span>
+<span class="l">  @코덱스-개발 작업창을 다시 열면 마지막</span>
+<span class="l">  메시지가 두 번 보이는 문제를 고쳐 줘.</span>
+<span class="l">  테스트를 통과하면 @클로드-검토에</span>
+<span class="l">  변경분을 넘겨줘. 병합은 보류해.</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:05</span> 코덱스-개발 Codex [쓰기] ✓ 완료</span>
+<span class="l">  복원할 때 캐시와 서버 응답을 순번</span>
+<span class="l">  기준으로 합쳐 같은 메시지를 한 번만</span>
+<span class="l">  남겼습니다. 검사 2건 통과(14:09:52).</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:10:07</span> 코덱스-개발 -&gt; 클로드-검토 /</span>
+<span class="l">  변경 파일 2개 / 검토 대기</span>
+<span class="l">  전달본과 파일 목록:</span>
+<span class="l">  iaser show T-1842 --handoff</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 클로드-검토 Claude Code</span>
+<span class="l">  [읽기 전용] ✓ 검토 완료</span>
+<span class="l">  수정 방향이 맞습니다. 병합을 막을</span>
+<span class="l">  문제는 없습니다. 의견 2건, 차단 0건.</span>
+<span class="l">  의견 보기: iaser show T-1842-2</span>
+<span class="l"></span>
+<span class="l"><span class="d">14:13:40</span> 병합 승인 요청 ap-1842-m</span>
+<span class="l">  <b class="b">◆ 승인 필요</b></span>
+<span class="l">  main h:7f3d2c1, 15:10 만료. 승인</span>
+<span class="l">  전까지 병합을 보류합니다. ‖ 병합 보류</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s5a" aria-labelledby="s5a-h"><div class="frame-head"><h2 id="s5a-h">승인 ap-1846-c</h2><p>승인 블록과 질문은 터미널 장치(/dev/tty)에 쓰고 거기서 답을 받습니다. 한 질문에서 y(실행 승인), n(거절), Enter(나중에) 중에 고릅니다. 결과(승인 ID, 단계, 버전, 결과 낱말)만 표준 출력으로 갑니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ✓ 승인됨</span>
+<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ✓ 승인됨</span>
+<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
+<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s5b" aria-labelledby="s5b-h"><div class="frame-head"><h2 id="s5b-h">거절 ap-1846-c</h2><p>같은 질문에서 n을 고릅니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">n</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 거절됨</span>
+<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">n</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 거절됨</span>
+<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">n</span></span>
+<span class="l">ap-1846-c  T-1846-1  ■ 거절됨</span>
+<span class="l">  h:c52e8a9. T-1846-1을 호출 없이</span>
+<span class="l">  종료했습니다. 작업 사본은</span>
+<span class="l">  그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s5c" aria-labelledby="s5c-h"><div class="frame-head"><h2 id="s5c-h">승인: 터미널 없음</h2><p>세 안 공통 규칙. 에이전트나 스크립트처럼 제어 터미널이 없는 곳에서 실행하면 블록도 질문도 띄우지 않고, 결정하지 않은 채 종료 코드 3으로 끝냅니다. 표준 출력에는 승인 ID와 지금 상태만 씁니다. 질문을 건너뛰는 옵션은 없습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  15:50에 만료됩니다.</span>
+<span class="l e e1">결정하지 않았습니다. 승인과 거절은 터미널에서 사람이 직접 답할 때만 합니다.</span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  15:50에 만료됩니다.</span>
+<span class="l e e1">결정하지 않았습니다. 승인과 거절은 터미널에서 사람이 직접 답할 때만 합니다.</span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  h:c52e8a9. 15:50에 만료됩니다.</span>
+<span class="l e e1">결정하지 않았습니다. 승인과 거절은</span>
+<span class="l e">터미널에서 사람이 직접 답할 때만 합니다.</span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure></div></div></section>
+<section class="frame" id="s5d" aria-labelledby="s5d-h"><div class="frame-head"><h2 id="s5d-h">승인: 답하는 사이 만료</h2><p>세 안 공통 규칙. 15:49:40에 블록을 띄우고 15:50:05에 y를 친 경우입니다(예시 자료에서 ap-1846-c는 승인되지 않고 15:50에 만료). 화면에 보인 승인 ID·대상 버전·만료가 지금과 다르면 결정하지 않고 종료 코드 1로 끝냅니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 만료됨</span>
+<span class="l">  결정 없이 만료됐습니다.</span>
+<span class="l e e1">15:50에 만료돼 결정하지 않았습니다. 화면에 보인 승인 ID, 대상 버전, 만료가</span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 구독 포함</span>
+<span class="l t">  만료       15:50</span>
+<span class="l t">  요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 만료됨</span>
+<span class="l">  결정 없이 만료됐습니다.</span>
+<span class="l e e1">15:50에 만료돼 결정하지 않았습니다. 화면에 보인 승인 ID, 대상 버전, 만료가</span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  ■ 만료됨</span>
+<span class="l">  h:c52e8a9. 결정 없이 만료됐습니다.</span>
+<span class="l e e1">15:50에 만료돼 결정하지 않았습니다.</span>
+<span class="l e">화면에 보인 승인 ID, 대상 버전, 만료가</span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure></div></div></section>
+<section class="frame" id="s6a" aria-labelledby="s6a-h"><div class="frame-head"><h2 id="s6a-h">결과: 검사 실패</h2><p>조회는 성공했으므로 종료 코드는 0입니다. 작업의 결과(실패)는 표준 출력, 복구 안내는 표준 오류로 보냅니다. 로그 원문은 터미널이 그대로 접어 넘깁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1839-1</span>
+<span class="l"><span class="d">11:26:44</span> 코덱스-개발 Codex [쓰기] ✕ 검사 실패</span>
+<span class="l">  pnpm test reopen 종료 코드 1. 11건 통과, 1건 실패, 3.91초.</span>
+<span class="l">  로그 끝 3줄</span>
+<span class="l">    FAIL  restoreMessages.test.ts &gt; 다시 열어도 마지막 메시지를 한 번만 보여 준다</span>
+<span class="l">    AssertionError: expected [ …(3) ] to have a length of 2 but got 3</span>
+<span class="l">    Tests  1 failed | 11 passed (12)</span>
+<span class="l e e1">CHECK_FAILED: Mac에서 검사 원인을 해결하세요. 사본을 수정하면 새 버전으로</span>
+<span class="l e">접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1839-1</span>
+<span class="l"><span class="d">11:26:44</span> 코덱스-개발 Codex [쓰기] ✕ 검사 실패</span>
+<span class="l">  pnpm test reopen 종료 코드 1. 11건 통과, 1건 실패, 3.91초.</span>
+<span class="l">  로그 끝 3줄</span>
+<span class="l">    FAIL  restoreMessages.test.ts &gt; 다시 열어도 마지막 메시지를 한 번만 보여 준</span>
+<span class="l">다</span>
+<span class="l">    AssertionError: expected [ …(3) ] to have a length of 2 but got 3</span>
+<span class="l">    Tests  1 failed | 11 passed (12)</span>
+<span class="l e e1">CHECK_FAILED: Mac에서 검사 원인을 해결하세요. 사본을 수정하면 새 버전으로</span>
+<span class="l e">접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1839-1</span>
+<span class="l"><span class="d">11:26:44</span> 코덱스-개발 Codex [쓰기]</span>
+<span class="l">  ✕ 검사 실패</span>
+<span class="l">  pnpm test reopen 종료 코드 1. 11건</span>
+<span class="l">  통과, 1건 실패, 3.91초.</span>
+<span class="l">  로그 끝 3줄</span>
+<span class="l">    FAIL  restoreMessages.test.ts &gt; 다시</span>
+<span class="l"> 열어도 마지막 메시지를 한 번만 보여 준</span>
+<span class="l">다</span>
+<span class="l">    AssertionError: expected [ …(3) ] to</span>
+<span class="l"> have a length of 2 but got 3</span>
+<span class="l">    Tests  1 failed | 11 passed (12)</span>
+<span class="l e e1">CHECK_FAILED: Mac에서 검사 원인을</span>
+<span class="l e">해결하세요. 사본을 수정하면 새 버전으로</span>
+<span class="l e">접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure></div></div></section>
+<section class="frame" id="s6b" aria-labelledby="s6b-h"><div class="frame-head"><h2 id="s6b-h">오류: 인증 만료</h2><p>오류는 모두 표준 오류로 보내고 표준 출력은 비웁니다. 재인증 장면이라 가린 로그인 식별자를 보여 줍니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
+<span class="l e e1">클로드-검토 Claude Code [읽기 전용]의 인증이 14:47:20에 만료됐습니다.</span>
+<span class="l e"><b class="b">◆ 인증 만료</b> AUTH_EXPIRED</span>
+<span class="l e">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
+<span class="l e">로그인 계정은 r***@example.com입니다. 지금 기다리는 단계는 없고, 이 계정에</span>
+<span class="l e">보내는 다음 단계부터 대기합니다.</span>
+<span class="l e">다시 로그인: iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
+<span class="l e e1">클로드-검토 Claude Code [읽기 전용]의 인증이 14:47:20에 만료됐습니다.</span>
+<span class="l e"><b class="b">◆ 인증 만료</b> AUTH_EXPIRED</span>
+<span class="l e">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
+<span class="l e">로그인 계정은 r***@example.com입니다. 지금 기다리는 단계는 없고, 이 계정에</span>
+<span class="l e">보내는 다음 단계부터 대기합니다.</span>
+<span class="l e">다시 로그인: iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
+<span class="l e e1">클로드-검토 Claude Code [읽기 전용]의</span>
+<span class="l e">인증이 14:47:20에 만료됐습니다.</span>
+<span class="l e"><b class="b">◆ 인증 만료</b> AUTH_EXPIRED</span>
+<span class="l e">같은 계정으로 다시 로그인하세요.</span>
+<span class="l e">실행기가 로그인 주체를 대조합니다.</span>
+<span class="l e">로그인 계정은 r***@example.com입니다.</span>
+<span class="l e">지금 기다리는 단계는 없고, 이 계정에</span>
+<span class="l e">보내는 다음 단계부터 대기합니다.</span>
+<span class="l e">다시 로그인:</span>
+<span class="l e">iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure></div></div></section>
+<section class="frame" id="s7" aria-labelledby="s7-h"><div class="frame-head"><h2 id="s7-h">대기 취소 T-1851</h2><p>확인 없이 바로 취소하고, 같은 지시로 다시 요청하는 명령을 한 줄로 안내합니다(새 작업으로 접수). 이 안내는 취소한 작업에만 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l">T-1851 대기를 취소했습니다. ■ 취소됨</span>
+<span class="l">  지시: 작업창 복원 로그를 정리해 줘.</span>
+<span class="l">  받는 계정: 코덱스-개발 Codex [쓰기]. 취소 전에는 Mac 연결 대기였습니다.</span>
+<span class="l e e1">같은 지시로 다시 요청(새 작업으로 접수): iaser new --from T-1851</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l">T-1851 대기를 취소했습니다. ■ 취소됨</span>
+<span class="l">  지시: 작업창 복원 로그를 정리해 줘.</span>
+<span class="l">  받는 계정: 코덱스-개발 Codex [쓰기]. 취소 전에는 Mac 연결 대기였습니다.</span>
+<span class="l e e1">같은 지시로 다시 요청(새 작업으로 접수): iaser new --from T-1851</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l">T-1851 대기를 취소했습니다. ■ 취소됨</span>
+<span class="l">  지시: 작업창 복원 로그를 정리해 줘.</span>
+<span class="l">  받는 계정: 코덱스-개발 Codex [쓰기].</span>
+<span class="l">  취소 전에는 Mac 연결 대기였습니다.</span>
+<span class="l e e1">같은 지시로 다시 요청(새 작업으로 접수):</span>
+<span class="l e">iaser new --from T-1851</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s8a" aria-labelledby="s8a-h"><div class="frame-head"><h2 id="s8a-h">기계 판독: --json</h2><p>세 안 공통. 상태(작업, 대기 승인, 계정)와 승인 시도를 JSON으로 씁니다. 로고, 색, 질문, 안내 문장이 없습니다. approve에 --json을 붙이면 결정하지 않고 종료 코드 3으로 끝냅니다. 시각은 UTC, 열거 값은 영어 고정 낱말입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>--json</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser --json</span>
+<span class="l">{</span>
+<span class="l">  "project": {</span>
+<span class="l">    "name": "iaser",</span>
+<span class="l">    "path": "~/work/iaser",</span>
+<span class="l">    "base": "main",</span>
+<span class="l">    "commit": "a41c9e2"</span>
+<span class="l">  },</span>
+<span class="l">  "mac": {</span>
+<span class="l">    "name": "작업용 Mac",</span>
+<span class="l">    "runner": "0.1.0",</span>
+<span class="l">    "connection": "connected"</span>
+<span class="l">  },</span>
+<span class="l">  "tasks": [</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1846",</span>
+<span class="l">      "stepId": "T-1846-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "waiting",</span>
+<span class="l">      "code": "COST_UNKNOWN",</span>
+<span class="l">      "pendingApproval": {</span>
+<span class="l">        "approvalId": "ap-1846-c",</span>
+<span class="l">        "kind": "cost",</span>
+<span class="l">        "cost": "unknown",</span>
+<span class="l">        "target": "h:c52e8a9",</span>
+<span class="l">        "expiresAt": "2026-12-18T06:50:00Z"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1842",</span>
+<span class="l">      "step": "merge",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "succeeded",</span>
+<span class="l">      "merge": "held",</span>
+<span class="l">      "lastApproval": {</span>
+<span class="l">        "approvalId": "ap-1842-m",</span>
+<span class="l">        "kind": "merge",</span>
+<span class="l">        "state": "discarded",</span>
+<span class="l">        "reason": "target_changed"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1845",</span>
+<span class="l">      "stepId": "T-1845-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "closed_unknown",</span>
+<span class="l">      "code": "RESULT_UNKNOWN"</span>
+<span class="l">    }</span>
+<span class="l">  ],</span>
+<span class="l">  "accounts": [</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "코덱스-개발",</span>
+<span class="l">      "provider": "codex",</span>
+<span class="l">      "mode": "write",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "valid"</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "클로드-검토",</span>
+<span class="l">      "provider": "claude-code",</span>
+<span class="l">      "mode": "read-only",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "expired",</span>
+<span class="l">      "code": "AUTH_EXPIRED",</span>
+<span class="l">      "authExpiredAt": "2026-12-18T05:47:20Z"</span>
+<span class="l">    }</span>
+<span class="l">  ]</span>
+<span class="l">}</span>
+<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l">{</span>
+<span class="l">  "approvalId": "ap-1846-c",</span>
+<span class="l">  "stepId": "T-1846-1",</span>
+<span class="l">  "decision": null,</span>
+<span class="l">  "state": "waiting",</span>
+<span class="l">  "code": "COST_UNKNOWN",</span>
+<span class="l">  "reason": "tty_required",</span>
+<span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
+<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>--json</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser --json</span>
+<span class="l">{</span>
+<span class="l">  "project": {</span>
+<span class="l">    "name": "iaser",</span>
+<span class="l">    "path": "~/work/iaser",</span>
+<span class="l">    "base": "main",</span>
+<span class="l">    "commit": "a41c9e2"</span>
+<span class="l">  },</span>
+<span class="l">  "mac": {</span>
+<span class="l">    "name": "작업용 Mac",</span>
+<span class="l">    "runner": "0.1.0",</span>
+<span class="l">    "connection": "connected"</span>
+<span class="l">  },</span>
+<span class="l">  "tasks": [</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1846",</span>
+<span class="l">      "stepId": "T-1846-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "waiting",</span>
+<span class="l">      "code": "COST_UNKNOWN",</span>
+<span class="l">      "pendingApproval": {</span>
+<span class="l">        "approvalId": "ap-1846-c",</span>
+<span class="l">        "kind": "cost",</span>
+<span class="l">        "cost": "unknown",</span>
+<span class="l">        "target": "h:c52e8a9",</span>
+<span class="l">        "expiresAt": "2026-12-18T06:50:00Z"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1842",</span>
+<span class="l">      "step": "merge",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "succeeded",</span>
+<span class="l">      "merge": "held",</span>
+<span class="l">      "lastApproval": {</span>
+<span class="l">        "approvalId": "ap-1842-m",</span>
+<span class="l">        "kind": "merge",</span>
+<span class="l">        "state": "discarded",</span>
+<span class="l">        "reason": "target_changed"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1845",</span>
+<span class="l">      "stepId": "T-1845-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "closed_unknown",</span>
+<span class="l">      "code": "RESULT_UNKNOWN"</span>
+<span class="l">    }</span>
+<span class="l">  ],</span>
+<span class="l">  "accounts": [</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "코덱스-개발",</span>
+<span class="l">      "provider": "codex",</span>
+<span class="l">      "mode": "write",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "valid"</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "클로드-검토",</span>
+<span class="l">      "provider": "claude-code",</span>
+<span class="l">      "mode": "read-only",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "expired",</span>
+<span class="l">      "code": "AUTH_EXPIRED",</span>
+<span class="l">      "authExpiredAt": "2026-12-18T05:47:20Z"</span>
+<span class="l">    }</span>
+<span class="l">  ]</span>
+<span class="l">}</span>
+<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l">{</span>
+<span class="l">  "approvalId": "ap-1846-c",</span>
+<span class="l">  "stepId": "T-1846-1",</span>
+<span class="l">  "decision": null,</span>
+<span class="l">  "state": "waiting",</span>
+<span class="l">  "code": "COST_UNKNOWN",</span>
+<span class="l">  "reason": "tty_required",</span>
+<span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
+<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>--json</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser --json</span>
+<span class="l">{</span>
+<span class="l">  "project": {</span>
+<span class="l">    "name": "iaser",</span>
+<span class="l">    "path": "~/work/iaser",</span>
+<span class="l">    "base": "main",</span>
+<span class="l">    "commit": "a41c9e2"</span>
+<span class="l">  },</span>
+<span class="l">  "mac": {</span>
+<span class="l">    "name": "작업용 Mac",</span>
+<span class="l">    "runner": "0.1.0",</span>
+<span class="l">    "connection": "connected"</span>
+<span class="l">  },</span>
+<span class="l">  "tasks": [</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1846",</span>
+<span class="l">      "stepId": "T-1846-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "waiting",</span>
+<span class="l">      "code": "COST_UNKNOWN",</span>
+<span class="l">      "pendingApproval": {</span>
+<span class="l">        "approvalId": "ap-1846-c",</span>
+<span class="l">        "kind": "cost",</span>
+<span class="l">        "cost": "unknown",</span>
+<span class="l">        "target": "h:c52e8a9",</span>
+<span class="l">        "expiresAt": "2026-12-18T06:50:0</span>
+<span class="l">0Z"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1842",</span>
+<span class="l">      "step": "merge",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "succeeded",</span>
+<span class="l">      "merge": "held",</span>
+<span class="l">      "lastApproval": {</span>
+<span class="l">        "approvalId": "ap-1842-m",</span>
+<span class="l">        "kind": "merge",</span>
+<span class="l">        "state": "discarded",</span>
+<span class="l">        "reason": "target_changed"</span>
+<span class="l">      }</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "taskId": "T-1845",</span>
+<span class="l">      "stepId": "T-1845-1",</span>
+<span class="l">      "step": "edit",</span>
+<span class="l">      "account": "코덱스-개발",</span>
+<span class="l">      "state": "closed_unknown",</span>
+<span class="l">      "code": "RESULT_UNKNOWN"</span>
+<span class="l">    }</span>
+<span class="l">  ],</span>
+<span class="l">  "accounts": [</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "코덱스-개발",</span>
+<span class="l">      "provider": "codex",</span>
+<span class="l">      "mode": "write",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "valid"</span>
+<span class="l">    },</span>
+<span class="l">    {</span>
+<span class="l">      "alias": "클로드-검토",</span>
+<span class="l">      "provider": "claude-code",</span>
+<span class="l">      "mode": "read-only",</span>
+<span class="l">      "location": "this-mac",</span>
+<span class="l">      "billing": "included",</span>
+<span class="l">      "connection": "connected",</span>
+<span class="l">      "auth": "expired",</span>
+<span class="l">      "code": "AUTH_EXPIRED",</span>
+<span class="l">      "authExpiredAt": "2026-12-18T05:47</span>
+<span class="l">:20Z"</span>
+<span class="l">    }</span>
+<span class="l">  ]</span>
+<span class="l">}</span>
+<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l">{</span>
+<span class="l">  "approvalId": "ap-1846-c",</span>
+<span class="l">  "stepId": "T-1846-1",</span>
+<span class="l">  "decision": null,</span>
+<span class="l">  "state": "waiting",</span>
+<span class="l">  "code": "COST_UNKNOWN",</span>
+<span class="l">  "reason": "tty_required",</span>
+<span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
+<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure></div></div></section>
+<section class="frame" id="s8b" aria-labelledby="s8b-h"><div class="frame-head"><h2 id="s8b-h">기계 판독: 파이프</h2><p>표준 출력이 터미널이 아니면 로고 줄, 질문, 안내를 빼고 ANSI 장식 없이 씁니다. 꼴은 터미널 폭과 관계없이 80열 꼴로 고정하고 접거나 말줄임하지 않습니다. 화면에서는 터미널이 긴 줄을 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser | cat</span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">T-1846 복원 성능을 재는 시험을 추가해 줘.</span>
+<span class="l">  코덱스-개발이 실행 전에 비용을 확인하지 못했습니다. ◆ 비용 확인 필요</span>
+<span class="l">  15:50에 만료됩니다. 승인이나 거절: iaser approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">클로드-검토 인증이 14:47:20에 만료됐습니다. ◆ 인증 만료</span>
+<span class="l">  같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">  15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이 없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">  15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">  Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser | cat</span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">T-1846 복원 성능을 재는 시험을 추가해 줘.</span>
+<span class="l">  코덱스-개발이 실행 전에 비용을 확인하지 못했습니다. ◆ 비용 확인 필요</span>
+<span class="l">  15:50에 만료됩니다. 승인이나 거절: iaser approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">클로드-검토 인증이 14:47:20에 만료됐습니다. ◆ 인증 만료</span>
+<span class="l">  같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">  15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이 없</span>
+<span class="l">어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">  15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">  Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser | cat</span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필</span>
+<span class="l">요 2건).</span>
+<span class="l"></span>
+<span class="l">T-1846 복원 성능을 재는 시험을 추가해 줘</span>
+<span class="l">.</span>
+<span class="l">  코덱스-개발이 실행 전에 비용을 확인하</span>
+<span class="l">지 못했습니다. ◆ 비용 확인 필요</span>
+<span class="l">  15:50에 만료됩니다. 승인이나 거절: ias</span>
+<span class="l">er approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">클로드-검토 인증이 14:47:20에 만료됐습니</span>
+<span class="l">다. ◆ 인증 만료</span>
+<span class="l">  같은 계정으로 다시 로그인하세요. iaser</span>
+<span class="l"> accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">T-1842 메시지 중복 수정은 병합을 보류하</span>
+<span class="l">고 있습니다. ‖ 병합 보류</span>
+<span class="l">  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜</span>
+<span class="l">)</span>
+<span class="l">  15:05:20 작업 사본이 h:c52e8a9로 바뀌</span>
+<span class="l">었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">T-1845-1은 결과를 확인하지 못하고 15:03:</span>
+<span class="l">40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">  15:05:20 작업 사본 h:c52e8a9에 restore</span>
+<span class="l">Messages.ts +1 -0이 있습니다.</span>
+<span class="l">  Mac에서 확인한 뒤 필요하면 새 지시를</span>
+<span class="l">쓰세요. iaser new</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s9a" aria-labelledby="s9a-h"><div class="frame-head"><h2 id="s9a-h">긴 이름: 상태</h2><p>15:13 상태에 긴 Claude 별칭(T-1849-1, 비용 확인 필요)을 넣었습니다. 별칭은 말줄임하지 않고 하이픈에서 줄을 바꿉니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">[1] T-1849 복원 시험 파일을 점검해 줘.</span>
+<span class="l">    T-1849-1 클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l">    [읽기 전용] <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    실행 전에 비용을 확인하지 못했습니다. 15:42:30에 만료됩니다.</span>
+<span class="l">    승인이나 거절: iaser approve ap-1849-c</span>
+<span class="l"></span>
+<span class="l">[2] 클로드-검토 인증이 14:47:20에 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">    같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">[3] T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">    병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">    없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">[4] T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">    15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">    Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호를 고르면 이어서 보여 줍니다. 끝내려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">[1] T-1849 복원 시험 파일을 점검해 줘.</span>
+<span class="l">    T-1849-1 클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l">    [읽기 전용] <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    실행 전에 비용을 확인하지 못했습니다. 15:42:30에 만료됩니다.</span>
+<span class="l">    승인이나 거절: iaser approve ap-1849-c</span>
+<span class="l"></span>
+<span class="l">[2] 클로드-검토 인증이 14:47:20에 만료됐습니다. <b class="b">◆ 인증 만료</b></span>
+<span class="l">    같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">[3] T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. ‖ 병합 보류</span>
+<span class="l">    병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">    없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">[4] T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. ■ 결과 미확인 종료</span>
+<span class="l">    15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">    Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호를 고르면 이어서 보여 줍니다. 끝내려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1849 <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    T-1849-1</span>
+<span class="l">    클로드-검토-보안점검-외부감사대응-</span>
+<span class="l">    장기보관용 Claude Code [읽기 전용]</span>
+<span class="l">    15:42:30 만료</span>
+<span class="l">    iaser approve ap-1849-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">◆ 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 ‖ 병합 보류</span>
+<span class="l">    ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 ■ 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s9b" aria-labelledby="s9b-h"><div class="frame-head"><h2 id="s9b-h">긴 이름: 작업 조회 T-1849</h2><p>긴 별칭 둘(T-1849-1 비용 확인 필요, T-1849-2 접수됨)과 긴 파일 경로(읽을 파일)를 씁니다. 경로는 줄이지 않고, 폭을 넘으면 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l">T-1849 복원 시험 파일을 점검해 줘. 작업창 w1, 버전 h:c52e8a9</span>
+<span class="l"></span>
+<span class="l"><span class="d">15:12:30</span> T-1849-1 검토 클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l">  [읽기 전용] <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  실행 전에 비용을 확인하지 못했습니다. ap-1849-c, 15:42:30 만료.</span>
+<span class="l">  승인이나 거절: iaser approve ap-1849-c</span>
+<span class="l">  읽을 파일 1개</span>
+<span class="l">  apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts</span>
+<span class="l"></span>
+<span class="l">T-1849-2 수정 코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기] ○ 접수됨</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l">T-1849 복원 시험 파일을 점검해 줘. 작업창 w1, 버전 h:c52e8a9</span>
+<span class="l"></span>
+<span class="l"><span class="d">15:12:30</span> T-1849-1 검토 클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l">  [읽기 전용] <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  실행 전에 비용을 확인하지 못했습니다. ap-1849-c, 15:42:30 만료.</span>
+<span class="l">  승인이나 거절: iaser approve ap-1849-c</span>
+<span class="l">  읽을 파일 1개</span>
+<span class="l">  apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessages</span>
+<span class="l">AfterReopenWithCachedTail.test.ts</span>
+<span class="l"></span>
+<span class="l">T-1849-2 수정 코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기] ○ 접수됨</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l">T-1849 복원 시험 파일을 점검해 줘.</span>
+<span class="l">작업창 w1, 버전 h:c52e8a9</span>
+<span class="l"></span>
+<span class="l"><span class="d">15:12:30</span> T-1849-1 검토</span>
+<span class="l">  클로드-검토-보안점검-외부감사대응-</span>
+<span class="l">  장기보관용 Claude Code [읽기 전용]</span>
+<span class="l">  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  실행 전에 비용을 확인하지 못했습니다.</span>
+<span class="l">  ap-1849-c, 15:42:30 만료.</span>
+<span class="l">  승인이나 거절: iaser approve ap-1849-c</span>
+<span class="l">  읽을 파일 1개</span>
+<span class="l">  apps/web/src/features/workspace/conver</span>
+<span class="l">sation/restore/__tests__/restoreMessages</span>
+<span class="l">AfterReopenWithCachedTail.test.ts</span>
+<span class="l"></span>
+<span class="l">T-1849-2 수정</span>
+<span class="l">  코덱스-개발-결제모듈-리팩터링-</span>
+<span class="l">  야간작업용 Codex [쓰기] ○ 접수됨</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s9c" aria-labelledby="s9c-h"><div class="frame-head"><h2 id="s9c-h">긴 이름: 승인 블록</h2><p>승인 블록의 실행 계정에 긴 별칭을 넣었습니다. 말줄임하지 않고 하이픈에서 줄을 바꿉니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1849-c</span>
+<span class="l t t1">비용 승인 ap-1849-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l t">             [읽기 전용] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 추가 과금 확인 필요</span>
+<span class="l t">  만료       15:42:30</span>
+<span class="l t">  요청 시각  15:12:30</span>
+<span class="l"></span>
+<span class="l t t1">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1849-c</span>
+<span class="l t t1">비용 승인 ap-1849-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l"></span>
+<span class="l t t1">  작업       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
+<span class="l t">  대상       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  실행 계정  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
+<span class="l t">             [읽기 전용] 이 Mac</span>
+<span class="l t">  내용       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
+<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">             계정 설정: 추가 과금 확인 필요</span>
+<span class="l t">  만료       15:42:30</span>
+<span class="l t">  요청 시각  15:12:30</span>
+<span class="l"></span>
+<span class="l t t1">실행 승인은 y, 거절은 n, 나중에 하려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1849-c</span>
+<span class="l t t1">비용 승인 ap-1849-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1849 복원 시험 파일을</span>
+<span class="l t">           점검해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1849-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  클로드-검토-보안점검-</span>
+<span class="l t">           외부감사대응-장기보관용</span>
+<span class="l t">           Claude Code [읽기 전용]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 파일 1개 읽기,</span>
+<span class="l t">           지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 추가 과금 확인</span>
+<span class="l t">           필요</span>
+<span class="l t">만료       15:42:30</span>
+<span class="l t">요청 시각  15:12:30</span>
+<span class="l"></span>
+<span class="l t t1">승인 y, 거절 n, 나중에 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure></div></div></section>
+<section class="frame" id="s10" aria-labelledby="s10-h"><div class="frame-head"><h2 id="s10-h">세 바탕 대조</h2><p>상태(위)와 승인 확인(아래)을 40열에서 바탕을 고정해 나란히 봅니다. 시트론은 어두운 바탕의 로고 기호에만 쓰고 워드마크는 그때만 굵게 씁니다. 무색(NO_COLOR, --color=never)에서는 색만 끄고 굵기는 남깁니다. TERM=dumb와 파이프에서는 굵기도 뺍니다. 상태는 낱말과 표식으로만 구분됩니다.</p></div><div class="tset"><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span>40열</span><span>밝은 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    코덱스-개발, 15:50 만료</span>
+<span class="l">    iaser approve ap-1846-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">◆ 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 ‖ 병합 보류</span>
+<span class="l">    ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 ■ 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span>40열</span><span>어두운 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    코덱스-개발, 15:50 만료</span>
+<span class="l">    iaser approve ap-1846-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">◆ 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 ‖ 병합 보류</span>
+<span class="l">    ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 ■ 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span>40열</span><span>무색</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    코덱스-개발, 15:50 만료</span>
+<span class="l">    iaser approve ap-1846-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">◆ 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 ‖ 병합 보류</span>
+<span class="l">    ap-1842-m ■ 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 ■ 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure></div><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span>40열</span><span>밝은 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
+<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span>40열</span><span>어두운 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
+<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span>40열</span><span>무색</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l t t1">비용 승인 ap-1846-c <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l"></span>
+<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">           시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
+<span class="l t">           이 Mac</span>
+<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t">           COST_UNKNOWN</span>
+<span class="l t">           계정 설정: 구독 포함</span>
+<span class="l t">만료       15:50</span>
+<span class="l t">요청 시각  15:20:12</span>
+<span class="l"></span>
+<span class="l t t1">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">실행 승인은 y, 거절은 n,</span>
+<span class="l t">나중에 하려면 Enter: <span class="in">y</span></span>
+<span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
+<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
+<section class="frame" id="s11" aria-labelledby="s11-h"><div class="frame-head"><h2 id="s11-h">모호 폭 2칸 터미널</h2><p>모호 폭 문자를 2칸으로 그리는 터미널(한국어 설정의 일부 터미널)이나 --ascii에서는 표식을 ASCII로 바꾸고 로고 기호를 빼 이름만 씁니다. ◆ !, ○ ., ◐ ~, ■ -, ‖ =. ✓와 ✕는 폭이 정해진 문자라 그대로 둡니다.</p></div><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>--ascii</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨. 확인할 것 4건(조치 필요 2건).</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 복원 성능을 재는 시험을 추가해 줘.</span>
+<span class="l">    코덱스-개발이 실행 전에 비용을 확인하지 못했습니다. <b class="b">! 비용 확인 필요</b></span>
+<span class="l">    15:50에 만료됩니다. 승인이나 거절: iaser approve ap-1846-c</span>
+<span class="l"></span>
+<span class="l">[2] 클로드-검토 인증이 14:47:20에 만료됐습니다. <b class="b">! 인증 만료</b></span>
+<span class="l">    같은 계정으로 다시 로그인하세요. iaser accounts login 클로드-검토</span>
+<span class="l"></span>
+<span class="l">[3] T-1842 메시지 중복 수정은 병합을 보류하고 있습니다. = 병합 보류</span>
+<span class="l">    병합 승인 ap-1842-m - 폐기됨(대상 바뀜)</span>
+<span class="l">    15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 기록이</span>
+<span class="l">    없어 병합 승인을 요청할 수 없습니다.</span>
+<span class="l"></span>
+<span class="l">[4] T-1845-1은 결과를 확인하지 못하고 15:03:40에 끝났습니다. - 결과 미확인 종료</span>
+<span class="l">    15:05:20 작업 사본 h:c52e8a9에 restoreMessages.ts +1 -0이 있습니다.</span>
+<span class="l">    Mac에서 확인한 뒤 필요하면 새 지시를 쓰세요. iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호를 고르면 이어서 보여 줍니다. 끝내려면 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>--ascii</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
+<span class="l e e1"><span class="wm">iaser</span></span>
+<span class="l">작업용 Mac 연결됨</span>
+<span class="l">확인할 것 4건(조치 필요 2건)</span>
+<span class="l"></span>
+<span class="l">[1] T-1846 <b class="b">! 비용 확인 필요</b></span>
+<span class="l">    코덱스-개발, 15:50 만료</span>
+<span class="l">    iaser approve ap-1846-c</span>
+<span class="l">[2] 클로드-검토 <b class="b">! 인증 만료</b></span>
+<span class="l">    14:47:20부터. 다시 로그인하세요.</span>
+<span class="l">    iaser accounts login 클로드-검토</span>
+<span class="l">[3] T-1842 = 병합 보류</span>
+<span class="l">    ap-1842-m - 폐기됨(대상 바뀜)</span>
+<span class="l">    새 버전 h:c52e8a9는 검사와 검토</span>
+<span class="l">    기록이 없습니다.</span>
+<span class="l">[4] T-1845-1 - 결과 미확인 종료</span>
+<span class="l">    사본 h:c52e8a9에 +1 -0이 있습니다.</span>
+<span class="l">    확인한 뒤 새 지시: iaser new</span>
+<span class="l"></span>
+<span class="l e e1">번호 또는 Enter: <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중. Enter로 끝내면 종료 코드 0</p></figure></div></section>
+
+</main>
+<script src="../../system/logo.js"></script>
+</body>
+</html>

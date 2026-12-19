@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S03 웹 작업창 C안 단계 중심</title>
+<meta name="description" content="iaser D02 S03 웹 작업창 C안. 작업마다 단계 줄(접수, 수정, 인계, 검토, 병합 승인)을 뼈대로 두고, 단계를 고르면 그 단계의 결과와 입력 대상이 바뀐다.">
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/ui.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md and docs/basic-plan.md ch.4 */
+  /* C안: 작업 목록 240 + 작업 머리 + 가로 단계 줄 + 고른 단계의 결과 + 그 단계 계정에 보내는 입력 상자. */
+  .c-body { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 0; }
+  .c-list .row { grid-template-columns: 12px minmax(0, 1fr) auto; }
+  .c-list .row-sub { grid-column: 2 / -1; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-main { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; min-width: 0; }
+  .c-task { display: grid; gap: var(--space-1); padding: var(--space-4) var(--space-6); border-bottom: var(--line-w) solid var(--line); }
+  .c-task-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
+  .c-task h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); }
+  .c-task .ins { min-width: 0; color: var(--text-2); font-size: var(--fs-small); line-height: var(--lh-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 단계 줄: 칸 사이를 1px 선으로 잇는다 */
+  .c-track { display: flex; gap: var(--space-4); padding: var(--space-4) var(--space-6); background: var(--surface); border-bottom: var(--line-w) solid var(--line); }
+  .c-track > li { position: relative; flex: 1 1 0; min-width: 0; display: flex; }
+  .c-track > li + li::before { content: ""; position: absolute; left: calc(-1 * var(--space-4)); top: 50%; width: var(--space-4); height: 1px; background: var(--control); }
+  .c-stage { display: grid; align-content: start; gap: var(--space-1); width: 100%; min-width: 0; padding: var(--space-2) var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--bg); color: var(--text); text-align: left; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+  .c-stage:hover { background: var(--raised); }
+  .c-stage[aria-current="true"] { background: var(--raised); border-color: var(--control); box-shadow: inset 0 0 0 1px var(--control); }
+  .c-stage[data-empty] { border-style: dashed; border-color: var(--control); }
+  .c-stage-name { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-bold); }
+  .c-stage .acct { font-size: var(--fs-small); }
+  .c-stage .acct-name { font-weight: var(--fw-medium); }
+  .c-stage-st { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .c-stage-st .mk { width: 12px; }
+  .c-stage .route { display: flex; align-items: center; gap: var(--space-1); min-width: 0; font-size: var(--fs-small); }
+  .c-stage .route .acct-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .c-detail { position: relative; display: grid; align-content: start; gap: var(--space-6); min-width: 0; padding: var(--space-6); }
+  .c-detail-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+  .c-detail-h .pane-title h3 { font-size: var(--fs-title-s); }
+  .c-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-6); font-size: var(--fs-small); line-height: var(--lh-small); max-width: 760px; }
+  .c-kv dt { color: var(--text-3); }
+  .c-kv dd { min-width: 0; }
+  .c-kv dd ul { display: grid; gap: var(--space-1); }
+  .c-compose { padding: 0 var(--space-6) var(--space-6); }
+  .c-compose .composer { max-width: 760px; }
+
+  .c-flows { display: grid; gap: var(--space-2); max-width: 760px; }
+  .c-flow { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
+  .c-flow:has(input:checked) { background: var(--raised); border-color: var(--control); }
+  .c-flow input { width: 16px; height: 16px; margin: var(--space-1) 0 0; accent-color: var(--text); }
+  .c-flow span + span { grid-column: 2; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
+
+  .c-palette { width: min(100%, 600px); }
+  .c-files { max-width: 760px; }
+  .c-task-row.is-one { flex-wrap: nowrap; }
+  .c-task-row .push { margin-left: auto; flex: none; }
+  .c-track > li.c-wide { flex-grow: 2; }
+  .top .list-btn[data-always] { display: inline-flex; }
+  .c-palette .menu-q { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: var(--line-w) solid var(--line); }
+  .c-palette .menu-q .input { border: 0; padding: 0; height: 32px; font-size: var(--fs-body); }
+  .c-palette .menu-q .input:focus-visible { outline: none; }
+  .c-palette .menu-q:has(.input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: -2px; }
+  .c-listmenu { width: 100%; margin: var(--space-1) 0 var(--space-2); }
+
+  .c-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
+  .c-ans { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-4) 0; }
+  .c-ans + .c-ans { padding: var(--space-4) 0 var(--space-4) var(--space-5); border-left: var(--line-w) solid var(--line); }
+  .c-ans ol { display: grid; gap: var(--space-1); padding-left: var(--space-5); list-style: decimal; }
+
+  /* 좌우 분할: 좁은 칸에서는 단계 줄을 세로 목록으로 세운다 */
+  .c-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0; }
+  .c-pane { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; min-width: 0; }
+  .c-pane + .c-pane { border-left: var(--line-w) solid var(--line); }
+  .c-pane .c-task { padding: var(--space-3) var(--space-4); }
+  .c-vtrack { display: grid; gap: 0; padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: var(--line-w) solid var(--line); }
+  .c-vtrack > li { display: grid; grid-template-columns: 12px 5em minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 36px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-m); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .c-vtrack > li[aria-current="true"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
+  .c-vtrack > li[data-sub] { padding-left: var(--space-6); color: var(--text-2); }
+  .c-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-1); padding-top: var(--space-1); border-top: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .c-sub .mk { width: 12px; }
+  .c-list .row[data-act] .row-sub { color: var(--text); font-weight: var(--fw-bold); }
+  .c-task-row .truncate { min-width: 0; }
+  .c-vtrack .acct-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+  .c-pane .c-detail { padding: var(--space-4); gap: var(--space-4); }
+  .c-pane .c-compose { padding: 0 var(--space-4) var(--space-4); }
+  .top .list-btn { display: none; }
+
+  @container (max-width: 1100px) {
+    .c-body { grid-template-columns: minmax(0, 1fr); }
+    .c-body > .side { display: none; }
+    .top .list-btn { display: inline-flex; }
+    .c-track { gap: var(--space-3); padding-inline: var(--space-4); }
+    .c-track > li + li::before { left: calc(-1 * var(--space-3)); width: var(--space-3); }
+    .c-stage { padding: var(--space-2); }
+    .c-cols { grid-template-columns: minmax(0, 1fr); }
+    .c-ans + .c-ans { padding-left: 0; border-left: 0; border-top: var(--line-w) solid var(--line); }
+    .c-listmenu { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="opt-head">
+  <div class="opt-row">
+    <div class="opt-title"><span class="logo" data-logo="symbol" data-size="20"></span><h1>S03 웹 작업창</h1><span class="t-2">C안 단계 중심</span></div>
+    <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html">A안</a><a href="B.html">B안</a><a href="C.html" aria-current="page">C안</a></nav>
+  </div>
+  <p class="opt-sum">작업마다 단계 줄이 뼈대입니다. 먼저 진행 방식을 고르고 단계마다 계정을 정한 뒤 지시를 씁니다. 단계를 고르면 아래에 그 단계의 결과가 열리고, 입력 상자의 대상도 그 단계 계정으로 바뀝니다. 작업 목록이 탭을 대신합니다.</p>
+  <nav class="opt-states" aria-label="상태로 이동"><a href="#s-empty">빈 화면</a><a href="#s-pick">계정·파일 선택</a><a href="#s-tabs">탭과 창 분리</a><a href="#s-split">좌우 분할</a><a href="#s-compare">병렬 비교</a><a href="#s-ask">선택 답변 재질문</a></nav>
+</header>
+
+<main class="frames">
+
+<!-- 1. 빈 화면 -->
+<section class="frame" id="s-empty" aria-labelledby="s-empty-h">
+  <div class="frame-head"><h2 id="s-empty-h">빈 화면</h2><p>첫 작업입니다. 진행 방식을 먼저 고르면 단계 줄에 빈 칸이 생기고, 칸마다 계정을 정해야 접수할 수 있습니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button">작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-body">
+      <nav class="side c-list" aria-label="작업 목록">
+        <button class="btn" type="button">새 작업 <span class="kbd">⌘N</span></button>
+        <div class="side-sec"><h3 class="side-h">작업</h3>
+          <ul class="side-list"><li><a class="row" href="#s-empty" aria-current="true"><span class="mk" aria-hidden="true"></span><span class="truncate">새 작업</span><span class="row-meta">⌘1</span><span class="row-sub">단계 정하는 중</span></a></li></ul>
+        </div>
+      </nav>
+      <div class="c-main">
+        <div class="c-task"><div class="c-task-row"><h3>새 작업</h3><span class="mono-meta">iaser</span></div><p class="ins">진행 방식을 고르고 단계마다 계정을 정하세요.</p></div>
+        <ol class="c-track" aria-label="단계 줄">
+          <li><button class="c-stage" type="button"><span class="c-stage-name">접수</span><span class="t-small t-2">나, 웹</span><span class="c-stage-st t-3">접수 전</span></button></li>
+          <li><button class="c-stage" type="button" data-empty aria-current="true"><span class="c-stage-name">수정</span><span class="t-small t-3">쓰기 계정 고르기</span><span class="c-sub t-3">검사: 이 Mac 실행기</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">인계</span><span class="t-small t-3">검사 통과 뒤</span><span class="c-stage-st t-3">변경분과 검사 기록</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">검토</span><span class="t-small t-3">읽기 전용 계정 고르기</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">병합 승인</span><span class="t-small t-3">별도 승인까지 병합 보류</span></button></li>
+        </ol>
+        <div class="c-detail">
+          <div class="c-detail-h"><div class="pane-title"><h3>진행 방식</h3></div><span class="t-small t-3">작업 중에도 단계를 더하거나 뺄 수 있습니다</span></div>
+          <div class="c-flows" role="radiogroup" aria-label="진행 방식">
+            <label class="c-flow"><input type="radio" name="c1f"><span>한 계정에 묻기</span><span>단계 1개. 답을 받고 끝납니다.</span></label>
+            <label class="c-flow"><input type="radio" name="c1f"><span>같은 질문을 두 계정에</span><span>답 2개를 나란히 보고 하나를 골라 다음 계정에 넘깁니다.</span></label>
+            <label class="c-flow"><input type="radio" name="c1f" checked><span>수정 → 검토</span><span>수정 단계에서 검사를 돌리고, 통과하면 변경분과 검사 기록만 검토 계정에 넘깁니다. 병합은 따로 승인합니다.</span></label>
+          </div>
+          <dl class="c-kv"><dt>부를 수 있는 계정</dt><dd><ul><li><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></li><li><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></li></ul></dd></dl>
+        </div>
+        <div class="c-compose">
+          <div class="composer">
+            <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">무엇을 고칠지 쓰세요. 계정은 단계 칸에서 정합니다.</div>
+            <div class="composer-bar"><span class="t-small t-3">수정</span><span class="t-small">계정 미정</span><span class="t-small t-3"><span aria-hidden="true">→</span> 검토</span><span class="t-small">계정 미정</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">두 단계의 계정을 정하면 실행 위치와 과금이 여기에 보이고 접수할 수 있습니다</span><button class="btn btn-primary" type="button" aria-disabled="true">접수 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 계정·파일 선택 -->
+<section class="frame" id="s-pick" aria-labelledby="s-pick-h">
+  <div class="frame-head"><h2 id="s-pick-h">계정·파일 선택</h2><p>검토 칸을 고르면 ⌘K 계정 검색이 그 단계 조건으로 열립니다. 검토 단계에는 읽기 전용 계정만 보이고 쓰기 계정은 숨긴 개수만 적습니다. 파일은 수정 칸에 붙습니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button">작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-body">
+      <nav class="side c-list" aria-label="작업 목록">
+        <button class="btn" type="button">새 작업 <span class="kbd">⌘N</span></button>
+        <div class="side-sec"><h3 class="side-h">작업</h3>
+          <ul class="side-list"><li><a class="row" href="#s-pick" aria-current="true"><span class="mk" aria-hidden="true"></span><span class="truncate">새 작업</span><span class="row-meta">⌘1</span><span class="row-sub">검토 계정 고르는 중</span></a></li></ul>
+        </div>
+      </nav>
+      <div class="c-main">
+        <div class="c-task"><div class="c-task-row"><h3>새 작업</h3><span class="mono-meta">iaser</span><span class="t-small t-3">수정 → 검토</span></div><p class="ins">작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</p></div>
+        <ol class="c-track" aria-label="단계 줄">
+          <li><button class="c-stage" type="button"><span class="c-stage-name">접수</span><span class="t-small t-2">나, 웹</span><span class="c-stage-st t-3">접수 전</span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">수정</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="c-stage-st t-2">파일 2개</span><span class="c-sub t-2">검사 2건, 이 Mac 실행기</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">인계</span><span class="t-small t-3">검사 통과 뒤</span><span class="c-stage-st t-3">변경분과 검사 기록</span></button></li>
+          <li><button class="c-stage" type="button" data-empty aria-current="true"><span class="c-stage-name">검토</span><span class="t-small t-3">읽기 전용 계정 고르기</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">병합 승인</span><span class="t-small t-3">별도 승인까지 병합 보류</span></button></li>
+        </ol>
+        <div class="c-detail">
+          <div class="menu c-palette" role="dialog" aria-label="검토 단계 계정 검색">
+            <div class="menu-q"><span class="kbd">⌘K</span><label class="sr-only" for="c2-q">검토 단계 계정 검색</label><input class="input" id="c2-q" type="search" value="클"></div>
+            <div class="menu-h"><span>검토 단계: 읽기 전용 계정 2개 일치</span><span>검토 단계에는 읽기 전용 계정만 보입니다</span></div>
+            <div class="menu-list" role="listbox" aria-label="계정">
+              <div class="pick" role="option" aria-selected="true"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="row-meta">연결됨</span></div>
+              <div class="pick" role="option" aria-selected="false"><span class="acct"><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-attn tag-bill">추가 과금 확인 필요</span></span><span class="row-meta">연결됨</span><span class="pick-sub">고르면 검토 칸 앞에 비용 확인 단계가 하나 더 생깁니다.</span></div>
+            </div>
+            <div class="menu-foot"><span class="keys"><span class="kbd">↑</span><span class="kbd">↓</span> 이동</span><span class="keys"><span class="kbd">↩</span> 검토 칸에 넣기</span><span class="keys"><span class="kbd">Esc</span> 닫기</span></div>
+          </div>
+          <div class="c-detail-h"><div class="pane-title"><h3>수정 단계에 붙인 파일</h3><span class="t-small t-3">코덱스-개발이 먼저 읽습니다</span></div><button class="btn" type="button">파일 더하기</button></div>
+          <ul class="files c-files">
+            <li><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessages.ts 빼기"><span class="i-x" aria-hidden="true"></span></button></li>
+            <li><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessagesAfterReopenWithCachedTail.test.ts 빼기"><span class="i-x" aria-hidden="true"></span></button></li>
+          </ul>
+        </div>
+        <div class="c-compose">
+          <div class="composer">
+            <div class="ce" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</div>
+            <div class="composer-bar"><span class="t-small t-3">수정</span><span class="target"><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="t-small t-3"><span aria-hidden="true">→</span> 검토</span><span class="t-small">계정 미정</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">검토 칸의 계정을 정하면 접수할 수 있습니다</span><button class="btn btn-primary" type="button" aria-disabled="true">접수 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 탭과 창 분리 -->
+<section class="frame" id="s-tabs" aria-labelledby="s-tabs-h">
+  <div class="frame-head"><h2 id="s-tabs-h">탭과 창 분리</h2><p>C안에는 탭 줄이 없습니다. 작업 목록이 탭 역할을 하고 ⌘1~⌘9가 목록 순서를 따릅니다. 목록 항목의 메뉴에서 작업을 별도 창으로 떼어 내면 목록에 ‘별도 창’이 남습니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button">작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-body">
+      <nav class="side c-list" aria-label="작업 목록">
+        <button class="btn" type="button">새 작업 <span class="kbd">⌘N</span></button>
+        <div class="side-sec"><h3 class="side-h">작업</h3>
+          <ul class="side-list">
+            <li><a class="row" href="#s-tabs" aria-current="true"><span class="mk mk-wait" aria-hidden="true"></span><span class="truncate">메시지 중복 수정</span><span class="row-meta">⌘1</span><span class="row-sub">T-1842, 검토 대기</span></a></li>
+            <li class="c-menu-li"><div class="menu c-listmenu" role="menu" aria-label="메시지 중복 수정 작업 메뉴">
+          <div class="menu-list">
+            <div class="pick" role="menuitem" data-hi><span>별도 창으로 열기</span><span class="row-meta">새 브라우저 창</span></div>
+            <div class="pick" role="menuitem"><span>오른쪽에 나란히</span><span class="row-meta">좌우 분할</span></div>
+            <div class="pick" role="menuitem"><span>목록에서 숨기기</span><span class="row-meta">작업은 계속됨</span></div>
+          </div>
+        </div></li>
+            <li><a class="row" href="#s-compare"><span class="mk mk-done" aria-hidden="true"></span><span class="truncate">원인 비교</span><span class="row-meta">⌘2</span><span class="row-sub">답 2개, 1개 고름</span></a></li>
+            <li><a class="row" href="#s-split" title="새 작업, 사내-결제-정산-백오피스-모노레포-2026 프로젝트"><span class="mk" aria-hidden="true"></span><span class="truncate">새 작업</span><span class="row-meta">⌘3</span><span class="row-sub">별도 창에서 열림</span></a></li>
+          </ul>
+        </div>
+      </nav>
+      <div class="c-main">
+        <div class="c-task"><div class="c-task-row"><h3>메시지 중복 수정</h3><span class="mono-meta">T-1842</span><span class="mono-meta">입력 버전 1 i:3b9ec41a</span></div><p class="ins">@코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</p></div>
+        <ol class="c-track" aria-label="단계 줄">
+          <li><button class="c-stage" type="button"><span class="c-stage-name">접수</span><span class="t-small t-2">나, 웹</span><span class="c-stage-st"><span class="mk mk-wait" aria-hidden="true"></span>접수됨 <span class="mono-meta">14:02</span></span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">수정</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="c-stage-st"><span class="mk mk-done" aria-hidden="true"></span>완료 <span class="mono-meta">14:10</span></span><span class="c-sub"><span class="mk mk-done" aria-hidden="true"></span>검사 2건 통과 <span class="mono-meta">14:09</span></span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">인계</span><span class="route"><span class="joint" aria-hidden="true"></span><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">→</span><span class="acct-name" aria-hidden="true">클로드-검토</span></span><span class="c-stage-st t-2">파일 2개 <span class="mono-meta">14:10</span></span></button></li>
+          <li><button class="c-stage" type="button" aria-current="true"><span class="c-stage-name">검토</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="c-stage-st"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">병합 승인</span><span class="t-small t-2">main</span><span class="c-stage-st"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span></button></li>
+        </ol>
+        <div class="c-detail">
+          <div class="c-detail-h"><div class="pane-title"><h3>검토</h3><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="mono-meta">14:10:09부터</span></div><div class="actions"><button class="btn" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button><button class="btn btn-quiet" type="button">이 단계를 창으로 분리</button></div></div>
+          <dl class="c-kv">
+            <dt>계정</dt><dd><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></dd>
+            <dt>검토할 버전</dt><dd><code class="inl">h:7f3d2c1</code>, 실행 <code class="inl">r-1842-2-1</code></dd>
+            <dt>받은 것</dt><dd>변경 파일 2개(+22 −2), 검사 2건 통과 기록, 요약 한 문장</dd>
+            <dt>받지 않은 것</dt><dd>전체 대화, 기존 세션, 쓰기 권한, 이전 승인</dd>
+            <dt>다음</dt><dd>검토가 끝나면 의견이 이 칸에 붙고, 병합 승인 칸에서 승인을 요청합니다.</dd>
+          </dl>
+        </div>
+        <div class="c-compose">
+          <div class="composer">
+            <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="검토 단계에 지시" tabindex="0">검토 단계에 덧붙일 지시를 쓰세요</div>
+            <div class="composer-bar"><span class="t-small t-3">대상</span><span class="target"><span class="acct-name">@클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="t-small t-3">고른 단계의 계정</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">검토 단계에 보냅니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 좌우 분할 -->
+<section class="frame" id="s-split" aria-labelledby="s-split-h">
+  <div class="frame-head"><h2 id="s-split-h">좌우 분할</h2><p>두 작업을 나란히 엽니다. 칸이 좁아지면 단계 줄이 세로 목록으로 서고, 각 칸의 입력 상자는 그 칸에서 고른 단계의 계정에만 보냅니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button" data-always>작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-split">
+      <section class="c-pane" aria-label="왼쪽 작업: 메시지 중복 수정">
+        <div class="c-task"><div class="c-task-row"><h3 class="t-ui t-medium">메시지 중복 수정</h3><span class="mono-meta">iaser</span><span class="mono-meta">T-1842</span><span class="t-small t-2">왼쪽, 입력 중</span></div></div>
+        <ol class="c-vtrack" aria-label="단계 줄">
+          <li><span class="mk mk-wait" aria-hidden="true"></span><span class="t-medium">접수</span><span>나, 웹</span><span class="t-small">접수됨 <span class="mono-meta">14:02</span></span></li>
+          <li><span class="mk mk-done" aria-hidden="true"></span><span class="t-medium">수정</span><span class="acct-name">코덱스-개발</span><span class="t-small">완료 <span class="mono-meta">14:10</span></span></li>
+          <li data-sub><span class="mk mk-done" aria-hidden="true"></span><span>검사</span><span>2건 통과</span><span class="mono-meta">14:09</span></li>
+          <li><span class="joint" aria-hidden="true"></span><span class="t-medium">인계</span><span><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발 → 클로드-검토</span></span><span class="mono-meta">14:10</span></li>
+          <li aria-current="true"><span class="mk mk-wait" aria-hidden="true"></span><span class="t-medium">검토</span><span class="acct-name">클로드-검토</span><span class="t-small">검토 대기</span></li>
+          <li><span class="mk mk-hold" aria-hidden="true"></span><span class="t-medium">병합 승인</span><span>main</span><span class="t-small">병합 보류</span></li>
+        </ol>
+        <div class="c-detail"><p class="t-small t-2">검토 대기, 14:10:09부터. 클로드-검토는 변경분과 검사 기록만 받았습니다.</p></div>
+        <div class="c-compose">
+          <div class="composer is-focus">
+            <div class="ce" role="textbox" aria-multiline="true" aria-label="왼쪽 작업 지시" tabindex="0">의견에 줄 번호를 붙여 줘.<span class="caret" aria-hidden="true"></span></div>
+            <div class="composer-bar"><span class="target"><span class="acct-name">@클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="t-small t-3">검토 단계</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">왼쪽 작업의 검토 단계에 보냅니다</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </section>
+      <section class="c-pane" aria-label="오른쪽 작업: 새 작업, 사내-결제-정산-백오피스-모노레포-2026 프로젝트">
+        <div class="c-task"><div class="c-task-row is-one"><h3 class="t-ui t-medium">새 작업</h3><span class="mono-meta truncate" title="사내-결제-정산-백오피스-모노레포-2026">사내-결제-정산-백오피스-모노레포-2026</span><button class="btn btn-quiet push" type="button">분할 닫기</button></div><p class="ins">새 작업, 수정 → 검토</p></div>
+        <ol class="c-vtrack" aria-label="단계 줄">
+          <li aria-current="true"><span class="mk" aria-hidden="true"></span><span class="t-medium">수정</span><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></li>
+          <li data-sub><span class="mk" aria-hidden="true"></span><span>검사</span><span class="t-3">명령 정하기</span><span></span></li>
+          <li><span class="mk" aria-hidden="true"></span><span class="t-medium">검토</span><span class="t-3">계정 고르기</span><span></span></li>
+          <li><span class="mk" aria-hidden="true"></span><span class="t-medium">병합 승인</span><span class="t-3">별도 승인까지</span><span></span></li>
+        </ol>
+        <div class="c-detail"><p class="t-small t-2">아직 접수하지 않았습니다. 검토 칸의 계정을 정하면 접수할 수 있습니다.</p></div>
+        <div class="c-compose">
+          <div class="composer">
+            <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="오른쪽 작업 지시" tabindex="0">지시를 쓰세요</div>
+            <div class="composer-bar"><span class="t-small t-3">수정</span><span class="target" title="코덱스-개발-결제모듈-리팩터링-야간작업용"><span class="acct-name">@코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="t-small t-3"><span aria-hidden="true">→</span> 검토</span><span class="t-small">계정 미정</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">검토 계정을 정한 뒤 이 입력 상자에서 ⌘↩로 접수합니다</span><button class="btn" type="button" aria-disabled="true">접수</button></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 병렬 비교 -->
+<section class="frame" id="s-compare" aria-labelledby="s-compare-h">
+  <div class="frame-head"><h2 id="s-compare-h">병렬 비교</h2><p>‘같은 질문을 두 계정에’ 방식의 작업입니다. 답변 칸에 두 계정이 함께 들어가고, 다음 칸 ‘고르기’가 사용자 차례임을 ◆로 알립니다. 두 계정 모두 이번 단계는 읽기 전용입니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button">작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-body">
+      <nav class="side c-list" aria-label="작업 목록">
+        <button class="btn" type="button">새 작업 <span class="kbd">⌘N</span></button>
+        <div class="side-sec"><h3 class="side-h">작업</h3>
+          <ul class="side-list">
+            <li><a class="row" href="#s-tabs"><span class="mk mk-wait" aria-hidden="true"></span><span class="truncate">메시지 중복 수정</span><span class="row-meta">⌘1</span><span class="row-sub">T-1842, 검토 대기</span></a></li>
+            <li><a class="row" href="#s-compare" aria-current="true" data-act><span class="mk mk-act" aria-hidden="true"></span><span class="truncate">원인 비교</span><span class="row-meta">⌘2</span><span class="row-sub">답 고르기</span></a></li>
+          </ul>
+        </div>
+      </nav>
+      <div class="c-main">
+        <div class="c-task"><div class="c-task-row"><h3>원인 비교</h3><span class="mono-meta">iaser</span><span class="t-small t-3">같은 질문을 두 계정에</span></div><p class="ins">작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p></div>
+        <ol class="c-track" aria-label="단계 줄">
+          <li><button class="c-stage" type="button"><span class="c-stage-name">질문</span><span class="t-small t-2">나, 웹</span><span class="c-stage-st"><span class="mk mk-wait" aria-hidden="true"></span>접수됨 <span class="mono-meta">13:59</span></span></button></li>
+          <li class="c-wide"><button class="c-stage" type="button" aria-current="true"><span class="c-stage-name">답변 2개</span><span class="t-small"><span class="acct-name">코덱스-개발</span>, <span class="acct-name">클로드-검토</span> <span class="tag tag-read">둘 다 읽기 전용</span></span><span class="c-stage-st"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료 <span class="mono-meta">13:59</span></span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">고르기</span><span class="t-small t-2">나</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>답 고르기</span></button></li>
+          <li><button class="c-stage" type="button" data-empty><span class="c-stage-name">다시 묻기</span><span class="t-small t-3">계정 고르기</span><span class="c-stage-st t-3">고른 답만 넘김</span></button></li>
+        </ol>
+        <div class="c-detail">
+          <div class="c-detail-h"><div class="pane-title"><h3>답변 2개</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div><span class="t-small t-3">답 하나를 고르면 ‘고르기’ 칸이 끝나고 ‘다시 묻기’ 칸이 열립니다</span></div>
+          <div class="c-cols" role="group" aria-label="두 계정의 답변">
+            <article class="c-ans">
+              <div class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><time class="mono-meta">13:59</time></div>
+              <div class="msg-body"><p><code class="inl">restoreMessages.ts</code> 13~14행이 캐시와 서버 응답을 그대로 이어 붙인 뒤 순번으로 정렬합니다. 다시 열면 캐시의 마지막 메시지가 서버 응답에도 들어 있어 같은 순번이 두 번 남습니다.</p><p>합칠 때 순번마다 한 번만 남기면 됩니다.</p></div>
+              <div class="actions"><button class="btn" type="button">이 답 고르기</button></div>
+            </article>
+            <article class="c-ans">
+              <div class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time class="mono-meta">13:59</time></div>
+              <div class="msg-body"><p>원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 <code class="inl">restoreMessages.ts</code> 13~14행입니다. 고치는 방법은 두 가지입니다.</p><ol><li>합칠 때 순번 기준으로 중복을 없앤다.</li><li>서버에 캐시의 마지막 순번 다음부터 요청한다. 요청 코드도 바뀐다.</li></ol></div>
+              <div class="actions"><button class="btn" type="button">이 답 고르기</button></div>
+            </article>
+          </div>
+        </div>
+        <div class="c-compose"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. 선택 답변 재질문 -->
+<section class="frame" id="s-ask" aria-labelledby="s-ask-h">
+  <div class="frame-head"><h2 id="s-ask-h">선택 답변 재질문</h2><p>클로드-검토의 답을 고르면 ‘다시 묻기’ 칸이 열립니다. 칸의 입력은 고른 답 1개로 고정되고, 계정과 이번 단계 모드를 정한 뒤 접수합니다.</p></div>
+  <div class="app">
+    <div class="top">
+      <button class="btn btn-quiet list-btn" type="button">작업 목록</button>
+      <span class="logo" data-logo="symbol" data-size="20"></span>
+      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
+      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
+    </div>
+    <div class="c-body">
+      <nav class="side c-list" aria-label="작업 목록">
+        <button class="btn" type="button">새 작업 <span class="kbd">⌘N</span></button>
+        <div class="side-sec"><h3 class="side-h">작업</h3>
+          <ul class="side-list">
+            <li><a class="row" href="#s-tabs"><span class="mk mk-wait" aria-hidden="true"></span><span class="truncate">메시지 중복 수정</span><span class="row-meta">⌘1</span><span class="row-sub">T-1842, 검토 대기</span></a></li>
+            <li><a class="row" href="#s-ask" aria-current="true"><span class="mk" aria-hidden="true"></span><span class="truncate">원인 비교</span><span class="row-meta">⌘2</span><span class="row-sub">다시 묻기 접수 전</span></a></li>
+          </ul>
+        </div>
+      </nav>
+      <div class="c-main">
+        <div class="c-task"><div class="c-task-row"><h3>원인 비교</h3><span class="mono-meta">iaser</span><span class="t-small t-3">같은 질문을 두 계정에</span></div><p class="ins">작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p></div>
+        <ol class="c-track" aria-label="단계 줄">
+          <li><button class="c-stage" type="button"><span class="c-stage-name">질문</span><span class="t-small t-2">나, 웹</span><span class="c-stage-st"><span class="mk mk-wait" aria-hidden="true"></span>접수됨 <span class="mono-meta">13:59</span></span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">답변 2개</span><span class="t-small t-2">계정 2개</span><span class="c-stage-st"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></button></li>
+          <li><button class="c-stage" type="button"><span class="c-stage-name">고르기</span><span class="acct"><span class="acct-name">클로드-검토</span></span><span class="c-stage-st"><span class="mk mk-done" aria-hidden="true"></span>완료</span></button></li>
+          <li><button class="c-stage" type="button" aria-current="true"><span class="c-stage-name">다시 묻기</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><span class="c-stage-st t-3">접수 전</span></button></li>
+        </ol>
+        <div class="c-detail">
+          <div class="c-detail-h"><div class="pane-title"><h3>다시 묻기</h3><span class="t-small t-3">접수 전</span></div><button class="btn btn-quiet" type="button">칸 빼기</button></div>
+          <dl class="c-kv">
+            <dt>입력</dt><dd><div class="quote"><span class="t-meta t-3">고른 답: 클로드-검토, 13:59</span><span class="quote-text">원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 restoreMessages.ts 13~14행입니다. 고치는 방법은 두 가지입니다. 1. 합칠 때 순번 기준으로 중복을 없앤다. 2. 서버에 캐시의 마지막 순번 다음부터 요청한다.</span></div></dd>
+            <dt>계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span> <span class="t-3">평소 쓰기 계정이지만 이번 단계는 읽기 전용</span></dd>
+            <dt>넘기지 않음</dt><dd>코덱스-개발의 첫 답, 질문 앞뒤 대화</dd>
+          </dl>
+        </div>
+        <div class="c-compose">
+          <div class="composer is-focus">
+            <div class="ce" role="textbox" aria-multiline="true" aria-label="다시 묻기 지시" tabindex="0">이 답의 두 방법 중 기존 테스트를 덜 바꾸는 쪽을 골라 이유를 알려 줘.<span class="caret" aria-hidden="true"></span></div>
+            <div class="composer-bar"><span class="t-small t-3">대상</span><span class="target"><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+            <div class="compose-meta"><span class="scope-line">넘기는 것: 고른 답 1개</span><button class="btn btn-primary" type="button">접수 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="../../system/logo.js"></script>
+</body>
+</html>

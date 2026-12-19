@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S07 macOS A안 대화 중심 · iaser D02 시안</title>
+<meta name="description" content="iaser macOS 앱 시안 A안. 주 창에서 작업창과 계정을 고르고 대화마다 따로 창을 연다.">
+<link rel="stylesheet" href="../../system/tokens.css">
+<link rel="stylesheet" href="../../system/ui.css">
+<link rel="stylesheet" href="options.css">
+<style>
+  /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md */
+  /* A안 전용: 처음 설정 기록 줄, 계정 표 */
+  .setup-log { display: grid; gap: var(--space-4); }
+  .setup-card { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: var(--line-w) solid var(--text); border-radius: var(--radius-l); }
+  .acct-table { width: 100%; }
+  .acct-table td:first-child { width: 40%; }
+  .view-head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-6) var(--space-2); }
+  .view-head h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
+  .view-body { padding: 0 var(--space-6); }
+  .detached-note { display: flex; align-items: center; gap: var(--space-2); }
+</style>
+</head>
+<body>
+<div class="page">
+<header class="opt-head">
+  <div class="opt-row">
+    <h1 class="opt-title"><span class="logo" data-logo="symbol" data-size="20"></span>S07 macOS A안 대화 중심</h1>
+    <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html" aria-current="page">A안</a><a href="B.html">B안</a><a href="C.html">C안</a></nav>
+    <button class="btn btn-s theme-btn" type="button" aria-pressed="false">밝기 전환</button>
+  </div>
+  <p class="opt-sum">주 창 왼쪽에서 작업창과 계정을 고릅니다. 대화는 주 창에서 읽다가 필요하면 대화마다 따로 창으로 엽니다. 검토 결과는 대화 안의 인계 기록과 검토 메시지로 확인하고, 계정을 누르면 오른쪽에 상세 패널이 열립니다.</p>
+  <nav class="opt-states" aria-label="상태로 이동"><a href="#s-icon">앱 아이콘</a><a href="#s-first">처음 실행</a><a href="#s-restore">작업창 복원</a><a href="#s-detach">창 분리</a><a href="#s-runner">실행기 상태</a><a href="#s-close">창 닫기와 실행기 중지</a></nav>
+</header>
+
+<!-- 1. 앱 아이콘 -->
+<section class="state" id="s-icon" aria-labelledby="h-icon">
+  <div class="state-head">
+    <h2 id="h-icon">앱 아이콘</h2>
+    <p>앱 아이콘은 확정 로고 키트의 macOS 아이콘(차콜 타일 위 아이보리 마크, 오른쪽 아래 조각만 시트론)을 그대로 쓰며 밝은·어두운 화면에서 같습니다. 크기는 세 안이 같습니다. 줄이면 마크가 최소 크기 16px보다 작아지는 16px 자리(Finder 목록)는 작은 판 로고를 씁니다. A안의 Dock 메뉴는 열린 대화 창을 먼저 보여 주고, 새 작업창과 실행기 상태를 아래에 둡니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="icon-sheet">
+      <div class="appear" data-theme="light">
+        <h3>밝은 화면</h3>
+        <div class="dock-area">
+          <div class="menu" role="menu" aria-label="Dock 메뉴" style="--mw: 260px">
+            <div class="mh">창</div>
+            <button class="mi" role="menuitem">iaser</button>
+            <button class="mi" role="menuitem">메시지 중복 수정</button>
+            <hr>
+            <button class="mi" role="menuitem">새 작업창<span class="sc">⌘N</span></button>
+            <button class="mi" role="menuitem" disabled>실행기 켜짐, 실행 중 1건</button>
+            <hr>
+            <button class="mi" role="menuitem">가리기</button>
+            <button class="mi" role="menuitem">종료</button>
+          </div>
+          <div class="dock" aria-label="Dock">
+            <div class="dock-item"><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><span class="run-dot" role="img" aria-label="실행 중"></span></div>
+          </div>
+        </div>
+        <div class="ladder" aria-label="크기별 아이콘">
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="128" height="128"><figcaption>128</figcaption></figure>
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><figcaption>64 Dock</figcaption></figure>
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="48" height="48"><figcaption>48 알림·경고</figcaption></figure>
+          <figure><span class="logo" data-logo="symbol" data-size="16"></span><figcaption>16 작은 판</figcaption></figure>
+        </div>
+        <div class="finder">
+          <div class="finder-big"><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><span>iaser</span></div>
+          <table class="finder-list"><thead><tr><th>이름</th><th>종류</th></tr></thead>
+            <tbody><tr><td><span class="name"><span class="logo" data-logo="symbol" data-size="16"></span>iaser</span></td><td class="t-3">응용 프로그램</td></tr></tbody></table>
+        </div>
+      </div>
+      <div class="appear" data-theme="dark">
+        <h3>어두운 화면</h3>
+        <div class="dock-area">
+          <div class="menu" role="menu" aria-label="Dock 메뉴" style="--mw: 260px">
+            <div class="mh">창</div>
+            <button class="mi" role="menuitem">iaser</button>
+            <button class="mi" role="menuitem">메시지 중복 수정</button>
+            <hr>
+            <button class="mi" role="menuitem">새 작업창<span class="sc">⌘N</span></button>
+            <button class="mi" role="menuitem" disabled>실행기 켜짐, 실행 중 1건</button>
+            <hr>
+            <button class="mi" role="menuitem">가리기</button>
+            <button class="mi" role="menuitem">종료</button>
+          </div>
+          <div class="dock" aria-label="Dock">
+            <div class="dock-item"><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><span class="run-dot" role="img" aria-label="실행 중"></span></div>
+          </div>
+        </div>
+        <div class="ladder" aria-label="크기별 아이콘">
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="128" height="128"><figcaption>128</figcaption></figure>
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><figcaption>64 Dock</figcaption></figure>
+          <figure><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="48" height="48"><figcaption>48 알림·경고</figcaption></figure>
+          <figure><span class="logo" data-logo="symbol" data-size="16"></span><figcaption>16 작은 판</figcaption></figure>
+        </div>
+        <div class="finder">
+          <div class="finder-big"><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><span>iaser</span></div>
+          <table class="finder-list"><thead><tr><th>이름</th><th>종류</th></tr></thead>
+            <tbody><tr><td><span class="name"><span class="logo" data-logo="symbol" data-size="16"></span>iaser</span></td><td class="t-3">응용 프로그램</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. 처음 실행 -->
+<section class="state" id="s-first" aria-labelledby="h-first">
+  <div class="state-head">
+    <h2 id="h-first">처음 실행 <span class="size">1280×800</span></h2>
+    <p>설정도 대화처럼 위에서 아래로 쌓입니다. 로그인과 이 Mac 등록은 끝났고, 첫 작업창을 만들 때 폴더를 연결합니다. macOS가 접근 허용을 묻는 경우와 거절했을 때 되돌리는 곳을 먼저 알려 줍니다. 다음 행동은 ‘폴더 연결’입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="처음 실행 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" aria-label="iaser 메뉴, 실행기 켜짐"><span class="logo" data-logo="symbol" data-size="16"></span></button></span></div>
+      <div class="win" data-front>
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold>
+          <div class="side-top"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 숨기기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+          <div class="side-body">
+            <div class="group"><div class="group-h">작업창</div>
+              <a class="row row-s" data-act href="#s-first" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span>처음 설정</span><span>폴더 연결 필요</span></span><span></span></a>
+            </div>
+            <div class="group"><div class="group-h">관리</div>
+              <a class="row row-s" href="#s-first"><span></span><span class="row-two"><span>계정</span><span>연결한 계정 없음</span></span><span></span></a>
+              <a class="row row-s" href="#s-first"><span></span><span class="row-two"><span>기기</span><span>작업용 Mac</span></span><span></span></a>
+            </div>
+          </div>
+          <div class="side-foot"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b class="t-medium">실행기 켜짐</b><span class="meta">0.1.0</span></span><span class="meta">작업용 Mac</span></div>
+        </aside>
+        <div class="main">
+          <div class="titlebar"><div class="wtitle"><b>처음 설정</b><span>iaser를 이 Mac에서 쓰기 위한 4단계</span></div></div>
+          <div class="thread" data-top><div class="thread-in">
+            <div class="setup-log">
+              <div class="setup-step"><span class="mk mk-done" aria-hidden="true"></span><h3>iaser 로그인</h3><span class="meta">완료</span>
+                <p>브라우저에서 로그인하고 다중 인증을 마쳤습니다. 로그인 정보는 이 Mac의 키체인에만 둡니다.</p></div>
+              <div class="setup-step"><span class="mk mk-done" aria-hidden="true"></span><h3>이 Mac 등록</h3><span class="meta">완료</span>
+                <p>작업용 Mac을 등록하고 실행기 0.1.0을 켰습니다. 앱 창을 닫아도 실행기는 계속 동작합니다. 중지는 메뉴 막대의 iaser 메뉴에서 합니다.</p>
+                <div><label class="check"><input type="checkbox" checked> Mac에 로그인하면 실행기 켜기</label></div></div>
+              <div class="setup-card">
+                <div class="setup-step" data-act><span class="mk mk-act" aria-hidden="true"></span><h3>프로젝트 폴더 연결</h3><span class="meta t-medium">조치 필요</span>
+                  <p>첫 작업창을 만들려면 실행기가 작업할 폴더를 고르세요. 고른 폴더 밖은 읽지도 쓰지도 않습니다.</p></div>
+                <div class="path-field"><input class="input" value="~/work/iaser" aria-label="프로젝트 폴더" readonly><button class="btn btn-s">다른 폴더…</button></div>
+                <ul class="explain">
+                  <li>폴더가 데스크톱, 문서, 다운로드 안에 있으면 macOS가 접근 허용을 한 번 묻습니다. ‘허용’을 누르세요.</li>
+                  <li>거절했다면 시스템 설정 &gt; 개인정보 보호 및 보안 &gt; 파일 및 폴더에서 iaser를 다시 켤 수 있습니다.</li>
+                  <li>전체 디스크 접근 권한은 요청하지 않습니다. 계정별 권한(쓰기, 읽기 전용)은 계정을 연결할 때 정합니다.</li>
+                </ul>
+                <div class="actions"><button class="btn btn-primary">폴더 연결</button><button class="btn btn-quiet">나중에</button></div>
+              </div>
+              <div class="setup-step"><span class="mk mk-wait" aria-hidden="true"></span><h3 class="t-2">계정 연결</h3><span class="meta">시작 전</span>
+                <p>폴더를 연결하면 Codex와 Claude Code 계정을 이어서 연결합니다.</p></div>
+            </div>
+          </div></div>
+          <div class="composer-wrap"><div class="composer">
+            <textarea aria-label="지시 입력" rows="1" placeholder="폴더를 연결하면 지시를 보낼 수 있습니다" disabled></textarea>
+            <div class="composer-bar"><span class="meta">대상 계정 없음</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-s" disabled>보내기</button></span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 작업창 복원 -->
+<section class="state" id="s-restore" aria-labelledby="h-restore">
+  <div class="state-head">
+    <h2 id="h-restore">작업창 복원 <span class="size">1280×800</span></h2>
+    <p>앱을 다시 열면 닫기 전 창, 탭 2개, 열어 둔 계정 상세 패널과 대화 위치가 돌아옵니다. 마지막 메시지(14:13:40 클로드-검토 검토 완료)는 한 번만 보입니다. 실행기는 그동안 따로 켜져 있었으므로 다시 연결할 필요가 없습니다. 다음 행동은 병합 승인 또는 거절입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="작업창 복원 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" data-act aria-label="iaser 메뉴, 조치 필요 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:32</span></span></div>
+      <div class="win" data-front>
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold>
+          <div class="side-top"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 숨기기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+          <div class="side-body">
+            <div class="group"><div class="group-h">작업창</div>
+              <a class="row row-s" data-act href="#s-restore" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span>메시지 중복 수정</span><span>병합 승인 필요</span></span><span class="row-meta">14:13</span></a>
+            </div>
+            <div class="group"><div class="group-h">관리</div>
+              <a class="row row-s" href="#s-restore"><span></span><span class="row-two"><span>계정</span><span>2개 연결됨</span></span><span></span></a>
+              <a class="row row-s" href="#s-restore"><span></span><span class="row-two"><span>기기</span><span>작업용 Mac, 휴대폰</span></span><span></span></a>
+            </div>
+          </div>
+          <div class="side-foot"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b class="t-medium">실행기 켜짐</b><span class="meta">0.1.0</span></span><span class="meta">작업용 Mac 연결됨</span></div>
+        </aside>
+        <div class="main">
+          <div class="titlebar"><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div>
+            <button class="btn btn-s push">새 창으로 열기</button><button class="btn btn-quiet btn-s">계정 찾기 <kbd class="kbd">⌘K</kbd></button></div>
+          <div class="body-row">
+            <div class="col">
+              <div class="tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="a1-tab0" aria-controls="a1-pane0" aria-selected="true">대화</button><button class="tab" role="tab" id="a1-tab1" aria-controls="a1-pane1" aria-selected="false"><span class="mono">restoreMessages.ts</span></button></div><div role="tabpanel" id="a1-pane1" aria-labelledby="a1-tab1" hidden></div>
+              <div class="restored" role="status"><span>창 1개와 탭 2개를 복원했습니다. 실행기는 그동안 켜져 있었습니다.</span><button class="btn btn-quiet btn-s push">닫기</button></div>
+              <div class="thread" role="tabpanel" id="a1-pane0" aria-labelledby="a1-tab0"><div class="thread-in">
+                <article class="msg msg-mine">
+                  <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
+                  <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
+                </article>
+                <article class="msg">
+                  <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time>14:10:05</time></header>
+                  <ol class="steps"><li><time>14:03:02</time><span>오류 재현 <code class="c">pnpm test reopen</code> 종료 코드 1</span></li><li><time>14:09:52</time><span>검사 2건 통과</span></li><li><time>14:10:05</time><span>수정 완료, 병합 보류</span></li></ol>
+                  <dl class="dl"><dt>요약</dt><dd>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</dd><dt>변경</dt><dd>파일 2개 +22 −2, 버전 <code class="c">h:7f3d2c1</code></dd></dl>
+                </article>
+                <details class="handoff">
+                  <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b>→<b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
+                  <dl class="handoff-body"><dt>작업</dt><dd>T-1842</dd><dt>버전</dt><dd>h:7f3d2c1</dd><dt>변경 파일</dt><dd><code class="c">restoreMessages.ts</code> +4 −2, <code class="c">restoreMessages.test.ts</code> +18 −0</dd><dt>검사</dt><dd>검사 2건 통과(pnpm test reopen, pnpm run typecheck)</dd><dt>넘기지 않은 것</dt><dd>전체 대화, 기존 세션, 쓰기 권한, 이전 승인</dd></dl>
+                </details>
+                <article class="msg">
+                  <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><time>14:13:40</time></header>
+                  <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+                  <p class="meta">의견 2건, 차단 0건, 미해결 2건. 파일 변경 없음 확인. 버전 h:7f3d2c1</p>
+                  <div class="comment"><span class="comment-ref">restoreMessages.ts 15행</span><p>같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어 두면 좋겠습니다.</p></div>
+                  <div class="comment"><span class="comment-ref">restoreMessages.test.ts 21행</span><p>순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</p></div>
+                </article>
+                <section class="approval" aria-label="병합 승인 ap-1842-m">
+                  <div class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b>병합</b><span class="meta">ap-1842-m</span></div>
+                  <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842, 다시 열면 마지막 메시지가 두 번 보이는 문제 수정</dd><dt>대상</dt><dd><code class="c">main</code> 버전 <code class="c">h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2, 검사 2건 통과, 검토 완료</dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd>15:10</dd><dt>요청 시각</dt><dd>14:13:40</dd></dl>
+                  <div class="actions"><button class="btn btn-primary">병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet">근거 보기</button></div>
+                </section>
+              </div></div>
+              <div class="composer-wrap"><div class="composer">
+                <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+                <div class="composer-bar"><span class="target"><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+              </div></div>
+            </div>
+            <aside class="panel" aria-label="계정 상세">
+              <div class="wrap"><h3>클로드-검토</h3><span class="acct-provider">Claude Code</span><button class="btn btn-quiet btn-s push">닫기</button></div>
+              <div class="wrap"><span class="tag tag-read">읽기 전용</span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+              <dl class="dl">
+                <dt>상태</dt><dd><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span> 마지막 확인 13:58:40</dd>
+                <dt>설정 경로</dt><dd class="mono">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</dd>
+                <dt>도구</dt><dd>변경분 읽기, 검사 기록 읽기</dd>
+                <dt>폴더</dt><dd><code class="c">~/work/iaser</code> 읽기 전용</dd>
+                <dt>인계</dt><dd>자동 인계 가능</dd>
+                <dt>실행 기기</dt><dd>작업용 Mac</dd>
+              </dl>
+              <dl class="dl"><dt>이 작업창</dt><dd>T-1842-2 검토 완료 14:13:40</dd></dl>
+              <div class="actions"><button class="btn btn-s">연결 시험</button><button class="btn btn-s">다시 로그인</button></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="state" id="s-restore-min" aria-labelledby="h-restore-min">
+  <div class="state-head">
+    <h2 id="h-restore-min">작업창 복원, 최소 크기와 긴 이름 <span class="size">960×600</span></h2>
+    <p>같은 복원 화면의 최소 창 크기입니다. 사이드바는 접히고 오른쪽 상세 패널은 280px로 줄어듭니다. 긴 이름 시험값은 계정 표기 자리(입력 대상, 승인 블록의 실행 계정, 계정 상세)와 인계 파일 목록에만 넣었고, 상태는 붙이지 않았습니다. 계정 별칭은 끝을 줄이고 모드 태그는 남기며, 파일 이름은 끝까지 남기고 폴더부터 줄입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk desk-min" inert role="img" aria-label="최소 크기 작업창 복원 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" data-act aria-label="iaser 메뉴, 조치 필요 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:32</span></span></div>
+      <div class="win" data-front style="--w: 960px; --h: 600px">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold></aside>
+        <div class="main">
+          <div class="titlebar"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button>
+            <div class="wtitle"><b>메시지 중복 수정</b><span>사내-결제-정산-백오피스-모노레포-2026</span></div>
+            <button class="btn btn-s push">새 창으로 열기</button></div>
+          <div class="body-row">
+            <div class="col">
+              <div class="tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="a2-tab0" aria-controls="a2-pane0" aria-selected="true">대화</button><button class="tab" role="tab" id="a2-tab1" aria-controls="a2-pane1" aria-selected="false"><span class="mono">restoreMessages.ts</span></button></div><div role="tabpanel" id="a2-pane1" aria-labelledby="a2-tab1" hidden></div>
+              <div class="restored" role="status"><span>창 1개와 탭 2개를 복원했습니다.</span><button class="btn btn-quiet btn-s push">닫기</button></div>
+              <div class="thread" role="tabpanel" id="a2-pane0" aria-labelledby="a2-tab0"><div class="thread-in">
+                <details class="handoff" open>
+                  <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b>→<b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
+                  <div class="files handoff-body">
+                    <div class="file"><span class="path"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">+4 −2</span></div>
+                    <div class="file" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><span class="num">+18 −0</span></div>
+                  </div>
+                </details>
+                <article class="msg">
+                  <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><time>14:13:40</time></header>
+                  <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+                  <p class="meta">의견 2건, 차단 0건, 미해결 2건</p>
+                </article>
+                <section class="approval" aria-label="병합 승인 ap-1842-m">
+                  <div class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b>병합</b><span class="meta">ap-1842-m</span></div>
+                  <dl><dt>작업</dt><dd>메시지 중복 수정, T-1842</dd><dt>대상</dt><dd><code class="c">main</code> 버전 <code class="c">h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span></span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd>15:10</dd><dt>요청 시각</dt><dd>14:13:40</dd></dl>
+                  <div class="actions"><button class="btn btn-primary">병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet">근거 보기</button></div>
+                </section>
+              </div></div>
+              <div class="composer-wrap"><div class="composer">
+                <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+                <div class="composer-bar"><span class="target"><span class="acct" data-compact><span class="acct-name">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+              </div></div>
+            </div>
+            <aside class="panel" aria-label="계정 상세">
+              <div class="wrap"><h3 class="truncate" style="max-width: 100%">클로드-검토-보안점검-외부감사대응-장기보관용</h3><span class="acct-provider">Claude Code</span></div>
+              <div class="wrap"><span class="tag tag-read">읽기 전용</span><span class="tag">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></div>
+              <dl class="dl"><dt>실행 기기</dt><dd>작업용 Mac</dd><dt>이 작업창</dt><dd>아직 쓰지 않음</dd></dl>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. 창 분리 -->
+<section class="state" id="s-detach" aria-labelledby="h-detach">
+  <div class="state-head">
+    <h2 id="h-detach">창 분리 <span class="size">1280×800 + 660×560</span></h2>
+    <p>작업창 목록에서 대화를 두 번 누르거나 ‘새 창으로 열기’(<kbd class="kbd">⌥⌘O</kbd>)를 누르면 그 대화만 따로 창이 됩니다. 주 창의 목록에는 ‘별도 창’이 붙고, 주 창은 계정 목록과 상세 패널을 보여 줍니다. 대화 창의 입력 상자는 그 창의 대상 계정만 보여 주므로 두 창에서 지시 대상이 섞이지 않습니다. 다음 행동은 대화 창에서 승인하거나 ‘주 창으로 되돌리기’입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="창 분리 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" data-act aria-label="iaser 메뉴, 조치 필요 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:32</span></span></div>
+      <div class="win">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold>
+          <div class="side-top"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 숨기기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+          <div class="side-body">
+            <div class="group"><div class="group-h">작업창</div>
+              <a class="row row-s" data-act href="#s-detach"><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span>메시지 중복 수정</span><span>별도 창에서 열림</span></span><span class="row-meta">14:13</span></a>
+            </div>
+            <div class="group"><div class="group-h">관리</div>
+              <a class="row row-s" href="#s-detach" aria-current="true"><span></span><span class="row-two"><span>계정</span><span>2개 연결됨</span></span><span></span></a>
+              <a class="row row-s" href="#s-detach"><span></span><span class="row-two"><span>기기</span><span>작업용 Mac, 휴대폰</span></span><span></span></a>
+            </div>
+          </div>
+          <div class="side-foot"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b class="t-medium">실행기 켜짐</b><span class="meta">0.1.0</span></span><span class="meta">작업용 Mac 연결됨</span></div>
+        </aside>
+        <div class="main">
+          <div class="titlebar"><div class="wtitle"><b>계정</b><span>이 Mac에 연결한 계정 2개</span></div><button class="btn btn-s push">계정 추가</button></div>
+          <div class="body-row">
+            <div class="col">
+              <div class="view-body" style="padding-top: var(--space-4)">
+                <table class="table acct-table">
+                  <thead><tr><th>별칭</th><th>모드</th><th>실행 위치</th><th>과금</th><th>상태</th><th class="num">마지막 확인</th></tr></thead>
+                  <tbody>
+                    <tr aria-selected="true"><td><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span></span></td><td><span class="tag tag-write">쓰기</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td><td class="num">13:58:02</td></tr>
+                    <tr><td><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td><td class="num">13:58:40</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <aside class="panel" aria-label="계정 상세">
+              <div class="wrap"><h3>코덱스-개발</h3><span class="acct-provider">Codex</span></div>
+              <div class="wrap"><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+              <dl class="dl">
+                <dt>로그인</dt><dd class="mono">d•••@example.com</dd>
+                <dt>설정 경로</dt><dd class="mono">CODEX_HOME=~/.iaser/accounts/a1/codex</dd>
+                <dt>도구</dt><dd>파일 읽기, 작업 사본 수정, 테스트 실행</dd>
+                <dt>폴더</dt><dd class="mono">~/work/iaser</dd>
+                <dt>쓰는 창</dt><dd>메시지 중복 수정(별도 창)</dd>
+              </dl>
+              <div class="actions"><button class="btn btn-s">연결 시험</button><button class="btn btn-s">일시 정지</button></div>
+            </aside>
+          </div>
+        </div>
+      </div>
+      <div class="win" data-front style="--x: 300px; --y: 284px; --w: 660px; --h: 560px">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="main">
+          <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>iaser 대화 창</span></div><button class="btn btn-s push">주 창으로 되돌리기</button></div>
+          <div class="thread"><div class="thread-in">
+            <article class="msg msg-mine">
+              <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
+              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
+            </article>
+            <article class="msg">
+              <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time>14:10:05</time></header>
+              <dl class="dl"><dt>요약</dt><dd>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</dd><dt>변경</dt><dd>파일 2개 +22 −2, 버전 <code class="c">h:7f3d2c1</code></dd><dt>검사</dt><dd>2건 통과 14:09:52</dd></dl>
+            </article>
+            <details class="handoff">
+              <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b>→<b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
+            </details>
+            <article class="msg">
+              <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time>14:13:40</time></header>
+              <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+              <p class="meta">의견 2건, 차단 0건, 미해결 2건</p>
+            </article>
+            <section class="approval" aria-label="병합 승인 ap-1842-m">
+              <div class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b>병합</b><span class="meta">ap-1842-m</span></div>
+              <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842, 다시 열면 마지막 메시지가 두 번 보이는 문제 수정</dd><dt>대상</dt><dd><code class="c">main</code> 버전 <code class="c">h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2, 검사 2건 통과, 검토 완료</dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd>15:10</dd><dt>요청 시각</dt><dd>14:13:40</dd></dl>
+              <div class="actions"><button class="btn btn-primary">병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet">근거 보기</button></div>
+            </section>
+          </div></div>
+          <div class="composer-wrap"><div class="composer">
+            <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+            <div class="composer-bar"><span class="target"><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="state" id="s-detach-min" aria-labelledby="h-detach-min">
+  <div class="state-head">
+    <h2 id="h-detach-min">창 분리, 최소 크기 <span class="size">960×600 + 600×470</span></h2>
+    <p>주 창이 최소 크기여도 대화 창은 따로 움직입니다. 주 창은 사이드바를 접고 계정 표와 상세 패널만 남깁니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk desk-min" inert role="img" aria-label="최소 크기 창 분리 화면 모형" style="--dh: 720px">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" data-act aria-label="iaser 메뉴, 조치 필요 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:32</span></span></div>
+      <div class="win" style="--w: 960px; --h: 600px">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold></aside>
+        <div class="main">
+          <div class="titlebar"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 보기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button><div class="wtitle"><b>계정</b><span>이 Mac에 연결한 계정 2개</span></div></div>
+          <div class="body-row">
+            <div class="col"><div class="view-body" style="padding-top: var(--space-4)">
+              <table class="table acct-table">
+                <thead><tr><th>별칭</th><th>모드</th><th>상태</th></tr></thead>
+                <tbody>
+                  <tr aria-selected="true"><td><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span></span></td><td><span class="tag tag-write">쓰기</span></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                  <tr><td><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                </tbody>
+              </table>
+            </div></div>
+            <aside class="panel" aria-label="계정 상세">
+              <div class="wrap"><h3>코덱스-개발</h3><span class="acct-provider">Codex</span></div>
+              <div class="wrap"><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+              <dl class="dl"><dt>로그인</dt><dd class="mono">d•••@example.com</dd><dt>쓰는 창</dt><dd>메시지 중복 수정(별도 창)</dd></dl>
+            </aside>
+          </div>
+        </div>
+      </div>
+      <div class="win" data-front style="--x: 60px; --y: 240px; --w: 600px; --h: 470px">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="main">
+          <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>iaser 대화 창</span></div><button class="btn btn-s push">주 창으로 되돌리기</button></div>
+          <div class="thread"><div class="thread-in">
+            <details class="handoff">
+              <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b>→<b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
+            </details>
+            <article class="msg">
+              <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time>14:13:40</time></header>
+              <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+            </article>
+            <section class="approval" aria-label="병합 승인 ap-1842-m">
+              <div class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b>병합</b><span class="meta">ap-1842-m</span></div>
+              <dl><dt>작업</dt><dd>메시지 중복 수정, T-1842</dd><dt>대상</dt><dd><code class="c">main</code> 버전 <code class="c">h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag">이 Mac</span></span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd>15:10</dd><dt>요청 시각</dt><dd>14:13:40</dd></dl>
+              <div class="actions"><button class="btn btn-primary">병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet">근거 보기</button></div>
+            </section>
+          </div></div>
+          <div class="composer-wrap"><div class="composer">
+            <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+            <div class="composer-bar"><span class="target"><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. 실행기 상태 -->
+<section class="state" id="s-runner" aria-labelledby="h-runner">
+  <div class="state-head">
+    <h2 id="h-runner">실행기 상태 <span class="size">1280×800, 메뉴 막대 메뉴 344px</span></h2>
+    <p>메뉴 막대의 iaser 아이콘을 누르면 실행기, 실행 중인 작업, 계정별 상태, 열린 대화 창이 차례로 보입니다. 아이콘 옆 표식은 실행 중(◐)과 조치 필요(◆) 건수입니다. 대화 창을 메뉴에서 바로 고를 수 있는 것이 A안의 차이입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="실행기 상태 화면 모형, 실행 중">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" aria-expanded="true" aria-label="iaser 메뉴, 실행 중 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-run" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:05</span></span></div>
+      <div class="menu" role="menu" aria-label="iaser 메뉴" style="top: 28px; right: 168px">
+        <div class="mstate"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b>실행기 켜짐</b><span class="meta push">0.1.0</span></span><span class="meta">작업용 Mac 서버 연결됨</span></div>
+        <hr>
+        <div class="mh">실행 중 1건</div>
+        <div class="mrow"><span class="mk mk-run" aria-hidden="true"></span><span class="row-two"><span>메시지 중복 수정</span><span>T-1842-1 수정 코덱스-개발 14:02:15 시작</span></span><button class="btn btn-quiet btn-s mrow-act">창 보기</button></div>
+        <div class="mrow"><span class="mk mk-wait" aria-hidden="true"></span><span class="row-two"><span class="t-2">다음 단계 T-1842-2 검토</span><span class="wrap"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span>시작 전</span></span></span></div>
+        <hr>
+        <div class="mh">계정</div>
+        <div class="mrow"><span class="mk mk-run" aria-hidden="true"></span><span class="wrap"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="meta">실행 중</span></div>
+        <div class="mrow"><span class="mk mk-done" aria-hidden="true"></span><span class="wrap"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="meta">연결됨</span></div>
+        <hr>
+        <div class="mh">대화 창</div>
+        <button class="mi" role="menuitem">메시지 중복 수정<span class="sc">⌘1</span></button>
+        <button class="mi" role="menuitem">주 창 열기</button>
+        <hr>
+        <button class="mi" role="menuitem">실행기 중지…</button>
+        <button class="mi" role="menuitem">iaser 종료, 실행기는 계속<span class="sc">⌘Q</span></button>
+      </div>
+      <div class="win">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold>
+          <div class="side-top"><button class="btn btn-quiet btn-s icon-btn" aria-label="사이드바 숨기기"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M6 2.5v11"/></svg></button></div>
+          <div class="side-body">
+            <div class="group"><div class="group-h">작업창</div>
+              <a class="row row-s" href="#s-runner" aria-current="true"><span class="mk mk-run" aria-hidden="true"></span><span class="row-two"><span>메시지 중복 수정</span><span>코덱스-개발 실행 중</span></span><span class="row-meta">14:02</span></a>
+            </div>
+            <div class="group"><div class="group-h">관리</div>
+              <a class="row row-s" href="#s-runner"><span></span><span class="row-two"><span>계정</span><span>2개 연결됨</span></span><span></span></a>
+              <a class="row row-s" href="#s-runner"><span></span><span class="row-two"><span>기기</span><span>작업용 Mac, 휴대폰</span></span><span></span></a>
+            </div>
+          </div>
+          <div class="side-foot"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b class="t-medium">실행기 켜짐</b><span class="meta">실행 중 1건</span></span><span class="meta">작업용 Mac 0.1.0</span></div>
+        </aside>
+        <div class="main">
+          <div class="titlebar"><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div><button class="btn btn-s push">새 창으로 열기</button></div>
+          <div class="tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="a3-tab0" aria-controls="a3-pane0" aria-selected="true">대화</button></div>
+          <div class="thread" role="tabpanel" id="a3-pane0" aria-labelledby="a3-tab0"><div class="thread-in">
+            <article class="msg msg-mine">
+              <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
+              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
+            </article>
+            <article class="msg">
+              <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><time>14:02:15 시작</time></header>
+              <ol class="steps"><li><time>14:02:13</time><span>이 Mac이 실행 준비</span></li><li><time>14:02:15</time><span>코덱스-개발 실행 시작</span></li><li><time>14:03:02</time><span>오류 재현 <code class="c">pnpm test reopen</code> 종료 코드 1</span></li></ol>
+              <div class="actions"><button class="btn btn-s">진행 보기</button><button class="btn btn-quiet btn-s">중지…</button></div>
+            </article>
+          </div></div>
+          <div class="composer-wrap"><div class="composer">
+            <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+            <div class="composer-bar"><span class="target"><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="state-head"><p>같은 메뉴의 다른 상태. 왼쪽은 14:47 클로드-검토 인증 만료(Mac은 연결돼 있고 기다리는 단계는 없음), 오른쪽은 19:17입니다. 19:05:00에 실행기를 끈 뒤 휴대폰에서 받은 T-1850이 기다립니다.</p></div>
+  <div class="stage" data-scroll>
+    <div class="stage-row">
+      <div class="desk desk-crop" inert style="--dh: 448px" role="img" aria-label="인증 만료 상태 메뉴 모형">
+        <div class="menubar"><span class="mb-right"><button class="mb-extra" data-act aria-expanded="true" aria-label="iaser 메뉴, 조치 필요 2건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>2</button><span class="mb-clock">12월 18일 (금) 오후 2:47</span></span></div>
+        <div class="menu" role="menu" aria-label="iaser 메뉴" style="top: 28px; right: 8px">
+          <div class="mstate"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b>실행기 켜짐</b><span class="meta push">0.1.0</span></span><span class="meta">작업용 Mac 실행 중인 작업 없음</span></div>
+          <hr>
+          <div class="mh">조치 필요 2건</div>
+          <div class="mrow" data-act><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span><b>클로드-검토</b> 인증 만료</span><span>14:47:20 Claude Code</span></span><button class="btn btn-s mrow-act">다시 로그인</button>
+            <p class="mrow-sub">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</p></div>
+          <div class="mrow" data-act><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span>병합 승인 필요 ap-1842-m</span><span>메시지 중복 수정 15:10 만료</span></span><button class="btn btn-quiet btn-s mrow-act">창 보기</button></div>
+          <hr>
+          <div class="mh">계정</div>
+          <div class="mrow"><span class="mk mk-done" aria-hidden="true"></span><span class="wrap"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="meta">연결됨</span></div>
+          <div class="mrow" data-act><span class="mk mk-act" aria-hidden="true"></span><span class="wrap"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="meta">인증 만료</span></div>
+          <hr>
+          <button class="mi" role="menuitem">메시지 중복 수정<span class="sc">⌘1</span></button>
+          <button class="mi" role="menuitem">실행기 중지…</button>
+        </div>
+      </div>
+      <div class="desk desk-crop" inert style="--dh: 448px" role="img" aria-label="실행기 꺼짐 상태 메뉴 모형">
+        <div class="menubar"><span class="mb-right"><button class="mb-extra" aria-expanded="true" aria-label="iaser 메뉴, 실행기 꺼짐"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-end" aria-hidden="true"></span>꺼짐</button><span class="mb-clock">12월 18일 (금) 오후 7:17</span></span></div>
+        <div class="menu" role="menu" aria-label="iaser 메뉴" style="top: 28px; right: 8px">
+          <div class="mstate"><span class="wrap"><span class="mk mk-end" aria-hidden="true"></span><b>실행기 꺼짐</b></span><span class="meta">19:05:00부터. 작업용 Mac이 새 작업을 받지 않습니다</span></div>
+          <div class="menu-act"><button class="btn btn-primary btn-s">실행기 켜기</button></div>
+          <hr>
+          <div class="mh">Mac 연결 대기 1건</div>
+          <div class="mrow"><span class="mk mk-wait" aria-hidden="true"></span><span class="row-two"><span>T-1850 메시지 중복 수정의 검토 의견 2건을 반영해 줘.</span><span class="wrap"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>휴대폰에서 19:12:40 접수</span></span></span>
+            <p class="mrow-sub">입력 버전 2(19:15:02 수정). 실행기가 켜지면 대기 중인 작업을 재검사한 뒤 이어서 실행합니다.</p></div>
+          <hr>
+          <div class="mh">계정</div>
+          <div class="mrow"><span></span><span class="wrap"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="meta">실행기 꺼짐</span></div>
+          <div class="mrow"><span></span><span class="wrap"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="meta">실행기 꺼짐</span></div>
+          <hr>
+          <button class="mi" role="menuitem">주 창 열기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. 창 닫기와 실행기 중지 -->
+<section class="state" id="s-close" aria-labelledby="h-close">
+  <div class="state-head">
+    <h2 id="h-close">창 닫기 <span class="size">1280×800 바탕 화면</span></h2>
+    <p>주 창에서 <kbd class="kbd">⌘W</kbd>를 누르면 창만 닫힙니다. 실행기와 T-1842-1 수정은 계속됩니다. 처음 한 번만 알림으로 알려 주고, 이후에는 메뉴 막대 아이콘의 ◐ 표식으로만 보여 줍니다. 대화 창을 닫으면 그 대화는 주 창 목록으로 돌아갑니다. 다음 행동은 ‘창 열기’ 또는 메뉴 막대에서 진행 확인입니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="창을 닫은 뒤 바탕 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" aria-label="iaser 메뉴, 실행 중 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-run" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:05</span></span></div>
+      <div class="banner" role="status">
+        <img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="40" height="40">
+        <div><b>iaser</b><p>창을 닫았습니다. 실행기는 코덱스-개발의 T-1842-1 수정을 계속 실행합니다. 진행은 메뉴 막대의 iaser 아이콘에서 볼 수 있습니다.</p>
+          <div class="actions"><button class="btn btn-s">창 열기</button><button class="btn btn-quiet btn-s">다시 알리지 않기</button></div></div>
+      </div>
+      <div class="dock dock-desk" aria-label="Dock">
+        <div class="dock-item"><img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="64" height="64"><span class="run-dot" role="img" aria-label="실행 중"></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="state" id="s-stop" aria-labelledby="h-stop">
+  <div class="state-head">
+    <h2 id="h-stop">실행기 중지 확인 <span class="size">1280×800, 경고 창 480px</span></h2>
+    <p>메뉴 막대에서 ‘실행기 중지…’를 고르면, 실행 중인 작업이 있을 때만 이 창이 뜹니다. 실행 중인 작업, 다음 단계, 새로 들어올 지시가 각각 어떻게 되는지 적습니다. 기본 단추는 ‘계속 실행’이고 <kbd class="kbd">Esc</kbd>로도 닫힙니다. 위험색은 ‘실행기 중지’ 단추에만 씁니다.</p>
+  </div>
+  <div class="stage" data-scroll>
+    <div class="desk" inert role="img" aria-label="실행기 중지 확인 화면 모형">
+      <div class="menubar"><b>iaser</b><span>파일</span><span>편집</span><span>보기</span><span>창</span><span>도움말</span>
+        <span class="mb-right"><button class="mb-extra" aria-label="iaser 메뉴, 실행 중 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-run" aria-hidden="true"></span>1</button><span class="mb-clock">12월 18일 (금) 오후 2:05</span></span></div>
+      <div class="win">
+        <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <aside class="side" data-fold>
+          <div class="side-top"></div>
+          <div class="side-body">
+            <div class="group"><div class="group-h">작업창</div>
+              <a class="row row-s" href="#s-stop" aria-current="true"><span class="mk mk-run" aria-hidden="true"></span><span class="row-two"><span>메시지 중복 수정</span><span>코덱스-개발 실행 중</span></span><span class="row-meta">14:02</span></a>
+            </div>
+          </div>
+          <div class="side-foot"><span class="wrap"><span class="mk mk-done" aria-hidden="true"></span><b class="t-medium">실행기 켜짐</b><span class="meta">실행 중 1건</span></span><span class="meta">작업용 Mac 0.1.0</span></div>
+        </aside>
+        <div class="main">
+          <div class="titlebar"><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div></div>
+          <div class="thread"><div class="thread-in">
+            <article class="msg">
+              <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><time>14:02:15 시작</time></header>
+              <ol class="steps"><li><time>14:03:02</time><span>오류 재현 <code class="c">pnpm test reopen</code> 종료 코드 1</span></li></ol>
+            </article>
+          </div></div>
+        </div>
+      </div>
+      <div class="alert" role="alertdialog" aria-labelledby="stop-a-title" style="left: 420px; top: 150px">
+        <div class="alert-top">
+          <img class="appicon" src="../../assets/logo/export/macos-icon.svg" alt="iaser" width="48" height="48">
+          <div><h3 id="stop-a-title">실행기를 중지할까요?</h3><p>실행 중인 작업이 1건 있습니다. 중지하면 아래처럼 처리합니다.</p></div>
+        </div>
+        <ul class="impact">
+          <li><span class="mk mk-run" aria-hidden="true"></span><span class="impact-t"><b>T-1842-1 수정</b><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><p>취소를 요청한 뒤 실행기를 끕니다. 종료를 확인하지 못하면 ‘취소 미확인’으로 남고, 실행기를 다시 켤 때 기존 세션을 조회합니다.</p></li>
+          <li><span class="mk mk-wait" aria-hidden="true"></span><span class="impact-t"><b>T-1842-2 검토</b><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span></span><p>앞 단계가 끝나지 않았으므로 시작하지 않습니다.</p></li>
+          <li><span class="mk mk-wait" aria-hidden="true"></span><b>새로 들어오는 지시</b><p>‘Mac 연결 대기’로 받아 둡니다. 실행기를 켜면 재검사한 뒤 이어서 실행합니다.</p></li>
+        </ul>
+        <p>작업 사본의 변경 내용은 지우지 않습니다.</p>
+        <div class="alert-actions"><button class="btn btn-primary" data-default>계속 실행</button><button class="btn btn-danger">실행기 중지</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+<script src="../../system/logo.js"></script>
+<script>
+  // 밝기 전환: 시스템 설정 대신 밝은·어두운 테마를 직접 고른다
+  document.querySelector('.theme-btn').addEventListener('click', (e) => {
+    const r = document.documentElement;
+    const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+    e.currentTarget.setAttribute('aria-pressed', String(!dark));
+  });
+</script>
+</body>
+</html>

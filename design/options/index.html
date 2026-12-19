@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iaser 시안 비교 · D02</title>
+<link rel="stylesheet" href="../system/tokens.css">
+<link rel="stylesheet" href="../system/ui.css">
+<style>
+  body { background: var(--bg); color: var(--text); margin: 0; }
+  header { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-6); border-bottom: var(--line-w) solid var(--line); }
+  header h1 { font: var(--fw-bold) var(--fs-title-s)/var(--lh-title-s) var(--font-sans); margin: 0; }
+  nav { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-3) var(--space-6); border-bottom: var(--line-w) solid var(--line); }
+  nav a { font: var(--fw-medium) var(--fs-ui)/var(--lh-ui) var(--font-sans); color: var(--text-2); text-decoration: none; padding: var(--space-1) var(--space-3); border-radius: var(--radius-m); }
+  nav a[aria-current="true"] { background: var(--raised); color: var(--text); }
+  nav a:focus-visible, .head a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+  .scope { padding: var(--space-4) var(--space-6) 0; }
+  .scope p { margin: 0; color: var(--text-2); font: var(--fs-ui)/var(--lh-ui) var(--font-sans); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); padding: var(--space-4) var(--space-6) var(--space-8); }
+  .col { min-width: 0; border: var(--line-w) solid var(--line); border-radius: var(--radius-l); background: var(--surface); overflow: clip; }
+  .head { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-bottom: var(--line-w) solid var(--line); font: var(--fs-small)/var(--lh-small) var(--font-sans); }
+  .head a { color: var(--text); }
+  .frame { position: relative; height: calc(100vh - 220px); min-height: 480px; overflow: clip; }
+  .frame iframe { border: 0; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<header><span class="logo" data-logo="horizontal" data-size="22"></span><h1>D02 시안 비교</h1></header>
+<nav aria-label="범위"></nav>
+<section class="scope"><p id="desc"></p></section>
+<main class="grid" id="grid"></main>
+<script>
+  // 범위마다 A·B·C를 같은 축소 비율로 나란히 띄운다. 주소 끝 #S03 처럼 범위를 고른다.
+  const SCOPES = {
+    S01: ['로그인과 기기', 1440], S02: ['계정과 프로젝트 관리', 1440], S03: ['웹 작업창', 1440], S04: ['인계와 결과', 1440],
+    S05: ['승인과 복구', 1440], S06: ['모바일 PWA', 390], S07: ['macOS', 1360], S08: ['CLI', 1200],
+  };
+  const DIR = { A: '대화 중심', B: '분할 검토', C: '단계 중심' };
+  const nav = document.querySelector('nav'), grid = document.getElementById('grid');
+  nav.innerHTML = Object.entries(SCOPES).map(([id, [name]]) => `<a href="#${id}">${id} ${name}</a>`).join('');
+  function show() {
+    const id = SCOPES[location.hash.slice(1)] ? location.hash.slice(1) : 'S03';
+    const [name, w] = SCOPES[id];
+    nav.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.hash === '#' + id));
+    document.getElementById('desc').innerHTML = `${id} ${name}. 각 열은 실제 폭 ${w}px 화면을 줄여 보인다. 제목의 링크로 원래 크기를 연다. 비교 근거는 <a href="${id}/README.md">${id}/README.md</a>.`;
+    grid.innerHTML = Object.entries(DIR).map(([k, d]) =>
+      `<section class="col"><div class="head"><strong>${k}. ${d}</strong><a href="${id}/${k}.html" target="_blank">원래 크기로 열기</a></div>
+       <div class="frame"><iframe title="${id} ${k}안" src="${id}/${k}.html" width="${w}" loading="lazy"></iframe></div></section>`).join('');
+    requestAnimationFrame(() => grid.querySelectorAll('.frame').forEach((f) => {
+      const s = f.clientWidth / w; const ifr = f.querySelector('iframe');
+      // iframe 안에서 스크롤한다. 높이를 축소 비율만큼 늘려 칸을 꽉 채운다.
+      ifr.style.transform = `scale(${s})`; ifr.style.height = `${f.clientHeight / s}px`;
+    }));
+  }
+  addEventListener('hashchange', show); addEventListener('resize', show); show();
+</script>
+<script src="../system/logo.js"></script>
+</body>
+</html>

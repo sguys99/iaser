@@ -1,0 +1,115 @@
+/* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md 초안 v0.1 */
+/* S05 승인과 복구 시안 A·B·C 공통. 색과 글꼴은 tokens.css 변수만 쓴다. 제품 코드가 아니다. */
+
+code { font-size: var(--fs-code); }
+
+/* 문서 머리: 범위, 안, 방향 요약, 상태 바로 가기 */
+.doc-head { display: grid; gap: var(--space-3); padding: var(--space-6) var(--space-6) var(--space-5); background: var(--surface); border-bottom: var(--line-w) solid var(--line); }
+.doc-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); }
+.doc-head > p { max-width: 75ch; }
+.doc-nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); }
+.doc-alt { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); }
+.doc-alt [aria-current="page"] { font-weight: var(--fw-bold); text-decoration: none; }
+
+/* 상태별 화면 틀 */
+.frame { display: grid; gap: var(--space-3); padding-top: var(--space-12); }
+.frame:last-child { padding-bottom: var(--space-16); }
+.frame-label { display: grid; gap: var(--space-1); padding: 0 var(--space-6); }
+.frame-label p { max-width: 75ch; }
+.mock { position: relative; display: flex; flex-direction: column; min-height: 640px; background: var(--bg); border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); overflow: clip; }
+
+/* 상단 막대: 모든 안이 같다. 긴급 중지는 어느 화면에서나 같은 자리에 있다 */
+.topbar { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-4); background: var(--surface); border-bottom: var(--line-w) solid var(--line); min-width: 0; }
+.crumb { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.crumb .sep { color: var(--text-3); }
+.device { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); white-space: nowrap; }
+
+/* 위험색: 되돌리기 어려운 동작(긴급 중지)과 실패 표시에만. 낱말과 표식에 덧붙인다 */
+.btn-danger { border-color: var(--danger); color: var(--danger); }
+.btn-danger:hover { background: var(--raised); }
+.btn-danger-solid { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.btn-danger-solid:hover { background: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.status[data-danger] { border-color: var(--danger); color: var(--danger); }
+.stopbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-4); background: var(--surface); border-bottom: var(--line-w) solid var(--danger); font-size: var(--fs-small); line-height: var(--lh-small); }
+.stopbar .btn { margin-left: auto; }
+
+/* 결정 조건 목록 */
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space-4); margin: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+.facts dt { color: var(--text-3); }
+.facts dd { margin: 0; min-width: 0; }
+.facts dd > .acct { vertical-align: top; }
+.ap-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.ap-by { margin-left: auto; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); white-space: nowrap; }
+.ap-note { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+.reason { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.approval .code { border: 0; background: var(--bg); }
+.dd-sub { display: block; margin-top: var(--space-1); color: var(--text-2); }
+/* 과금 주의 태그는 한 줄 표기(data-compact)에서도 접지 않는다(범위 공통 규칙 4) */
+.acct[data-compact] .tag-attn { display: inline-flex; }
+
+/* 근거 보기로 펼치는 내용과 다음 할 일 */
+.evidence { display: grid; gap: var(--space-3); min-width: 0; }
+.evidence[hidden] { display: none; }
+.next { display: grid; justify-items: start; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--line-w) solid var(--line); }
+
+/* 대화와 기록 줄 */
+.msg { display: grid; gap: var(--space-1); }
+.msg-by { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+.msg-by .me { font-weight: var(--fw-bold); }
+.ev { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.ev time { margin-left: auto; padding-left: var(--space-3); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ev[data-danger] { color: var(--danger); }
+
+/* 메일 미리보기: 블록 안의 문서. 테두리 대신 바탕 단계로 구분한다 */
+.mail { display: grid; background: var(--bg); border-radius: var(--radius-m); }
+.mail-head { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-4); padding: var(--space-3) var(--space-4); border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
+.mail-head dt { color: var(--text-3); }
+.mail-head dd { margin: 0; }
+.mail-body { display: grid; gap: var(--space-3); padding: var(--space-4); font-size: var(--fs-ui); line-height: var(--lh-ui); }
+
+/* 단계 목록(취소 미확인) */
+.steps { display: grid; }
+.step { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) 0; border-top: var(--line-w) solid var(--line); }
+.step:first-child { border-top: 0; padding-top: 0; }
+.step > .mk { margin-top: var(--space-1); }
+.step-t { font-weight: var(--fw-medium); }
+.step[data-act] .step-t { font-weight: var(--fw-bold); }
+.step-s { grid-column: 2 / -1; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.step time { font-size: var(--fs-small); color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+/* 본인 확인 체크 */
+.attest { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); cursor: pointer; }
+.attest input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--inverse); }
+
+/* 결과 묶음(긴급 중지) */
+.bucket { display: grid; gap: var(--space-2); }
+.bucket-h { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--fs-ui); font-weight: var(--fw-bold); }
+.bucket-h .num { font-weight: var(--fw-regular); color: var(--text-3); }
+.bucket li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0; border-top: var(--line-w) solid var(--line); }
+.bucket li > div { display: grid; gap: 2px; min-width: 0; }
+.bucket li p { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.bucket-t { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+
+/* 파일 목록: 파일 이름은 끝까지 남기고 폴더부터 줄인다(범위 공통 규칙 8) */
+.path-file { flex-shrink: 0; }
+.files li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4); padding: var(--space-1) 0; font-size: var(--fs-small); }
+
+/* 확인 대화상자를 화면 위에 띄운 상태 */
+.scrim { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-6); background: var(--scrim); }
+.scrim .dialog { display: grid; gap: var(--space-4); }
+.dialog ul { display: grid; gap: var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.dialog li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: var(--space-2); }
+.dialog li > .mk { margin-top: var(--space-1); }
+
+/* 목록 행을 버튼으로 쓸 때 */
+button.row { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.row > .mk { align-self: start; margin-top: var(--space-1); }
+.row[data-act] .row-t { font-weight: var(--fw-bold); }
+.row-t { display: block; font-weight: var(--fw-medium); }
+.row-s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin-top: 2px; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.row .row-meta { align-self: start; }
+
+.sec { display: grid; gap: var(--space-3); }
+.sec-h { margin: 0; font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-bold); }
+.table tr[data-diff] td { background: var(--raised); }
+.quote { font-size: var(--fs-body); line-height: var(--lh-body); }

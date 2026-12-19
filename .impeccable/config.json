@@ -11,6 +11,114 @@
         ],
         "createdAt": "2026-12-19T08:59:27.480Z",
         "reason": "orchestrator decision: diff line rows (.ln) carry no vertical inset so the code lines read as one continuous band; reason recorded in DESIGN.md"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S05/*.html"
+        ],
+        "createdAt": "2026-12-19T09:23:28.417Z",
+        "reason": "orchestrator triage 2026-12-19: all 26 findings were .ln (D01 sanctioned diff-row exception) and the shared .target chip (28px fixed height, centered children, measured 3px inset around nested tags; intentional compact chip, revisit in D03)"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S01/A.html"
+        ],
+        "createdAt": "2026-12-19T09:29:38.464Z",
+        "reason": "orchestrator triage 2026-12-19: only remaining findings were the shared .target chip (28px fixed height, centered children, 3px visual inset; intentional compact chip, revisit in D03); S01/C and S02/A real issues were fixed by the S01-S02 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S03/A.html"
+        ],
+        "createdAt": "2026-12-19T09:30:49.158Z",
+        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S03/B.html"
+        ],
+        "createdAt": "2026-12-19T09:30:49.170Z",
+        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S04/A.html"
+        ],
+        "createdAt": "2026-12-19T09:30:49.185Z",
+        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S04/B.html"
+        ],
+        "createdAt": "2026-12-19T09:30:49.197Z",
+        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S04/C.html"
+        ],
+        "createdAt": "2026-12-19T09:30:49.209Z",
+        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S07/A.html"
+        ],
+        "createdAt": "2026-12-19T09:33:40.648Z",
+        "reason": "orchestrator triage 2026-12-19: only .ln (D01 sanctioned diff-row exception) and the shared .target chip (intentional compact chip, revisit in D03); real .file issues fixed by the S07 agent"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S07/B.html"
+        ],
+        "createdAt": "2026-12-19T09:33:40.664Z",
+        "reason": "orchestrator triage 2026-12-19 (reason corrected after D02 re-review): .ln (D01 sanctioned diff-row exception), the shared .target chip (intentional compact chip, revisit in D03) and the 28px single-line window status bar .sbar (vertical padding 0 by design, macOS status-bar convention); real .file issues fixed by the S07 agent"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "design/options/S07/*.html"
+        ],
+        "createdAt": "2026-12-19T09:33:40.676Z",
+        "reason": "orchestrator triage 2026-12-19: rule samples only 12-19 literal px values; layout spacing uses the 4px-grid --space tokens per DESIGN.md, so the uniform ~4px sample is the grid itself, not monotony"
+      },
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "design/options/S03/A.html"
+        ],
+        "createdAt": "2026-12-19T09:33:52.052Z",
+        "reason": "orchestrator triage 2026-12-19: mock window frame (.app) clips an open demo menu; S03 agent verified by coordinates the menu fits inside .app at 1440 and 1024; implementation must render menus in a top layer"
+      },
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "design/options/S03/B.html"
+        ],
+        "createdAt": "2026-12-19T09:33:52.063Z",
+        "reason": "orchestrator triage 2026-12-19: mock window frame (.app) clips an open demo menu; S03 agent verified by coordinates the menu fits inside .app at 1440 and 1024; implementation must render menus in a top layer"
       }
     ]
   }

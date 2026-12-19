@@ -1,0 +1,95 @@
+/* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md and docs/basic-plan.md ch.4 */
+/* D02 S08 CLI 시안 공통 틀: 시안 머리 띠, 장면 틀, 실제 열 폭 터미널 미리보기.
+   시안 비교용이며 제품 코드가 아니다. 페이지는 tokens.css 변수만 쓴다.
+   터미널 바탕색은 사용자 터미널 설정을 흉내 낸 고정값이라 페이지 테마와 따로 둔다(값은 tokens.css의 밝은·어두운 단계에서 가져옴). */
+
+:root {
+  --tl-bg: #FBFBF8; --tl-fg: #1F201C; --tl-dim: #67685F;   /* 밝은 터미널 */
+  --td-bg: #161714; --td-fg: #EFECE2; --td-dim: #96948A;   /* 어두운 터미널 */
+  --tp-bg: #FFFFFF; --tp-fg: #1F201C;                      /* 무색(NO_COLOR): 색만 끄고 굵기는 남김 */
+}
+
+/* 시안 머리 띠 (S03과 같은 꼴) */
+.opt-head { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-6); background: var(--surface); border-bottom: var(--line-w) solid var(--line); }
+.opt-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.opt-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
+.opt-title h1 { font: inherit; text-wrap: balance; }
+.opt-title .t-2 { font-weight: var(--fw-medium); }
+.opt-sum, .opt-legend { max-width: 72ch; color: var(--text-2); }
+.opt-legend { font-size: var(--fs-small); line-height: var(--lh-small); }
+.opt-states { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); }
+.opt-switch { display: flex; gap: var(--space-1); margin-left: auto; }
+.opt-switch a { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); font-size: var(--fs-small); color: var(--text-2); text-decoration: none; }
+.opt-switch a:hover { background: var(--raised); }
+.opt-switch a[aria-current="page"] { background: var(--raised); border-color: var(--control); color: var(--text); font-weight: var(--fw-medium); }
+.opt-head a:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.opt-switch a, .tt-switch label { transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+.opt-switch a:active, .tt-switch label:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .opt-switch a, .tt-switch label { transition: none; }
+  .opt-switch a:active, .tt-switch label:active { transform: none; }
+}
+
+/* 터미널 바탕 고르기: 라디오 넷, CSS만으로 모든 터미널(바탕 고정 틀 제외)에 적용 */
+.tt-switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: 0; padding: 0; border: 0; font-size: var(--fs-small); line-height: var(--lh-small); }
+.tt-switch legend { float: left; margin-right: var(--space-2); color: var(--text-3); }
+.tt-switch label { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); color: var(--text-2); cursor: pointer; }
+.tt-switch label:hover { background: var(--raised); }
+.tt-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tt-switch label:has(input:checked) { background: var(--raised); border-color: var(--control); color: var(--text); font-weight: var(--fw-medium); }
+.tt-switch label:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.gut { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-3); }
+
+/* 장면 틀 */
+.frames { display: grid; gap: var(--space-12); padding: var(--space-8) var(--space-6) var(--space-16); }
+.frame { display: grid; gap: var(--space-3); min-width: 0; scroll-margin-top: var(--space-4); }
+.frame-head { display: grid; gap: var(--space-1); }
+.frame-head h2 { font-size: var(--fs-title); line-height: var(--lh-title); letter-spacing: -0.01em; text-wrap: balance; }
+.frame-head p { max-width: 72ch; color: var(--text-2); }
+.tset { display: grid; gap: var(--space-4); justify-items: start; }
+.tset-row { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: start; }
+.trial { max-width: 100%; height: auto; border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
+
+/* 터미널 한 개: 머리(열 수, 모드, 시각) / 본문 / 종료 코드. 머리와 꼬리는 페이지 글, 본문만 터미널 색 */
+.term {
+  --t-bg: var(--surface); --t-fg: var(--text); --t-dim: var(--text-3); --t-gut: var(--text-3);
+  --t-acc: var(--t-fg); --t-wm: var(--fw-regular); --t-b: 700;
+  display: grid; margin: 0; width: max-content; max-width: 100%;
+  border: var(--line-w) solid var(--line); border-radius: var(--radius-l); overflow: clip; background: var(--surface);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .term:not([data-tt]) { --t-acc: var(--brand-citron); --t-wm: 700; }
+}
+.term[data-tt="light"], body:has(#tt-light:checked) .term:not([data-tt]) {
+  --t-bg: var(--tl-bg); --t-fg: var(--tl-fg); --t-dim: var(--tl-dim); --t-gut: var(--tl-dim); --t-acc: var(--tl-fg); --t-wm: var(--fw-regular); --t-b: 700;
+}
+.term[data-tt="dark"], body:has(#tt-dark:checked) .term:not([data-tt]) {
+  --t-bg: var(--td-bg); --t-fg: var(--td-fg); --t-dim: var(--td-dim); --t-gut: var(--td-dim); --t-acc: var(--brand-citron); --t-wm: 700; --t-b: 700;
+}
+.term[data-tt="plain"], body:has(#tt-plain:checked) .term:not([data-tt]) {
+  --t-bg: var(--tp-bg); --t-fg: var(--tp-fg); --t-dim: var(--tp-fg); --t-gut: var(--tl-dim); --t-acc: var(--tp-fg); --t-wm: var(--fw-regular); --t-b: 700;
+}
+.term-bar, .term-foot { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); padding: var(--space-1) var(--space-3); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.term-bar { border-bottom: var(--line-w) solid var(--line); }
+.term-bar span:first-child { color: var(--text); font-weight: var(--fw-medium); }
+.term-foot { border-top: var(--line-w) solid var(--line); margin: 0; }
+
+/* 본문: 정확히 --cols 열. 넘치면 잘려서 shoot.cjs가 '잘림'으로 잡는다. 왼쪽 4ch는 표준 오류 표시 자리(열 수에 들지 않음) */
+.tx {
+  box-sizing: content-box; width: calc(var(--cols) * 1ch); margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) calc(4ch + var(--space-3));
+  font: var(--fs-code)/var(--lh-code) var(--font-mono); font-variant-ligatures: none; font-kerning: none; letter-spacing: 0;
+  white-space: pre; overflow: hidden; tab-size: 8;
+  background: var(--t-bg); color: var(--t-fg);
+}
+.tx .l { position: relative; }
+.tx .l.e::before, .tx .l.t::before { content: ""; position: absolute; left: -1.5ch; top: -2px; bottom: -2px; border-left: var(--line-w) solid var(--t-gut); }
+.tx .l.t::before { border-left-style: dotted; }
+.tx .l.e1::before, .tx .l.t1::before { content: "err"; left: -4ch; top: auto; bottom: auto; border: 0; font-size: 10px; color: var(--t-gut); }
+.tx .l.t1::before { content: "tty"; }
+.tx .b { font-weight: var(--t-b); }
+.tx .d { color: var(--t-dim); }
+.tx .lg { color: var(--t-acc); }
+.tx .wm { font-weight: var(--t-wm); }
+.tx .in { text-decoration: underline; text-underline-offset: 3px; }
+.tx .cur { background: var(--t-fg); }
