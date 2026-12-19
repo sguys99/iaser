@@ -43,6 +43,8 @@
   --inverse: #1F201C;     /* 주 버튼, 쓰기 표시, 알림 */
   --on-inverse: #EFECE2;
   --focus: #1F201C;       /* 초점 링 */
+  --danger: #B42318;      /* 되돌리기 어려운 동작과 실패에만. 낱말·표식에 덧붙이기만 한다 */
+  --on-danger: #FBFBF8;
   --logo-line: var(--brand-charcoal);
 
   --scrim: rgb(31 32 28 / 0.32);
@@ -108,6 +110,8 @@
     --inverse: #EFECE2;
     --on-inverse: #1F201C;
     --focus: var(--brand-citron);
+    --danger: #F97066;
+    --on-danger: #161714;
     --logo-line: var(--brand-ivory);
     --scrim: rgb(0 0 0 / 0.56);
     --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);
@@ -129,6 +133,8 @@
   --inverse: #EFECE2;
   --on-inverse: #1F201C;
   --focus: var(--brand-citron);
+  --danger: #F97066;
+  --on-danger: #161714;
   --logo-line: var(--brand-ivory);
   --scrim: rgb(0 0 0 / 0.56);
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);

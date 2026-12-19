@@ -3,12 +3,12 @@ name: iaser
 version: 초안 v0.1
 updated: 2026-12-18
 status: D02 비교용 초안. 사용자 선택과 D03 확정 전에는 제품에 구현하지 않는다
-logo: A3 재구성본. 원본 없음. 사용자 확인 전 확정 자산 아님
+logo: A3 재구성본은 사용자가 반려(2026-12-19). 새 로고 시안 선택 전까지 확정 자산 없음
 theme: { default: light, supported: [light, dark] }
 colors:
   brand: { charcoal: "#1F201C", ivory: "#EFECE2", citron: "#DCE04A" }
-  light: { bg: "#F4F4F0", surface: "#FBFBF8", raised: "#EAEAE4", line: "#DCDCD4", control: "#8C8C82", text: "#1F201C", text-2: "#4B4C45", text-3: "#67685F", accent: "#DCE04A", on-accent: "#1F201C", inverse: "#1F201C", on-inverse: "#EFECE2", focus: "#1F201C" }
-  dark: { bg: "#161714", surface: "#1D1E1A", raised: "#272823", line: "#33342E", control: "#74756B", text: "#EFECE2", text-2: "#BDBAB0", text-3: "#96948A", accent: "#DCE04A", on-accent: "#1F201C", inverse: "#EFECE2", on-inverse: "#1F201C", focus: "#DCE04A" }
+  light: { bg: "#F4F4F0", surface: "#FBFBF8", raised: "#EAEAE4", line: "#DCDCD4", control: "#8C8C82", text: "#1F201C", text-2: "#4B4C45", text-3: "#67685F", accent: "#DCE04A", on-accent: "#1F201C", inverse: "#1F201C", on-inverse: "#EFECE2", focus: "#1F201C", danger: "#B42318", on-danger: "#FBFBF8" }
+  dark: { bg: "#161714", surface: "#1D1E1A", raised: "#272823", line: "#33342E", control: "#74756B", text: "#EFECE2", text-2: "#BDBAB0", text-3: "#96948A", accent: "#DCE04A", on-accent: "#1F201C", inverse: "#EFECE2", on-inverse: "#1F201C", focus: "#DCE04A", danger: "#F97066", on-danger: "#161714" }
 typography:
   sans: { family: "Pretendard Variable", version: "1.3.9", source: "jsDelivr npm/pretendard@1.3.9 dynamic subset" }
   mono: { family: "D2Coding", version: "1.3.2", source: "jsDelivr npm/d2coding@1.3.2 full" }
@@ -100,7 +100,7 @@ windows: { macos-default: [1280, 800], macos-min: [960, 600], cli-columns: [40, 
 
 ## 색
 
-중립 단계 위에 강조색은 시트론 하나다. 바탕은 순백·순흑을 피하고 차콜·아이보리 쪽으로 아주 조금 기울였다. 의미(성공, 실패, 대기)는 색이 아니라 낱말과 표식 모양이 맡는다.
+중립 단계 위에 강조색은 시트론 하나다. 바탕은 순백·순흑을 피하고 차콜·아이보리 쪽으로 아주 조금 기울였다. 의미(성공, 실패, 대기)는 색이 아니라 낱말과 표식 모양이 맡는다. 예외는 위험색 하나로, 되돌리기 어려운 동작과 실패에만 덧붙인다.
 
 | 토큰 | 밝은 테마 | 어두운 테마 | 용도 |
 |---|---|---|---|
@@ -114,6 +114,7 @@ windows: { macos-default: [1280, 800], macos-min: [960, 600], cli-columns: [40, 
 | `--text-3` | `#67685F` | `#96948A` | 메타, 시각, 자리표시 |
 | `--accent` | `#DCE04A` | `#DCE04A` | 이음점, 선택 영역 배경 |
 | `--inverse` / `--on-inverse` | `#1F201C` / `#EFECE2` | `#EFECE2` / `#1F201C` | 주 버튼, 쓰기 태그, 알림 |
+| `--danger` / `--on-danger` | `#B42318` / `#FBFBF8` | `#F97066` / `#161714` | 되돌리기 어려운 동작(삭제, 계정 해제, 긴급 중지)과 실패 표시에만. 낱말과 표식에 덧붙이기만 한다(2026-12-19 사용자 결정) |
 
 **측정한 대비(WCAG 2.x)** 계산은 저장소 밖 일회용 스크립트로 했다.
 
@@ -127,6 +128,8 @@ windows: { macos-default: [1280, 800], macos-min: [960, 600], cli-columns: [40, 
 | accent / bg, surface | 1.29, 1.37 | 12.69, 11.82 | 밝은 테마는 글자·단독 도형 불가 |
 | control / bg, surface | 3.08, 3.27 | 3.86, 3.59 | 테두리 3:1 충족 |
 | focus / bg | 14.86(차콜) | 12.69(시트론) | 초점 링 충족 |
+| danger / bg, surface | 5.96, 6.34 | 6.46, 6.02 | AA |
+| on-danger / danger | 6.34 | 6.46 | AA |
 
 **시트론을 쓰는 곳** 로고 강조점과 인계 기록의 이음점(항상 선 색 테두리와 함께), 선택한 글자와 검색 일치 표시의 배경(글자는 차콜), 어두운 테마의 초점 링. 넓이는 화면의 1% 안팎으로 둔다.
 
@@ -304,10 +307,10 @@ D02에서 범위마다 채운다. 사용자가 고르기 전에는 비워 둔다
 
 ## 미결 사항
 
-1. **로고** 세 재구성본(기본안 대칭형, 대안 1 회전형, 대안 2 흐름형) 중 원래 A3에 가장 가까운 것은? A3 원본 파일이나 사진·스케치가 있으면 공유해 주세요. 받으면 그 원본으로 다시 대조한다.
-2. **시트론 값** `#DCE04A`가 생각한 색과 맞는가? 원래 정한 색 값이 있으면 그 값으로 바꾸고 대비를 다시 잰다.
-3. **고정폭 글꼴** D2Coding(한글이 정확히 두 칸, 파일 약 1.5MB)과 JetBrains Mono + 한글 대체 글꼴(영문 가독성은 좋지만 한글 섞인 열이 어긋남) 중 무엇으로 할까? 추천은 D2Coding.
-4. **기능색 예외 제안** 파괴적 동작(삭제, 계정 해제, 긴급 중지)과 실패에 위험색 하나를 허용할까? 제안값 밝은 `#B42318`(바탕 대비 5.96, 그 위 `#FBFBF8` 글자 6.34), 어두운 `#F97066`(바탕 대비 6.46). 허용해도 낱말과 표식은 그대로 두고 색은 덧붙이기만 한다. 현재 초안은 색 없이 진한 테두리와 확인 대화상자로 구분한다.
+1. **로고** 재구성본 3안은 사용자가 반려했다(2026-12-19, “색은 좋지만 로고가 징그럽다”). 새 로고 시안을 다시 제시하고 선택을 받는다. 그 전까지 시안의 로고는 `design/system/logo.js` 한 곳에서 바꿔 끼우는 임시 표시다.
+2. ~~시트론 값~~ `#DCE04A` 유지(2026-12-19 사용자 결정).
+3. ~~고정폭 글꼴~~ D2Coding으로 결정(2026-12-19 사용자 결정).
+4. ~~기능색 예외~~ 위험색 허용. 되돌리기 어려운 동작과 실패에만 쓴다(2026-12-19 사용자 결정, ‘색’ 표 참고).
 5. **변경분 배경** 추가 줄을 지금처럼 중립 회색으로 둘지, 시트론을 옅게 깐 배경을 허용할지.
 6. **워드마크** Pretendard SemiBold 윤곽선을 그대로 쓸지, 심볼의 원호와 선 굵기에 맞춘 전용 글자를 따로 그릴지.
 7. **macOS 창 크기** 기본 1280×800, 최소 960×600이 적당한가?

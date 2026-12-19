@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/system/specimen.html"
+        ],
+        "createdAt": "2026-12-19T08:59:27.480Z",
+        "reason": "orchestrator decision: diff line rows (.ln) carry no vertical inset so the code lines read as one continuous band; reason recorded in DESIGN.md"
+      }
+    ]
+  }
+}
