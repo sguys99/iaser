@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iaser 시각 방향 비교</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css">
+<style>
+  body { margin: 0; background: #E6E3D8; color: #1F201C; font: 14px/1.5 "Pretendard Variable", Pretendard, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 16px; padding: 20px 32px 8px; }
+  h1 { font-size: 22px; letter-spacing: -0.02em; margin: 0; }
+  header p, .note { margin: 0; color: #55564E; }
+  nav { display: flex; gap: 4px; padding: 8px 32px 16px; }
+  nav a { padding: 6px 14px; border-radius: 6px; color: #1F201C; text-decoration: none; font-weight: 600; }
+  nav a[aria-current="true"] { background: #1F201C; color: #EFECE2; }
+  nav a:focus-visible, .head a:focus-visible { outline: 2px solid #1F201C; outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 0 32px 32px; }
+  .col { min-width: 0; }
+  .head { display: flex; justify-content: space-between; gap: 12px; padding: 0 2px 8px; }
+  .head strong { font-size: 16px; }
+  .head span { color: #55564E; }
+  .head a { color: #1F201C; }
+  .frame { position: relative; overflow: clip; border-radius: 8px; box-shadow: 0 0 0 1px rgb(31 32 28 / .14), 0 8px 24px rgb(31 32 28 / .10); background: #fff; }
+  .frame iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: 0 0; }
+  .mobile .grid { max-width: 1240px; }
+</style>
+</head>
+<body>
+<header><h1>시각 방향 비교</h1><p>같은 장면, 같은 값. 데스크톱은 작업용 Mac 브라우저 14:13:40, 휴대폰은 15:21 비용 승인.</p></header>
+<nav aria-label="화면"><a href="#desktop">데스크톱 1440×900</a><a href="#mobile">휴대폰 390×844</a></nav>
+<main class="grid" id="grid"></main>
+<script>
+  // 세 방향을 같은 축소 비율로 나란히 띄운다. 제목 링크로 원래 크기를 연다.
+  const DIRS = [['D1', '도면', '밝은 사양서, 시간 비례 인계 도식'], ['D2', '관제', '어두운 관제실, 점 격자 실행 추적'], ['D3', '서재', '따뜻한 에디토리얼, 세리프와 인장']];
+  const SIZES = { desktop: [1440, 900], mobile: [390, 844] };
+  const grid = document.getElementById('grid');
+  function show() {
+    const view = SIZES[location.hash.slice(1)] ? location.hash.slice(1) : 'desktop';
+    const [w, h] = SIZES[view];
+    document.body.className = view;
+    document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', a.hash === '#' + view));
+    grid.innerHTML = DIRS.map(([id, name, desc]) =>
+      `<section class="col"><div class="head"><div><strong>${id} ${name}</strong> <span>${desc}</span></div><a href="${id}/${view}.html" target="_blank">원래 크기로 열기</a></div>
+       <div class="frame"><iframe title="${id} ${name} ${view}" src="${id}/${view}.html" width="${w}" height="${h}"></iframe></div></section>`).join('');
+    requestAnimationFrame(() => grid.querySelectorAll('.frame').forEach((f) => {
+      const s = Math.min(f.clientWidth / w, view === 'mobile' ? 1 : Infinity);
+      f.style.height = `${h * s}px`;
+      if (view === 'mobile') f.style.width = `${w * s}px`;
+      f.querySelector('iframe').style.transform = `scale(${s})`;
+    }));
+  }
+  addEventListener('hashchange', show); addEventListener('resize', show); show();
+</script>
+</body>
+</html>

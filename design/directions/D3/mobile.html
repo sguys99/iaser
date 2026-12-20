@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="iaser D3 서재 방향 휴대폰 장면. 복원 성능 시험 실행의 비용 승인.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EFECE2">
+<title>iaser D3 서재: 비용 승인 15:21 (휴대폰)</title>
+<link rel="stylesheet" href="direction.css">
+</head>
+<body class="m">
+<!-- 아이콘: 20 격자, 선 1.5px, 둥근 끝. 직접 그렸다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4.75 10.5l3.5 3.5 7-8"/></symbol>
+  <symbol id="i-act" viewBox="0 0 20 20"><path d="M10 4l6 6-6 6-6-6z" fill="currentColor"/></symbol>
+  <symbol id="i-end" viewBox="0 0 20 20"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 20 20"><rect x="4.5" y="8.75" width="11" height="8.5" rx="2"/><path d="M7 8.75V6.5a3 3 0 0 1 6 0v2.25"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M7 5.25v9.5L14.5 10z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 20 20"><path d="M2.5 10S5.25 4.75 10 4.75 17.5 10 17.5 10 14.75 15.25 10 15.25 2.5 10 2.5 10z"/><circle cx="10" cy="10" r="2.25"/></symbol>
+</svg>
+
+<header class="m-bar">
+  <svg class="logo" viewBox="0 0 256 256" role="img" aria-label="iaser"><path fill="currentColor" d="M32 0H104A104 104 0 0 1 0 104V32A32 32 0 0 1 32 0ZM152 0H224A32 32 0 0 1 256 32V104A152 152 0 0 0 104 256H32A32 32 0 0 1 0 224V152A152 152 0 0 0 152 0Z"/><path fill="currentColor" d="M152 256A104 104 0 0 1 256 152V224A32 32 0 0 1 224 256Z"/></svg>
+  <span class="m-proj">iaser</span><span class="t3">승인 1건</span>
+  <span class="st"><svg class="ic ic-14" aria-hidden="true"><use href="#i-check"/></svg>Mac 연결됨</span>
+</header>
+
+<main class="m-main">
+  <div class="m-lede">
+    <p class="m-who"><span class="seal seal-sm seal-w" aria-hidden="true"><span>개</span><span>발</span></span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="prov">Codex</span><span class="tag tag-w">쓰기</span><span class="tag">이 Mac</span></span></p>
+    <h1 class="m-q">실행기가 <span class="hl">구독 포함 여부</span>를 확인하지 못했습니다.<br>이번 실행을 승인할까요?</h1>
+    <p class="m-task"><span class="mono t3">T-1846</span><span>‘복원 성능을 재는 시험을 추가해 줘.’</span></p>
+  </div>
+
+  <section class="slip m-slip" role="alert" aria-labelledby="ap-title">
+    <header class="slip-band">
+      <div>
+        <span class="st" data-act><svg class="ic ic-14" aria-hidden="true"><use href="#i-act"/></svg>비용 확인 필요</span>
+        <div class="slip-title"><h2 id="ap-title">비용 승인</h2><span class="mono t2">ap-1846-c</span></div>
+      </div>
+      <dl class="gyeol" aria-label="결재">
+        <div><dt>요청</dt><dd><span class="seal seal-md seal-w" role="img" aria-label="코덱스-개발 요청"><span>개</span><span>발</span></span></dd></div>
+        <div><dt>승인</dt><dd><span class="gyeol-empty" role="img" aria-label="승인 대기"><svg class="ic ic-12" aria-hidden="true"><use href="#i-act"/></svg></span></dd></div>
+      </dl>
+    </header>
+    <dl class="facts">
+      <dt>작업</dt><dd>메시지 중복 수정 작업창, 복원 성능 시험 추가</dd>
+      <dt>대상</dt><dd><span class="mono">T-1846-1</span> 실행, 작업 사본 <code class="inl">h:c52e8a9</code></dd>
+      <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="prov">Codex</span><span class="tag tag-w">쓰기</span><span class="tag">이 Mac</span></span></dd>
+      <dt>내용</dt><dd>이번 실행 1회. 실행기가 구독 포함 여부를 확인하지 못했습니다.</dd>
+      <dt>비용</dt><dd><span class="tag tag-attn">추가 과금 확인 필요</span><span class="sub">계정 설정: 구독 포함</span></dd>
+      <dt>만료</dt><dd><time class="big" datetime="2026-12-18T15:50+09:00">15:50</time></dd>
+      <dt>요청 시각</dt><dd><time class="mono" datetime="2026-12-18T15:20:12+09:00">15:20:12</time></dd>
+    </dl>
+    <p class="note-line">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</p>
+    <div class="m-acts">
+      <div class="m-acts-row">
+        <button class="btn btn-ink" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>실행 승인</button>
+        <button class="btn" type="button">거절</button>
+        <button class="btn" type="button" disabled aria-describedby="why"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>근거 보기</button>
+      </div>
+      <p class="m-why" id="why">변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다.</p>
+    </div>
+  </section>
+
+  <section class="m-past" aria-labelledby="past-h">
+    <h2 id="past-h">지난 승인</h2>
+    <div class="m-past-row">
+      <p class="row1"><span class="st"><svg class="ic ic-14" aria-hidden="true"><use href="#i-end"/></svg>폐기됨(대상 바뀜)</span><span class="mono t3">ap-1842-m</span><time class="mono t3" datetime="2026-12-18T15:05:20+09:00">15:05</time></p>
+      <p>병합 승인, <code class="inl">main</code>에 버전 <code class="inl">h:7f3d2c1</code>. 작업 사본이 <code class="inl">h:c52e8a9</code>로 바뀌었습니다.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

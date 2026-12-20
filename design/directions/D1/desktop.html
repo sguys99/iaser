@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D1 도면 · 데스크톱 · 병합 승인 대기</title>
+<meta name="description" content="iaser 시각 방향 D1 도면: 작업용 Mac 브라우저에서 메시지 중복 수정 작업의 병합 승인을 기다리는 장면">
+<link rel="stylesheet" href="direction.css">
+<style>
+  /* 배치: 레일(종이) | 작업 시트 | 승인 시트(작업 시트 위에 18px 겹침) */
+  /* shortcut: 1440×900 한 장면만 맞춘 고정 배치다. 좁은 폭 대응은 방향을 고른 뒤 D03에서 정한다 */
+  body { min-width: 1440px; }
+  .frame { display: grid; grid-template-columns: 244px minmax(0, 1fr) 352px; height: 100vh; min-height: 900px; }
+
+  /* ── 레일: 시트 없이 종이 위에 둔다 ── */
+  .rail { display: flex; flex-direction: column; gap: 22px; padding: 22px 18px 18px 22px; min-width: 0; }
+  .brand { display: flex; align-items: center; justify-content: space-between; height: 24px; }
+  .brand .logo { height: 19px; width: auto; color: var(--ink); }
+  .proj { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px 0 10px; border: 0; border-radius: var(--r-m); background: transparent; box-shadow: inset 0 0 0 1px var(--rule-2); text-align: left; }
+  .proj:hover { background: var(--paper-press); }
+  .proj b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .proj .meta { margin-left: auto; }
+  .r-h { margin: 0 0 8px; font-weight: 400; display: flex; justify-content: space-between; }
+  .ws { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 9px; row-gap: 3px; align-items: center; padding: 9px 10px; margin: 0 -10px; border-radius: var(--r-m); color: var(--ink); text-decoration: none; }
+  .ws:hover { background: var(--paper-press); }
+  .ws .ico { color: var(--ink-2); }
+  .ws-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ws > .st, .ws > .ws-sub { grid-column: 2 / 4; }
+  .ws.on { background: var(--sheet); box-shadow: var(--sh-1); }
+  .ws:not(.on) .ws-name { font-weight: 500; color: var(--ink-2); }
+  .acct { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 9px; row-gap: 4px; padding: 8px 0; }
+  .acct + .acct { border-top: 1px solid var(--rule); }
+  .acct .tile { grid-row: 1 / 3; margin-top: 1px; }
+  .acct-l1 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .acct-l1 b { font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acct-l2 { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .acct-l2 .st { margin-left: auto; }
+  .dev { display: flex; align-items: center; gap: 9px; height: 30px; font-size: 13px; color: var(--ink-2); }
+  .dev .ico { color: var(--ink-2); }
+  .dev .st { margin-left: auto; }
+  .rail-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--rule-2); display: grid; gap: 2px; }
+  .rail-foot b { font-size: 12px; font-weight: 600; color: var(--ink); }
+
+  /* ── 작업 시트 ── */
+  .sheet { position: relative; background: var(--sheet); border-radius: var(--r-sheet); }
+  .main { margin: 14px 0; box-shadow: var(--sh-1); min-width: 0; display: flex; flex-direction: column; }
+  .ruler-v { position: absolute; left: 0; top: 11px; bottom: 0; width: 10px; border-right: 1px solid var(--rule); background:
+    linear-gradient(var(--rule-2) 1px, transparent 1px) 100% 0 / 8px 40px repeat-y,
+    linear-gradient(var(--rule) 1px, transparent 1px) 100% 0 / 4px 8px repeat-y; }
+  .main-in { flex: 1; display: flex; flex-direction: column; padding: 16px 48px 16px 30px; min-height: 0; }
+
+  .head { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 6px; }
+  .head-st { display: flex; gap: 14px; }
+  .head h1 { text-wrap: balance; grid-column: 1 / -1; margin: 0; font-size: 46px; line-height: 50px; font-weight: 750; letter-spacing: -0.045em; }
+
+  .brief { display: grid; grid-template-columns: 158px minmax(0, 1fr); margin-top: 14px; padding: 9px 0 11px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); }
+  .brief-k { display: grid; align-content: start; gap: 2px; padding-top: 3px; }
+  .brief-k .cap { color: var(--ink); font-weight: 600; }
+  .brief p { margin: 0; font-size: 16px; line-height: 26px; color: var(--ink-2); max-width: 64ch; }
+  .at { color: var(--ink); font-weight: 650; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--rule-2); }
+
+  /* 도 1: 인계 흐름 */
+  .fig { margin: 16px 0 0; }
+  .fig-cap { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .fig-no { font-size: 11px; padding: 1px 5px; box-shadow: inset 0 0 0 1px var(--ink); border-radius: 2px; }
+  .fig-cap b { font-size: 14px; font-weight: 700; }
+  .legend { margin-left: auto; display: flex; gap: 14px; font-size: 11.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend span::before { content: ""; width: 16px; height: 7px; }
+  .lg-w::before { background: var(--ink); }
+  .lg-r::before { box-shadow: inset 0 0 0 1px var(--ink); background: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 3px); }
+  .lg-a::before { width: 8px !important; height: 8px !important; background: var(--ink); transform: rotate(45deg); margin: 0 4px 0 2px; }
+
+  .fig-body { position: relative; display: grid; grid-template-columns: 146px 620px; height: 248px; background-color: var(--inset);
+    background-image:
+      linear-gradient(var(--grid-major) 1px, transparent 1px), linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px), linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+    background-size: 40px 40px, 40px 40px, 8px 8px, 8px 8px; background-position: -1px -1px;
+    box-shadow: inset 0 0 0 1px var(--rule-2); }
+  .lanes { display: grid; grid-template-rows: 26px 54px 52px 52px 1fr; border-right: 1px solid var(--rule-2); background: var(--veil); }
+  .lane { display: grid; align-content: center; gap: 3px; padding: 0 10px 0 12px; border-top: 1px dashed var(--rule-2); }
+  .lane b { font-size: 12.5px; font-weight: 650; line-height: 16px; }
+  .lane-sub { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+  .lane-foot { display: grid; grid-template-rows: 30px 30px; padding: 6px 12px 0; border-top: 1px dashed var(--rule-2); }
+  .lane-foot .cap { align-self: center; }
+  .plot { position: relative; }
+  .plot svg { display: block; overflow: visible; }
+  .plot text { font-family: var(--sans); fill: var(--ink); }
+  .plot .lb { font-size: 12.5px; font-weight: 650; }
+  .plot .mt { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+  .plot .pill { font-family: var(--mono); font-size: 11px; fill: var(--ivory); }
+  .plot .bn { font-size: 10px; font-weight: 700; text-anchor: middle; }
+  .plot .dm { font-family: var(--mono); font-size: 11px; fill: var(--ink); text-anchor: middle; }
+  .note { position: absolute; left: 131px; top: 25px; width: 267px; background: var(--sheet); box-shadow: var(--sh-note); }
+  .note .strip { height: 20px; padding: 0 8px; font-size: 11.5px; gap: 6px; }
+  .note .strip .meta { margin-left: auto; }
+  .note ul { list-style: none; margin: 0; padding: 4px 8px 5px; display: grid; gap: 1px; }
+  .note li { display: grid; grid-template-columns: 12px 1fr auto auto 38px; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; line-height: 16px; }
+  .note li span + span { color: var(--ink-2); white-space: nowrap; }
+  .note li span:last-child { text-align: right; }
+  .note .ico { width: 12px; height: 12px; stroke-width: 2; }
+
+  /* 상세: 변경분 | 검토 */
+  .details { flex: 1; min-height: 0; display: grid; grid-template-columns: 456px minmax(0, 1fr); column-gap: 28px; margin-top: 16px; }
+  .d-b { padding-left: 28px; margin-left: -28px; border-left: 1px solid var(--rule); min-width: 0; }
+  .d-h { display: flex; align-items: baseline; gap: 10px; height: 22px; }
+  .d-h h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .d-h .end { margin-left: auto; }
+  .files { list-style: none; margin: 6px 0 8px; padding: 0; border-top: 1px solid var(--rule); }
+  .files li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 42px; align-items: center; gap: 9px; height: 26px; border-bottom: 1px solid var(--rule); font-size: 12.5px; }
+  .files .ico { color: var(--ink-2); }
+  .path { display: flex; min-width: 0; font-family: var(--mono); font-size: 12px; }
+  .path .dir { color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .path-file { flex: none; color: var(--ink); white-space: nowrap; }
+  .delta { font-family: var(--mono); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+  .bar { display: flex; gap: 2px; }
+  .bar i { width: 6.5px; height: 9px; background: var(--ink); }
+  .bar i.d { background: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 2.6px); box-shadow: inset 0 0 0 1px var(--ink); }
+  .bar i.z { background: var(--rule-2); }
+
+  .code { background: var(--inset); box-shadow: inset 0 0 0 1px var(--rule); }
+  .code-h { display: flex; justify-content: space-between; height: 22px; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--rule); }
+  .diff { margin: 0; padding: 4px 0; font-family: var(--mono); font-size: 11.5px; line-height: 16px; }
+  .diff div { display: grid; grid-template-columns: 22px 22px 14px minmax(0, 1fr) 22px; }
+  .diff .o, .diff .n { color: var(--ink-3); text-align: right; padding-right: 4px; font-size: 10.5px; }
+  .diff .s { text-align: center; color: var(--ink-2); }
+  .diff code { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+  .diff .add { background: var(--tint-add); }
+  .diff .add .s { color: var(--ink); font-weight: 700; }
+  .diff .del { background: repeating-linear-gradient(135deg, var(--tint-del) 0 1px, transparent 1px 5px); }
+  .diff .del code { color: var(--ink-2); }
+  .diff .cm { color: var(--ink-2); }
+  .cref { align-self: start; justify-self: center; margin-top: 1px; display: grid; place-items: center; width: 15px; height: 14px; border-radius: 1px; background: var(--ink); color: var(--ivory); font-size: 9.5px; font-family: var(--sans); font-weight: 700; }
+
+  .rev-who { margin-top: 8px; }
+  .rev-who b { font-size: 13px; font-weight: 650; }
+  .verdict { margin: 10px 0 0; font-size: 16px; line-height: 23px; font-weight: 650; letter-spacing: -0.015em; }
+  .counts { display: flex; gap: 14px; margin: 10px 0 0; padding: 7px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .counts div { display: flex; align-items: baseline; gap: 5px; }
+  .counts dt { font-size: 12px; color: var(--ink-3); }
+  .counts dd { margin: 0; font-size: 14px; font-weight: 700; }
+  .cmts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+  .cmts li { display: grid; grid-template-columns: 15px minmax(0, 1fr); column-gap: 9px; }
+  .cmts .cref { margin-top: 1px; }
+  .cmts .meta { display: block; color: var(--ink-2); }
+  .cmts p { margin: 1px 0 0; font-size: 13px; line-height: 19px; color: var(--ink); }
+
+  /* 지시 입력 */
+  .composer { display: flex; align-items: center; gap: 10px; height: 52px; margin-top: 12px; padding: 0 8px; border-radius: var(--r-m); box-shadow: inset 0 0 0 1px var(--control); }
+  .composer:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .target { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 9px 0 6px; border: 0; border-radius: var(--r-m); background: var(--inset); box-shadow: inset 0 0 0 1px var(--rule); white-space: nowrap; }
+  .target:hover { background: var(--paper); }
+  .target b { font-size: 13px; font-weight: 650; }
+  .target .prov { font-size: 12px; color: var(--ink-3); }
+  .target:focus-visible, .cmd:focus-visible { outline: none; }
+  .cmd { flex: 1; min-width: 0; height: 38px; border: 0; background: transparent; font-size: 14.5px; }
+  .cmd::placeholder { color: var(--ink-3); }
+  .send { height: 38px; }
+  .send .kbd { opacity: 0.8; }
+
+  /* ── 승인 시트: 작업 시트 위에 겹친 두 번째 장 ── */
+  .plate { margin: 32px 14px 14px -18px; box-shadow: inset 0 0 0 1.5px var(--frame), var(--sh-2); z-index: 1; display: flex; flex-direction: column; min-height: 0; }
+    .ap .strip { height: 34px; padding: 0 16px; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+  .ap .strip .meta { margin-left: auto; }
+  .ap .strip .ico { width: 12px; height: 12px; }
+  .ap-in { padding: 14px 22px 16px; }
+  .ap h2 { text-wrap: balance; margin: 0; font-size: 40px; line-height: 44px; font-weight: 750; letter-spacing: -0.04em; }
+  .merge { display: block; margin: 8px 0 6px; }
+  .merge text { font-family: var(--mono); font-size: 11px; fill: var(--ink-3); }
+  .merge .on { fill: var(--ink); }
+  .ap .spec { grid-template-columns: 82px minmax(0, 1fr); }
+  .ap .spec dt, .ap .spec dd { padding: 8px 0; }
+  .ap .spec > div:first-child dt, .ap .spec > div:first-child dd { border-top-color: var(--ink); }
+  .ap .spec dd b { font-weight: 650; }
+  .ap .spec .mono { font-size: 13px; }
+  .ap-act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .ap-act .go { grid-column: 1 / -1; height: 48px; font-size: 15.5px; }
+
+  .tb { margin: auto 1.5px 1.5px; border-top: 3px double var(--ink); display: grid; grid-template-columns: 1fr 1fr; }
+  .tb > div { padding: 6px 14px 7px; border-bottom: 1px solid var(--rule-2); min-width: 0; }
+  .tb > div:nth-child(odd):not(.wide) { border-right: 1px solid var(--rule-2); }
+  .tb .wide { grid-column: 1 / -1; }
+  .tb .k { display: block; font-size: 11px; line-height: 15px; color: var(--ink-3); }
+  .tb .v { display: block; font-size: 13px; line-height: 19px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tb .v.mono { font-weight: 400; font-size: 12.5px; }
+  .tb .wide .v { white-space: normal; font-weight: 500; }
+  .tb .sig { display: flex; align-items: center; justify-content: space-between; border-bottom: 0; padding: 8px 14px 9px; }
+  .tb .sig svg { height: 15px; width: auto; color: var(--ink); }
+</style>
+</head>
+<body>
+
+<!-- 아이콘: 20 단위 격자, 선 1.5. 외부 아이콘 묶음 없이 직접 그렸다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-window" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM3 7.5h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 20 20"><path d="M6 8l4 4 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+  <symbol id="i-act" viewBox="0 0 20 20"><path d="M10 2.5 17.5 10 10 17.5 2.5 10z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-hold" viewBox="0 0 20 20"><path d="M7 4v12M13 4v12" stroke-width="2.6"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 20 20"><path d="M6 6h8v8H6zM8.5 3.5V6M11.5 3.5V6M8.5 14v2.5M11.5 14v2.5M3.5 8.5H6M3.5 11.5H6M14 8.5h2.5M14 11.5h2.5"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 20 20"><path d="M6 2.5h8v15H6zM9 14.5h2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.5h6.5L15 6v11.5H5zM11.5 2.5V6H15"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 20 20"><circle cx="6" cy="4.5" r="1.75"/><circle cx="6" cy="15.5" r="1.75"/><circle cx="14" cy="4.5" r="1.75"/><path d="M6 6.25v7.5M14 6.25V7.5a4.5 4.5 0 0 1-4.5 4.5H6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 20 20"><path d="M10.5 17.5h-6v-15h7l3 3V9M11.5 2.5v3h3"/><circle cx="13" cy="13.5" r="2.75"/><path d="M15 15.5l2.5 2.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M3.5 10h12M11.5 6l4 4-4 4"/></symbol>
+</svg>
+
+<div class="frame">
+
+  <!-- 레일 -->
+  <aside class="rail" aria-label="프로젝트, 작업창, 계정, 기기">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 828 256" role="img" aria-label="iaser"><path fill="currentColor" d="M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z"/><path fill="currentColor" d="M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z"/><path fill="currentColor" d="M306.0 190.4L335.4 190.4L335.4 65.6L306.0 65.6ZM321.0 47.9C330.4 47.9 338.0 40.8 338.0 31.8C338.0 23.1 330.4 16.0 321.0 16.0C311.8 16.0 304.0 23.1 304.0 31.8C304.0 40.8 311.8 47.9 321.0 47.9ZM355.4 155.2C355.4 179.8 373.4 192.9 397.2 192.9C416.8 192.9 428.5 183.7 434.0 173.1L434.9 173.1L434.9 190.4L463.0 190.4L463.0 107.0C463.0 73.7 435.6 64.0 411.9 64.0C380.7 64.0 361.6 80.1 359.6 101.2L387.8 101.2C390.1 92.3 398.1 86.3 411.3 86.3C425.7 86.3 433.7 93.4 433.7 105.8L433.7 115.7C428.4 115.9 410.4 117.0 401.8 117.6C378.6 118.9 355.4 127.2 355.4 155.2ZM383.7 155.0C383.7 144.0 392.4 138.2 406.4 137.1L434.0 135.2L434.0 145.6C434.0 159.6 422.5 171.3 404.8 171.3C392.4 171.3 383.7 165.8 383.7 155.0ZM558.9 101.2L586.8 101.2C584.7 78.5 566.3 64.0 536.4 64.0C505.8 64.0 486.1 79.1 486.1 102.1C486.1 120.1 498.1 132.3 521.3 136.9L541.3 141.2C553.7 144.0 559.4 148.6 559.4 155.7C559.4 164.9 550.0 170.6 536.0 170.6C522.4 170.6 514.1 165.4 512.3 154.8L482.4 154.8C485.4 178.7 504.3 192.9 536.0 192.9C568.6 192.9 589.0 176.6 589.3 153.1C589.0 135.2 577.8 124.4 554.1 119.1L533.0 114.8C520.4 111.8 515.1 107.0 515.3 100.5C515.1 92.0 524.3 85.8 536.9 85.8C549.3 85.8 557.1 91.8 558.9 101.2ZM664.6 192.9C693.6 192.9 713.6 178.7 718.8 157.1L690.1 157.1C686.4 164.4 677.7 169.9 664.8 169.9C645.8 169.9 633.2 157.4 632.9 136.1L720.0 136.1L720.0 127.0C720.0 83.1 693.6 64.0 663.0 64.0C627.4 64.0 604.0 90.2 604.0 128.8C604.0 167.8 626.9 192.9 664.6 192.9ZM633.1 116.1C634.0 100.2 645.8 86.7 663.4 86.7C680.4 86.7 691.7 99.1 691.9 116.1ZM740.4 190.4L769.8 190.4L769.8 116.9C769.8 101.0 781.7 89.7 798.1 89.7C802.9 89.7 809.1 90.6 811.6 91.6L811.6 64.4C808.9 64.0 804.2 63.8 801.0 63.8C786.8 63.8 774.6 72.0 770.2 86.3L768.9 86.3L768.9 65.6L740.4 65.6Z"/></svg>
+    </div>
+
+    <section aria-labelledby="h-proj">
+      <h2 class="r-h cap" id="h-proj">프로젝트</h2>
+      <button class="proj" type="button" aria-haspopup="listbox" aria-label="프로젝트 iaser, 바꾸기"><b>iaser</b><span class="meta">main</span><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    </section>
+
+    <nav aria-labelledby="h-ws">
+      <h2 class="r-h cap" id="h-ws"><span>작업창</span><span>2</span></h2>
+      <a class="ws on" href="#" aria-current="page">
+        <svg class="ico" aria-hidden="true"><use href="#i-window"/></svg><span class="ws-name">메시지 중복 수정</span><span class="meta">w1</span>
+        <span class="st" data-act><svg class="ico" aria-hidden="true"><use href="#i-act"/></svg>승인 필요</span>
+      </a>
+      <a class="ws" href="#">
+        <svg class="ico" aria-hidden="true"><use href="#i-window"/></svg><span class="ws-name">원인 비교</span><span class="meta">w2</span>
+        <span class="ws-sub meta">13:59</span>
+      </a>
+    </nav>
+
+    <section aria-labelledby="h-acct">
+      <h2 class="r-h cap" id="h-acct"><span>계정</span><span>2</span></h2>
+      <div class="acct">
+        <span class="tile w" aria-hidden="true">코</span>
+        <div class="acct-l1"><b>코덱스-개발</b><span class="mode w">쓰기</span></div>
+        <div class="acct-l2"><span>Codex</span><span aria-hidden="true">·</span><span>이 Mac</span><span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>연결됨</span></div>
+      </div>
+      <div class="acct">
+        <span class="tile r" aria-hidden="true">클</span>
+        <div class="acct-l1"><b>클로드-검토</b><span class="mode r">읽기 전용</span></div>
+        <div class="acct-l2"><span>Claude Code</span><span aria-hidden="true">·</span><span>이 Mac</span><span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>연결됨</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-dev">
+      <h2 class="r-h cap" id="h-dev">기기</h2>
+      <div class="dev"><svg class="ico" aria-hidden="true"><use href="#i-chip"/></svg><span>이 Mac 실행기</span><span class="meta">0.1.0</span><span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>켜짐</span></div>
+      <div class="dev"><svg class="ico" aria-hidden="true"><use href="#i-phone"/></svg><span>휴대폰</span><span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>연결됨</span></div>
+    </section>
+
+    <div class="rail-foot">
+      <b>로컬 연결 세션</b>
+      <span class="cap">원문 열람과 병합 승인이 가능합니다</span>
+    </div>
+  </aside>
+
+  <!-- 작업 시트 -->
+  <main class="sheet main" aria-labelledby="t-title">
+    <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="ruler" aria-hidden="true"></div>
+    <div class="ruler-v" aria-hidden="true"></div>
+    <div class="main-in">
+      <header class="head">
+        <p class="meta" style="margin:0"><b>T-1842</b><span class="sep">/</span>작업창 w1<span class="sep">/</span>2026-12-18</p>
+        <div class="head-st">
+          <span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>검토 완료</span>
+          <span class="st"><svg class="ico" aria-hidden="true"><use href="#i-hold"/></svg>병합 보류</span>
+        </div>
+        <h1 id="t-title">메시지 중복 수정</h1>
+      </header>
+
+      <div class="brief">
+        <div class="brief-k"><span class="cap">지시 원문</span><span class="meta">14:02:11 웹</span></div>
+        <p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p>
+      </div>
+
+      <figure class="fig" aria-labelledby="fig-cap">
+        <figcaption class="fig-cap" id="fig-cap">
+          <span class="fig-no mono">도 1</span><b>인계 흐름</b><span class="cap">접수부터 검토 완료까지 11분 29초 · 가로는 시각에 비례</span>
+          <span class="legend" aria-hidden="true"><span class="lg-w">쓰기</span><span class="lg-r">읽기 전용</span><span class="lg-a">승인 필요</span></span>
+        </figcaption>
+        <div class="fig-body">
+          <div class="lanes">
+            <div></div>
+            <div class="lane"><b>사용자</b><span class="lane-sub">웹 · 이 Mac</span></div>
+            <div class="lane"><b>코덱스-개발</b><span class="lane-sub">Codex <span class="mode w">쓰기</span></span></div>
+            <div class="lane"><b>클로드-검토</b><span class="lane-sub">Claude Code <span class="mode r">읽기 전용</span></span></div>
+            <div class="lane-foot"><span class="cap">소요</span><span class="cap">시각</span></div>
+          </div>
+          <div class="plot">
+            <!-- 가로 축척: 14:02:00 = 12, 1초 = 0.6119px. 인계(14:10:07)가 x=310에 오게 맞춰, 아래 변경분|검토 경계선과 한 줄이 된다 -->
+            <svg width="620" height="248" viewBox="0 0 620 248" role="group" aria-label="T-1842 단계: 접수 14:02:11, 수정 14:02:15부터 14:10:05, 인계 14:10:07, 검토 14:10:09부터 14:13:40, 병합 승인 대기">
+              <defs>
+                <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.1" height="4" fill="#1F201C"/></pattern>
+                <marker id="ah" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .8 8 4 0 7.2z" fill="#1F201C"/></marker>
+              </defs>
+              <g aria-hidden="true" fill="none" stroke="#1F201C">
+                <path d="M0 26.5H620M0 80.5H620M0 132.5H620M0 184.5H620" stroke-opacity=".24" stroke-dasharray="2 3"/>
+                <path d="M440.3 22V224" stroke-opacity=".5" stroke-dasharray="3 3"/>
+                <path d="M21.2 113V206M440.3 168V206" stroke-opacity=".45" stroke-dasharray="1 2"/>
+                <path d="M310 168V248" stroke-opacity=".6" stroke-dasharray="1 2"/>
+                <path d="M21.2 200H308.8M311.2 200H440.3" stroke-width="1"/>
+                <path d="M18.2 203l6-6M307 203l6-6M437.3 203l6-6" stroke-width="1.4"/>
+                <path d="M12 224H465M479 224H608" stroke-width="1"/>
+                <path d="M463 229l4-10M475 229l4-10" stroke-width="1"/>
+                <path d="M12 224v6M48.7 224v3M85.4 224v6M122.1 224v3M158.9 224v6M195.6 224v3M232.3 224v6M269 224v3M305.7 224v6M342.4 224v3M379.2 224v6M415.9 224v3M452.6 224v6M592 224v6" stroke-width="1"/>
+                <path d="M450 53H486M500 53H592" stroke-dasharray="4 3" stroke-width="1.25"/>
+                <path d="M486 58l4-10M494 58l4-10" stroke-width="1"/>
+                <path d="M592 47v12" stroke-width="1.5"/>
+                <path d="M300.8 86V99" stroke-width="1"/>
+                <path d="M49.9 111V121H56" stroke-width="1"/>
+              </g>
+
+              <g role="img" aria-label="1 접수 14:02:11 웹">
+                <circle cx="18.7" cy="53" r="5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.5"/>
+                <path d="M20 58.5V97" stroke="#1F201C" stroke-width="1.25" marker-end="url(#ah)"/>
+                <circle cx="37" cy="49" r="7.5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.1"/><text class="bn" x="37" y="52.4">1</text>
+                <text x="50" y="53.5"><tspan class="lb">접수</tspan><tspan class="mt" dx="8">14:02:11</tspan></text>
+              </g>
+
+              <g role="img" aria-label="2 수정 T-1842-1 코덱스-개발 14:02:15부터 14:10:05, 재현 pnpm test reopen 종료 1 14:03:02, 검사 2건 통과 14:09:52">
+                <rect x="21.2" y="99" width="287.6" height="12" fill="#1F201C"/>
+                <path d="M49.9 99v12M300.8 99v12" stroke="#F3F1E9" stroke-width="1.5"/>
+                <circle cx="37" cy="88" r="7.5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.1"/><text class="bn" x="37" y="91.4">2</text>
+                <text x="50" y="92.5"><tspan class="lb">수정</tspan><tspan class="mt" dx="8">T-1842-1</tspan></text>
+                <text class="mt" x="59" y="124.5">재현<tspan dx="7">pnpm test reopen</tspan><tspan dx="7">종료 1</tspan><tspan dx="7">14:03:02</tspan></text>
+              </g>
+
+              <g role="img" aria-label="3 인계 14:10:07, 코덱스-개발에서 클로드-검토로">
+                <path d="M310 111.5V151" stroke="#1F201C" stroke-width="1.25" marker-end="url(#ah)"/>
+                <circle cx="325" cy="121" r="7.5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.1"/><text class="bn" x="325" y="124.4">3</text>
+                <text x="338" y="125"><tspan class="lb">인계</tspan><tspan class="mt" dx="8">14:10:07</tspan></text>
+              </g>
+
+              <g role="img" aria-label="4 검토 T-1842-2 클로드-검토 14:10:09부터 14:13:40">
+                <rect x="311.2" y="153.6" width="129.1" height="11.4" fill="url(#hatch)" stroke="#1F201C" stroke-width="1.2"/>
+                <path d="M440.3 153V63" stroke="#1F201C" stroke-width="1.25" marker-end="url(#ah)"/>
+                <circle cx="325" cy="142" r="7.5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.1"/><text class="bn" x="325" y="145.4">4</text>
+                <text x="338" y="146"><tspan class="lb">검토</tspan><tspan class="mt" dx="8">T-1842-2</tspan></text>
+              </g>
+
+              <g role="img" aria-label="5 병합 승인 대기 ap-1842-m, 15:10 만료">
+                <path d="M440.3 44.5 448.8 53 440.3 61.5 431.8 53z" fill="#1F201C"/>
+                <circle cx="462" cy="38" r="7.5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.1"/><text class="bn" x="462" y="41.4">5</text>
+                <text class="lb" x="474" y="42.5">병합 승인 대기</text>
+                <text class="mt" x="455" y="71">ap-1842-m · 15:10 만료</text>
+              </g>
+
+              <g aria-hidden="true">
+                <rect x="401.3" y="5" width="78" height="16" rx="1.5" fill="#1F201C"/>
+                <text class="pill" x="440.3" y="16.4" text-anchor="middle">지금 14:13:40</text>
+              </g>
+
+              <text class="dm" x="165" y="195.5">7분 50초</text>
+              <text class="dm" x="375.8" y="195.5">3분 31초</text>
+              <g aria-hidden="true">
+                <text class="mt" x="12" y="241">14:02</text>
+                <text class="mt" x="85.4" y="241" text-anchor="middle">14:04</text>
+                <text class="mt" x="158.9" y="241" text-anchor="middle">14:06</text>
+                <text class="mt" x="232.3" y="241" text-anchor="middle">14:08</text>
+                <text class="mt" x="305.7" y="241" text-anchor="middle">14:10</text>
+                <text class="mt" x="379.2" y="241" text-anchor="middle">14:12</text>
+                <text class="mt" x="452.6" y="241" text-anchor="middle">14:14</text>
+                <text class="mt" x="592" y="241" text-anchor="middle">15:10</text>
+              </g>
+            </svg>
+
+            <div class="note" role="group" aria-label="검사 2건 통과 14:09:52">
+              <div class="strip"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>검사 2건 통과<span class="meta">14:09:52</span></div>
+              <ul>
+                <li><svg class="ico" aria-label="통과"><use href="#i-check"/></svg><span>pnpm test reopen</span><span>종료 0</span><span>12건 통과</span><span>3.84초</span></li>
+                <li><svg class="ico" aria-label="통과"><use href="#i-check"/></svg><span>pnpm run typecheck</span><span>종료 0</span><span></span><span>6.21초</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="details">
+        <section class="d-a" aria-labelledby="h-diff">
+          <header class="d-h"><h2 id="h-diff">변경분</h2><span class="cap">파일 2개 · +22 −2</span><span class="meta end">h:7f3d2c1</span></header>
+          <ul class="files">
+            <li title="apps/web/src/features/conversation/restoreMessages.ts">
+              <svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>
+              <span class="path"><span class="dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span>
+              <span class="delta">+4 −2</span>
+              <span class="bar" aria-hidden="true"><i></i><i></i><i></i><i class="d"></i><i class="d"></i></span>
+            </li>
+            <li title="apps/web/src/features/conversation/restoreMessages.test.ts">
+              <svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>
+              <span class="path"><span class="dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span>
+              <span class="delta">+18 −0</span>
+              <span class="bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            </li>
+          </ul>
+          <div class="code" role="region" aria-label="restoreMessages.ts 12~17행 변경분 발췌">
+            <div class="code-h meta"><span><b>restoreMessages.ts</b></span><span>12~17행</span></div>
+            <div class="diff">
+              <div><span class="o">12</span><span class="n">12</span><span class="s"> </span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code><span></span></div>
+              <div class="del"><span class="o">13</span><span class="n"></span><span class="s">−</span><code>  const merged = [...cached, ...fetched];</code><span></span></div>
+              <div class="del"><span class="o">14</span><span class="n"></span><span class="s">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code><span></span></div>
+              <div class="add"><span class="o"></span><span class="n">13</span><span class="s">+</span><code class="cm">  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code><span></span></div>
+              <div class="add"><span class="o"></span><span class="n">14</span><span class="s">+</span><code>  const bySeq = new Map&lt;number, Message&gt;();</code><span></span></div>
+              <div class="add"><span class="o"></span><span class="n">15</span><span class="s">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code><span class="cref" aria-label="검토 의견 1">1</span></div>
+              <div class="add"><span class="o"></span><span class="n">16</span><span class="s">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code><span></span></div>
+              <div><span class="o">15</span><span class="n">17</span><span class="s"> </span><code>}</code><span></span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="d-b" aria-labelledby="h-rev">
+          <header class="d-h"><h2 id="h-rev">검토</h2><span class="st"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>검토 완료</span><span class="meta end">T-1842-2</span></header>
+          <div class="who rev-who"><span class="tile r" aria-hidden="true">클</span><b>클로드-검토</b><span class="prov">Claude Code</span><span class="mode r">읽기 전용</span></div>
+          <p class="verdict">수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p>
+          <dl class="counts">
+            <div><dt>의견</dt><dd>2건</dd></div>
+            <div><dt>차단</dt><dd><span class="hl">0건</span></dd></div>
+            <div><dt>미해결</dt><dd>2건</dd></div>
+          </dl>
+          <ol class="cmts">
+            <li><span class="cref" aria-hidden="true">1</span><div><span class="meta">restoreMessages.ts 15행</span><p>같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어 두면 좋겠습니다.</p></div></li>
+            <li><span class="cref" aria-hidden="true">2</span><div><span class="meta">restoreMessages.test.ts 21행</span><p>순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</p></div></li>
+          </ol>
+        </section>
+      </div>
+
+      <form class="composer" aria-label="지시 입력" onsubmit="return false">
+        <button type="button" class="target" aria-haspopup="listbox" aria-label="대상 계정 코덱스-개발, Codex, 쓰기. 바꾸기">
+          <span class="tile w" aria-hidden="true">코</span><b>코덱스-개발</b><span class="prov">Codex</span><span class="mode w">쓰기</span><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg>
+        </button>
+        <input id="cmd" class="cmd" aria-label="지시" placeholder="지시를 쓰세요" autocomplete="off">
+        <button class="btn primary send" type="submit" aria-keyshortcuts="Meta+Enter">보내기 <span class="kbd">⌘↩</span></button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 승인 시트 -->
+  <aside class="sheet plate" aria-label="승인과 표제란">
+    <div class="crop" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <section class="ap" role="alert" aria-labelledby="ap-title">
+      <div class="strip"><svg class="ico" aria-hidden="true"><use href="#i-act"/></svg>승인 필요<span class="meta">ap-1842-m</span></div>
+      <div class="ap-in">
+        <h2 id="ap-title">병합 승인</h2>
+        <svg class="merge" width="312" height="62" viewBox="0 0 312 62" aria-hidden="true">
+          <g fill="none" stroke="#1F201C" stroke-width="1.25">
+            <path d="M0 14H300"/>
+            <path d="M296 10l6 4-6 4" stroke-linejoin="miter"/>
+            <path d="M40 14c0 18 14 28 34 28H192"/>
+            <path d="M196 42c34 0 54-10 68-24" stroke-dasharray="3 3"/>
+          </g>
+          <circle cx="40" cy="14" r="4" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.5"/>
+          <rect x="166" y="47" width="58" height="13" fill="#DCE04A"/>
+          <circle cx="196" cy="42" r="4.5" fill="#1F201C"/>
+          <circle cx="268" cy="14" r="5" fill="#FBFAF6" stroke="#1F201C" stroke-width="1.25" stroke-dasharray="2 2"/>
+          <text x="0" y="8">main</text>
+          <text x="48" y="9">a41c9e2</text>
+          <text class="on" x="195" y="57.5" text-anchor="middle">h:7f3d2c1</text>
+        </svg>
+        <dl class="spec">
+          <div><dt><span class="n">01</span>작업</dt><dd><b>메시지 중복 수정 작업창</b><span class="sub">마지막 메시지가 두 번 보이는 문제 수정</span></dd></div>
+          <div><dt><span class="n">02</span>대상</dt><dd><span class="mono">main</span>에 버전 <span class="mono hl">h:7f3d2c1</span> 병합</dd></div>
+          <div><dt><span class="n">03</span>실행 계정</dt><dd><span class="who"><span class="tile w" aria-hidden="true">코</span><b>코덱스-개발</b><span class="prov">Codex</span><span class="mode w">쓰기</span><span class="tag">이 Mac</span></span></dd></div>
+          <div><dt><span class="n">04</span>내용</dt><dd>변경 파일 2개, +22 −2, 검사 2건 통과, 검토 의견 2건(차단 0건)</dd></div>
+          <div><dt><span class="n">05</span>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd></div>
+          <div><dt><span class="n">06</span>만료</dt><dd><span class="mono">15:10</span></dd></div>
+          <div><dt><span class="n">07</span>요청 시각</dt><dd><span class="mono">14:13:40</span></dd></div>
+        </dl>
+        <div class="ap-act">
+          <button class="btn go" type="button"><svg class="ico l" aria-hidden="true"><use href="#i-merge"/></svg>병합 승인</button>
+          <button class="btn" type="button">거절</button>
+          <button class="btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-doc"/></svg>근거 보기</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="tb" aria-label="표제란">
+      <div><span class="k">프로젝트</span><span class="v">iaser</span></div>
+      <div><span class="k">기준</span><span class="v mono">main a41c9e2</span></div>
+      <div><span class="k">경로</span><span class="v mono">~/work/iaser</span></div>
+      <div><span class="k">입력</span><span class="v mono">버전 1 · i:3b9ec41a</span></div>
+      <div class="wide"><span class="k">중단 조건</span><span class="v">테스트가 실패하면 그 단계에서 정지, 병합은 별도 승인까지 보류</span></div>
+      <div class="wide sig">
+        <svg viewBox="0 0 828 256" aria-hidden="true"><path fill="currentColor" d="M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z"/><path fill="currentColor" d="M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z"/><path fill="currentColor" d="M306.0 190.4L335.4 190.4L335.4 65.6L306.0 65.6ZM321.0 47.9C330.4 47.9 338.0 40.8 338.0 31.8C338.0 23.1 330.4 16.0 321.0 16.0C311.8 16.0 304.0 23.1 304.0 31.8C304.0 40.8 311.8 47.9 321.0 47.9ZM355.4 155.2C355.4 179.8 373.4 192.9 397.2 192.9C416.8 192.9 428.5 183.7 434.0 173.1L434.9 173.1L434.9 190.4L463.0 190.4L463.0 107.0C463.0 73.7 435.6 64.0 411.9 64.0C380.7 64.0 361.6 80.1 359.6 101.2L387.8 101.2C390.1 92.3 398.1 86.3 411.3 86.3C425.7 86.3 433.7 93.4 433.7 105.8L433.7 115.7C428.4 115.9 410.4 117.0 401.8 117.6C378.6 118.9 355.4 127.2 355.4 155.2ZM383.7 155.0C383.7 144.0 392.4 138.2 406.4 137.1L434.0 135.2L434.0 145.6C434.0 159.6 422.5 171.3 404.8 171.3C392.4 171.3 383.7 165.8 383.7 155.0ZM558.9 101.2L586.8 101.2C584.7 78.5 566.3 64.0 536.4 64.0C505.8 64.0 486.1 79.1 486.1 102.1C486.1 120.1 498.1 132.3 521.3 136.9L541.3 141.2C553.7 144.0 559.4 148.6 559.4 155.7C559.4 164.9 550.0 170.6 536.0 170.6C522.4 170.6 514.1 165.4 512.3 154.8L482.4 154.8C485.4 178.7 504.3 192.9 536.0 192.9C568.6 192.9 589.0 176.6 589.3 153.1C589.0 135.2 577.8 124.4 554.1 119.1L533.0 114.8C520.4 111.8 515.1 107.0 515.3 100.5C515.1 92.0 524.3 85.8 536.9 85.8C549.3 85.8 557.1 91.8 558.9 101.2ZM664.6 192.9C693.6 192.9 713.6 178.7 718.8 157.1L690.1 157.1C686.4 164.4 677.7 169.9 664.8 169.9C645.8 169.9 633.2 157.4 632.9 136.1L720.0 136.1L720.0 127.0C720.0 83.1 693.6 64.0 663.0 64.0C627.4 64.0 604.0 90.2 604.0 128.8C604.0 167.8 626.9 192.9 664.6 192.9ZM633.1 116.1C634.0 100.2 645.8 86.7 663.4 86.7C680.4 86.7 691.7 99.1 691.9 116.1ZM740.4 190.4L769.8 190.4L769.8 116.9C769.8 101.0 781.7 89.7 798.1 89.7C802.9 89.7 809.1 90.6 811.6 91.6L811.6 64.4C808.9 64.0 804.2 63.8 801.0 63.8C786.8 63.8 774.6 72.0 770.2 86.3L768.9 86.3L768.9 65.6L740.4 65.6Z"/></svg>
+        <span class="meta">T-1842 · 2026-12-18</span>
+      </div>
+    </section>
+  </aside>
+</div>
+</body>
+</html>

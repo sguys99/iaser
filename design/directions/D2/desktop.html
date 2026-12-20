@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iaser · D2 관제 · 데스크톱 14:13:40</title>
+<meta name="description" content="iaser 시각 방향 D2 관제: 어두운 관제실 화면 시안.">
+<link rel="stylesheet" href="direction.css">
+</head>
+<body class="desk">
+
+<!-- 아이콘: 16 격자, 선 1.5, 둥근 끝. 외부 라이브러리 없이 직접 그렸다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></symbol>
+  <symbol id="i-dia" viewBox="0 0 16 16"><path d="M8 2.5 13.5 8 8 13.5 2.5 8Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-sq" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="7.5" rx="1.2"/><path d="M1 13h14"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 16 16"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7 12.2h2"/></symbol>
+  <symbol id="i-runner" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.6"/><path d="M4.5 6.5 6.5 8.2 4.5 10M8.5 10.5h3"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="8.5" r="1.5"/><path d="M4.5 5v6M4.5 5.5c0 2.4 2.4 3 5.5 3"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5" r="1.5"/><path d="M4.5 5v6M11.5 6.5c0 3-7 2.3-7 4.4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 1.5h5l3.5 3.5v9.5H4z"/><path d="M9 1.5V5h3.5"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 16 16"><path d="M6 1.5h4M6.5 1.5v4L3 12.4a1.4 1.4 0 0 0 1.3 2.1h7.4a1.4 1.4 0 0 0 1.3-2.1L9.5 5.5v-4"/><path d="M4.6 10h6.8"/></symbol>
+  <symbol id="i-cmt" viewBox="0 0 16 16"><path d="M2.5 3h11v8H7.2L4.5 13.5V11h-2z"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 16 16"><path d="M3 2.5v5.5h9.5M9.5 5l3 3-3 3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="M4.5 6.5 8 10l3.5-3.5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 16 16"><path d="M8 13V3.5M4 7.5l4-4 4 4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></symbol>
+  <symbol id="i-no" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 11.8l7.6-7.6"/></symbol>
+</svg>
+
+<div class="app">
+
+  <header class="topbar">
+    <svg class="logo" viewBox="0 0 828 256" role="img" aria-label="iaser">
+      <path fill="#EFECE2" d="M48 16H108A92 92 0 0 1 16 108V48A32 32 0 0 1 48 16ZM148 16H208A32 32 0 0 1 240 48V108A132 132 0 0 0 108 240H48A32 32 0 0 1 16 208V148A132 132 0 0 0 148 16Z"/>
+      <path fill="#DCE04A" d="M148 240A92 92 0 0 1 240 148V208A32 32 0 0 1 208 240Z"/>
+      <path fill="#EFECE2" d="M306.0 190.4L335.4 190.4L335.4 65.6L306.0 65.6ZM321.0 47.9C330.4 47.9 338.0 40.8 338.0 31.8C338.0 23.1 330.4 16.0 321.0 16.0C311.8 16.0 304.0 23.1 304.0 31.8C304.0 40.8 311.8 47.9 321.0 47.9ZM355.4 155.2C355.4 179.8 373.4 192.9 397.2 192.9C416.8 192.9 428.5 183.7 434.0 173.1L434.9 173.1L434.9 190.4L463.0 190.4L463.0 107.0C463.0 73.7 435.6 64.0 411.9 64.0C380.7 64.0 361.6 80.1 359.6 101.2L387.8 101.2C390.1 92.3 398.1 86.3 411.3 86.3C425.7 86.3 433.7 93.4 433.7 105.8L433.7 115.7C428.4 115.9 410.4 117.0 401.8 117.6C378.6 118.9 355.4 127.2 355.4 155.2ZM383.7 155.0C383.7 144.0 392.4 138.2 406.4 137.1L434.0 135.2L434.0 145.6C434.0 159.6 422.5 171.3 404.8 171.3C392.4 171.3 383.7 165.8 383.7 155.0ZM558.9 101.2L586.8 101.2C584.7 78.5 566.3 64.0 536.4 64.0C505.8 64.0 486.1 79.1 486.1 102.1C486.1 120.1 498.1 132.3 521.3 136.9L541.3 141.2C553.7 144.0 559.4 148.6 559.4 155.7C559.4 164.9 550.0 170.6 536.0 170.6C522.4 170.6 514.1 165.4 512.3 154.8L482.4 154.8C485.4 178.7 504.3 192.9 536.0 192.9C568.6 192.9 589.0 176.6 589.3 153.1C589.0 135.2 577.8 124.4 554.1 119.1L533.0 114.8C520.4 111.8 515.1 107.0 515.3 100.5C515.1 92.0 524.3 85.8 536.9 85.8C549.3 85.8 557.1 91.8 558.9 101.2ZM664.6 192.9C693.6 192.9 713.6 178.7 718.8 157.1L690.1 157.1C686.4 164.4 677.7 169.9 664.8 169.9C645.8 169.9 633.2 157.4 632.9 136.1L720.0 136.1L720.0 127.0C720.0 83.1 693.6 64.0 663.0 64.0C627.4 64.0 604.0 90.2 604.0 128.8C604.0 167.8 626.9 192.9 664.6 192.9ZM633.1 116.1C634.0 100.2 645.8 86.7 663.4 86.7C680.4 86.7 691.7 99.1 691.9 116.1ZM740.4 190.4L769.8 190.4L769.8 116.9C769.8 101.0 781.7 89.7 798.1 89.7C802.9 89.7 809.1 90.6 811.6 91.6L811.6 64.4C808.9 64.0 804.2 63.8 801.0 63.8C786.8 63.8 774.6 72.0 770.2 86.3L768.9 86.3L768.9 65.6L740.4 65.6Z"/>
+    </svg>
+    <span class="tb-div" aria-hidden="true"></span>
+    <div class="proj">
+      <b>iaser</b>
+      <span class="mono">~/work/iaser</span>
+      <span class="branch"><svg aria-hidden="true" class="ic"><use href="#i-branch"/></svg>main <span style="color:var(--t3)">a41c9e2</span></span>
+    </div>
+    <nav class="tabs" aria-label="작업창">
+      <a href="#" aria-current="page"><span class="mono">w1</span>메시지 중복 수정<svg class="ic" style="width:10px;height:10px;color:var(--citron)" role="img" aria-label="승인 필요"><use href="#i-dia"/></svg></a>
+      <a href="#"><span class="mono">w2</span>원인 비교</a>
+    </nav>
+    <div class="tb-right">
+      <span class="session"><svg aria-hidden="true" class="ic"><use href="#i-link"/></svg>이 Mac 로컬 세션 · 원문과 병합 승인 가능</span>
+      <span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:13:40+09:00">14:13:40</time></span>
+    </div>
+  </header>
+
+  <!-- 가운데: 지시, 실행 추적, 증거 -->
+  <main class="main">
+    <section class="trace" aria-labelledby="trace-h">
+      <div class="trace-hd">
+        <div class="task-l">
+          <div class="task-meta hud"><b>T-1842</b><span>작업창 w1</span><span>입력 버전 1</span><span>i:3b9ec41a</span></div>
+          <div class="task-title">
+            <h1>메시지 중복 수정</h1>
+            <span class="signal"><svg aria-hidden="true" class="ic"><use href="#i-dia"/></svg>병합 승인 대기</span>
+          </div>
+        </div>
+        <dl class="readouts">
+          <div class="ro"><dt class="hud">접수 → 검토 완료</dt><dd class="big">11<small>분</small>29<small>초</small></dd><dd class="rng num">14:02:11~14:13:40</dd></div>
+          <div class="ro"><dt class="hud">수정 · 코덱스-개발</dt><dd class="big">7<small>분</small>50<small>초</small></dd><dd class="rng num">14:02:15~14:10:05</dd></div>
+          <div class="ro"><dt class="hud">검토 · 클로드-검토</dt><dd class="big">3<small>분</small>31<small>초</small></dd><dd class="rng num">14:10:09~14:13:40</dd></div>
+        </dl>
+      </div>
+
+      <div class="screen dotgrid">
+        <div class="wf">
+          <div class="wf-flag"><h2 id="trace-h" class="hud"><b>실행 추적</b></h2></div>
+
+          <!-- 시간축 14:02:00~14:16:00(840초). 위치(%) = (시각 − 14:02:00) / 840초 -->
+          <ol class="wf-rows">
+            <li class="wf-row">
+              <div class="wf-lab"><b>접수</b><span>웹 · 입력 버전 1</span></div>
+              <div class="wf-track">
+                <div class="lit-layer"></div>
+                <i class="pin" style="--x:1.310%"></i>
+                <span class="ev-lab" style="--x:2.6%"><time datetime="2026-12-18T14:02:11+09:00">14:02:11</time></span>
+              </div>
+            </li>
+            <li class="wf-row">
+              <div class="wf-lab"><b>수정 <span class="mono">T-1842-1</span></b><span><span class="mono-tile sm" data-mode="write" aria-hidden="true">코</span>코덱스-개발</span></div>
+              <div class="wf-track">
+                <div class="lit-layer"><i class="bar" style="--a:1.786%;--b:57.738%"></i></div>
+                <i class="ev ev-bad" style="--x:7.381%"></i>
+                <span class="ev-lab bad" style="--x:8.4%"><time datetime="2026-12-18T14:03:02+09:00">14:03:02</time> 재현 <code>pnpm test reopen</code> 종료 1</span>
+                <i class="ev" style="--x:56.190%"></i>
+                <span class="ev-lab r" style="--x:55.2%"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>검사 2건 통과 <time datetime="2026-12-18T14:09:52+09:00">14:09:52</time></span>
+              </div>
+            </li>
+            <li class="wf-row">
+              <div class="wf-lab"><b>인계</b><span><time class="num" datetime="2026-12-18T14:10:07+09:00">14:10:07</time></span></div>
+              <div class="wf-track">
+                <div class="lit-layer"></div>
+                <span class="ev-lab r hand-lab seq" style="--x:56.6%" aria-label="코덱스-개발에서 클로드-검토로, 변경 파일 2개, 검토 대기"><span>코덱스-개발 → 클로드-검토</span><span>변경 파일 2개</span></span>
+              </div>
+            </li>
+            <li class="wf-row">
+              <div class="wf-lab"><b>검토 <span class="mono">T-1842-2</span></b><span><span class="mono-tile sm" data-mode="read" aria-hidden="true">클</span>클로드-검토</span></div>
+              <div class="wf-track">
+                <div class="lit-layer"><i class="bar bar-hollow" style="--a:58.214%;--b:83.333%"></i></div>
+                <span class="ev-lab" style="--x:58.214%"><time datetime="2026-12-18T14:10:09+09:00">14:10:09</time></span>
+                <span class="ev-lab r" style="--x:82.4%">파일 변경 없음 확인</span>
+              </div>
+            </li>
+            <li class="wf-row live">
+              <div class="wf-lab"><b>병합 승인 <span class="mono">ap-1842-m</span></b><span class="st st-act" data-act><svg aria-hidden="true" class="ic"><use href="#i-dia"/></svg>승인 필요</span></div>
+              <div class="wf-track">
+                <div class="lit-layer"><i class="bar-wait" style="--a:83.333%"></i></div>
+                <span class="ev-lab r" style="--x:82.4%">요청 <time datetime="2026-12-18T14:13:40+09:00">14:13:40</time></span>
+                <span class="ev-lab exp-lab">만료 15:10 →</span>
+              </div>
+            </li>
+          </ol>
+
+          <div class="wf-axis" aria-hidden="true">
+            <span style="left:0%">14:02</span><span style="left:14.286%">14:04</span><span style="left:28.571%">14:06</span><span style="left:42.857%">14:08</span><span style="left:57.143%">14:10</span><span style="left:71.429%">14:12</span><span style="left:85.714%">14:14</span><span style="left:100%">14:16</span>
+          </div>
+
+          <div class="wf-over" aria-hidden="true">
+            <div class="gridlines"></div>
+            <div class="link" style="--x:57.976%"></div>
+            <div class="now" style="--x:83.333%"><span class="now-flag">지금 14:13:40</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="evidence">
+      <section class="panel" aria-labelledby="diff-h">
+        <div class="panel-hd">
+          <svg aria-hidden="true" class="ic" style="color:var(--t3)"><use href="#i-file"/></svg>
+          <h2 id="diff-h">변경분</h2>
+          <span class="hud">h:7f3d2c1</span>
+          <span class="right hud"><b>파일 2개</b> <span class="add-n">+22</span> −2</span>
+        </div>
+        <p class="summary"><span class="hud seq"><b>인계 요약</b><span>코덱스-개발 → 클로드-검토</span><time datetime="2026-12-18T14:10:07+09:00">14:10:07</time></span>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</p>
+        <ul class="files">
+          <li class="file on">
+            <svg aria-hidden="true" class="ic"><use href="#i-file"/></svg>
+            <span class="path"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span>
+            <span class="delta">+4 −2</span>
+            <span class="diffbar" aria-hidden="true"><i class="add px" style="width:16px"></i><i class="del px" style="left:16px;width:8px"></i></span>
+          </li>
+          <li class="file">
+            <svg aria-hidden="true" class="ic"><use href="#i-file"/></svg>
+            <span class="path"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span>
+            <span class="delta">+18 −0</span>
+            <span class="diffbar" aria-hidden="true"><i class="add px" style="width:72px"></i></span>
+          </li>
+        </ul>
+        <div class="code" role="group" aria-label="restoreMessages.ts 12~17행 변경분">
+          <div class="ln"><span class="o">12</span><span class="n">12</span><span class="s"> </span><span class="c">export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</span></div>
+          <div class="ln del"><span class="o">13</span><span class="n"></span><span class="s">−</span><span class="c">  const merged = [...cached, ...fetched];</span></div>
+          <div class="ln del"><span class="o">14</span><span class="n"></span><span class="s">−</span><span class="c">  return merged.sort((a, b) =&gt; a.seq - b.seq);</span></div>
+          <div class="ln add"><span class="o"></span><span class="n">13</span><span class="s">+</span><span class="c"><span class="cm">  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</span></span></div>
+          <div class="ln add"><span class="o"></span><span class="n">14</span><span class="s">+</span><span class="c">  const bySeq = new Map&lt;number, Message&gt;();</span></div>
+          <div class="ln add"><span class="o"></span><span class="n">15</span><span class="s">+</span><span class="c">  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</span></div>
+          <div class="ln add"><span class="o"></span><span class="n">16</span><span class="s">+</span><span class="c">  return [...bySeq.values()].sort((a, b) =&gt; a.seq - b.seq);</span></div>
+          <div class="ln"><span class="o">15</span><span class="n">17</span><span class="s"> </span><span class="c">}</span></div>
+        </div>
+      </section>
+
+      <section class="panel gate" aria-label="검사와 검토">
+        <div class="panel-hd">
+          <svg aria-hidden="true" class="ic" style="color:var(--t3)"><use href="#i-flask"/></svg>
+          <h2 id="chk-h">검사</h2>
+          <span class="hud">h:7f3d2c1</span>
+          <span class="right st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>2건 통과 · <time class="num" datetime="2026-12-18T14:09:52+09:00">14:09:52</time></span>
+        </div>
+        <ul class="chk-list" aria-labelledby="chk-h">
+          <li><code>pnpm test reopen</code><span class="exit">종료 <b>0</b></span><span class="cnt">12건 통과</span><span class="dur">3.84초</span></li>
+          <li><code>pnpm run typecheck</code><span class="exit">종료 <b>0</b></span><span class="cnt"></span><span class="dur">6.21초</span></li>
+        </ul>
+
+        <div class="panel-hd sub">
+          <svg aria-hidden="true" class="ic" style="color:var(--t3)"><use href="#i-eye"/></svg>
+          <h2 id="rv-h">검토 결과</h2>
+          <span class="hud">T-1842-2</span>
+          <span class="right st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg><time class="num" datetime="2026-12-18T14:13:40+09:00">14:13:40</time> 완료</span>
+        </div>
+        <div class="verdict" aria-labelledby="rv-h">
+          <p class="who"><span class="mono-tile sm" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span>Claude Code</span><span class="tag">읽기 전용</span></span><span class="sep">·</span>파일 변경 없음 확인</p>
+          <p class="big">수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p>
+          <dl class="counts">
+            <div><dt>의견</dt><dd class="num">2</dd></div>
+            <div><dt>차단</dt><dd class="num">0</dd></div>
+            <div><dt>미해결</dt><dd class="num">2</dd></div>
+          </dl>
+        </div>
+        <ol class="cmts">
+          <li class="cmt">
+            <span class="no">01</span>
+            <div>
+              <p class="where"><code>restoreMessages.ts</code><span>15행</span></p>
+              <p>같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어 두면 좋겠습니다.</p>
+            </div>
+          </li>
+          <li class="cmt">
+            <span class="no">02</span>
+            <div>
+              <p class="where"><code>restoreMessages.test.ts</code><span>21행</span></p>
+              <p>순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </div>
+  </main>
+
+  <!-- 오른쪽: 결정 -->
+  <aside class="decide" aria-label="결정">
+    <figure class="task-q">
+      <figcaption class="hud seq"><b>지시 원문</b><span>웹 접수 <time datetime="2026-12-18T14:02:11+09:00">14:02:11</time></span><span class="cap-acct">코덱스-개발 Codex <span class="tag tag-write">쓰기</span></span></figcaption>
+      <blockquote class="quote"><span class="mention">코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="mention">클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</blockquote>
+    </figure>
+
+    <section class="plate" role="group" aria-labelledby="ap-h">
+      <i class="crn tl"></i><i class="crn tr"></i><i class="crn bl"></i><i class="crn br"></i>
+      <div class="ap-hd" role="alert">
+        <div class="row1"><span class="st st-act" data-act><svg aria-hidden="true" class="ic"><use href="#i-dia"/></svg>승인 필요</span><span class="hud"><b>ap-1842-m</b></span></div>
+        <h2 id="ap-h"><svg aria-hidden="true" class="ic"><use href="#i-merge"/></svg>병합 승인</h2>
+      </div>
+      <dl class="facts">
+        <dt>작업</dt><dd>메시지 중복 수정 작업창<span class="sub">마지막 메시지가 두 번 보이는 문제 수정</span></dd>
+        <dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</dd>
+        <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-sep" aria-hidden="true"></span>Codex<span class="acct-sep" aria-hidden="true"></span><span class="tag tag-write">쓰기</span><span class="acct-sep" aria-hidden="true"></span>이 Mac</span></dd>
+        <dt>내용</dt><dd>변경 파일 2개, +22 −2<span class="sub">검사 2건 통과, 검토 의견 2건(차단 0건)</span></dd>
+        <dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd>
+        <dt class="exp-dt">만료</dt><dd class="exp-dd"><time class="num" datetime="2026-12-18T15:10:00+09:00">15:10</time><span class="cd" aria-label="56분 20초 남음"><span class="num">56</span><small>분</small><span class="num">20</span><small>초 남음</small></span></dd>
+        <dt class="last">요청 시각</dt><dd class="last"><time class="num" datetime="2026-12-18T14:13:40+09:00">14:13:40</time></dd>
+      </dl>
+      <div class="ap-acts">
+        <button class="btn btn-go" type="button"><svg aria-hidden="true" class="ic"><use href="#i-merge"/></svg>병합 승인</button>
+        <button class="btn" type="button">거절</button>
+        <button class="btn btn-ghost" type="button"><svg aria-hidden="true" class="ic"><use href="#i-eye"/></svg>근거 보기</button>
+      </div>
+    </section>
+
+    <form class="composer" onsubmit="return false">
+      <label class="hud" for="cmd">새 지시</label>
+      <textarea id="cmd" placeholder="지시를 쓰세요. @로 계정을 부릅니다"></textarea>
+      <div class="comp-bar">
+        <button class="target" type="button" aria-haspopup="listbox" aria-label="대상 계정: 코덱스-개발, Codex, 쓰기">
+          <span class="mono-tile sm" data-mode="write" aria-hidden="true">코</span>
+          <span class="acct-name">코덱스-개발</span><span style="color:var(--t3)">Codex</span><span class="tag tag-write">쓰기</span>
+          <svg aria-hidden="true" class="ic"><use href="#i-chev"/></svg>
+        </button>
+        <button class="btn send" type="submit">보내기 <span class="kbd">⌘↩</span></button>
+      </div>
+    </form>
+  </aside>
+  <footer class="statusbar" aria-label="연결 사슬">
+    <span class="sb-item"><svg aria-hidden="true" class="ic"><use href="#i-mac"/></svg><b>이 Mac</b><span class="sb-dim">실행기 <span class="mono">0.1.0</span></span><span class="st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>켜짐</span></span>
+    <span class="sb-wire" aria-hidden="true"></span>
+    <span class="sb-item"><span class="mono-tile sm" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="sb-dim">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>연결됨</span></span>
+    <span class="sb-wire" aria-hidden="true"></span>
+    <span class="sb-item"><span class="mono-tile sm" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="sb-dim">Claude Code</span><span class="tag">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>연결됨</span></span>
+    <span class="sb-gap" aria-hidden="true"></span>
+    <span class="sb-item"><svg aria-hidden="true" class="ic"><use href="#i-phone"/></svg><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="st st-ok"><svg aria-hidden="true" class="ic"><use href="#i-check"/></svg>연결됨</span></span>
+  </footer>
+</div>
+</body>
+</html>
