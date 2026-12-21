@@ -35,7 +35,7 @@
 }
 
 /* 한 열 그리드가 긴 이름의 최소 폭에 밀려 넓어지지 않게 한다(명시한 열 배치가 있으면 그쪽이 이긴다) */
-:where(.frame, .sec, .keep, .dialog, .field, .auth-form, .auth-col, .thread, .ws-main, .q, .msg, .phone, .blk, .pair > *, .side-col,
+:where(.frame, .sec, .keep, .dialog, .field, .auth-form, .auth-col, .thread, .ws-main, .q, .msg, .phone, .blk, .conn, .pair > *, .side-col,
   .c-main, .c-col, .b-main, .b-panel, .p-head, .pnl, .jobs > li, .trace, .chain-inst) { grid-template-columns: minmax(0, 1fr); }
 
 /* ── 작은 부품 ─────────────────────────────────────────── */
@@ -45,8 +45,6 @@
 .lbl[data-act] { font-weight: var(--fw-heavy); }
 .lbl[data-act] .mk { color: var(--live); }
 .lbl[data-quiet] { color: var(--text-2); }
-/* 과금 주의 태그는 한 줄 표기에서도 접지 않는다(범위 공통 규칙 4) */
-.acct[data-compact] .tag-attn { display: inline-flex; }
 .table tr[data-sel] td { background: var(--raised); }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn-danger:hover { background: var(--danger); border-color: var(--text); }
@@ -193,12 +191,13 @@
    기다리는 작업은 희미한 막대(.px-queue)다. 시트론은 ‘지금’ 선과 ◆ 칩에만 켠다. 좌표 계산식은 README. */
 .px-queue { position: absolute; top: 0; bottom: 0; left: var(--a); width: calc(var(--b) - var(--a)); background: var(--hollow); }
 .trace-cut { position: absolute; top: 7px; left: var(--x); width: 12px; height: 12px; transform: translateX(-6px); background: var(--text); border-radius: 2px; }
+.conn { display: grid; gap: var(--space-4); min-width: 0; }
 .conn .trace-head { align-items: flex-start; }
 .conn-id { display: grid; gap: var(--space-2); min-width: 0; max-width: 56ch; }
 .conn-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
 .conn-id p:not(.hud) { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
 .conn .readout dd + dd { font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
-.conn-body { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-1) var(--space-1); }
+.conn-body { display: grid; gap: var(--space-3); }
 .conn-foot { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
 .conn .trace-lab b { font-size: var(--fs-small); }
 .conn .trace-axis::before { --ticks: 20; }
@@ -213,3 +212,11 @@
 /* ── 실시간 계기 섬 공통: 어두운 테마에서는 패널, 라이트에서는 .inst 규칙이 어두운 섬으로 띄운다 ── */
 .inst-pnl { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); }
 .inst-scr { position: relative; padding: var(--space-3); border-radius: var(--radius-well); box-shadow: inset 0 0 0 1px var(--line), inset 0 12px 24px -14px var(--shade); }
+
+/* ── 640 이하: 화면 안 조작 요소는 터치 높이 44 이상(휴대폰 틀 안 규칙과 같다) ── */
+@container (max-width: 640px) {
+  :is(.btn, .input) { height: var(--h-touch); }
+  :is(.proj, .rowbtn) { min-height: var(--h-touch); }
+  :is(.topnav, .nav) a { min-height: var(--h-touch); }
+  :is(.guide-top, .banner, .links, .ledger) a { display: inline-flex; align-items: center; min-height: var(--h-touch); }
+}

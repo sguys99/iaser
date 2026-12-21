@@ -44,8 +44,6 @@
 .lbl[data-act] { font-weight: var(--fw-heavy); }
 .lbl[data-act] .mk { color: var(--live); }
 .status[data-fail] .mk, .lbl[data-fail] .mk { color: var(--danger); }
-/* 과금 주의 태그는 한 줄 표기에서도 접지 않는다(범위 공통 규칙 4) */
-.acct[data-compact] .tag-attn { display: inline-flex; }
 .acct-br { flex-basis: 100%; height: 0; }
 .btn .icon { margin-left: -2px; }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }

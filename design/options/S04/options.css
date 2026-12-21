@@ -197,8 +197,8 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .ln { grid-template-columns: 4ch 4ch 2ch minmax(0, 1fr); }
 .ln > code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ln[data-k="del"] > code { text-decoration: line-through; text-decoration-color: var(--hollow); }
-.ln:target, .ln[data-hit] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1px var(--fill-edge); }
-.ln:target .ln-no, .ln[data-hit] .ln-no, .ln:target .ln-sign, .ln[data-hit] .ln-sign { color: var(--on-accent); }
+/* 가리킨 줄(의견이 가리키는 줄, 링크로 이동한 줄): 시트론을 쓰지 않고 한 단계 밝은 면 + 왼쪽 2px 글자색 선(S03과 같다, DESIGN 결정 5) */
+.ln:target, .ln[data-ref] { background: var(--raised); box-shadow: inset 2px 0 0 var(--text); color: var(--text); }
 .ln { scroll-margin-top: var(--space-12); }
 .req { margin: 0; padding: var(--space-3) var(--space-4); white-space: pre-wrap; font-size: var(--fs-code); line-height: var(--lh-code); color: var(--text); }
 
@@ -207,7 +207,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .ap-row1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .ap-title { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heavy); letter-spacing: -0.025em; }
 .ap-title .icon { color: var(--text-2); }
-.approval dd .sub { display: block; color: var(--text-2); }
+.approval dd .sub, .kv dd .sub { display: block; color: var(--text-2); }
 .approval dd.exp { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .approval .countdown small { margin: 0 var(--space-1) 0 2px; font-size: var(--fs-meta); font-weight: var(--fw-medium); color: var(--text-2); }
 .approval .actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -274,6 +274,9 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 
 /* 알림 자리: 내용을 가리지 않는 빈 자리. A는 대화 오른쪽 위, B는 검토 영역 아래, C는 결과 열 아래 */
 .toast-at { position: absolute; right: var(--space-6); top: 68px; z-index: 2; max-width: min(440px, calc(100% - 48px)); }
+/* A: 입력 상자 바로 위 오른쪽(대화 끝의 빈 자리) */
+.a-compose { position: relative; }
+.a-compose > .toast-at { top: auto; bottom: calc(100% + var(--space-2)); }
 .app:has(.b-body) .toast-at { top: auto; bottom: 56px; }
 .app:has(.c-body) .toast-at { top: auto; right: auto; bottom: 56px; left: calc(232px + var(--space-6)); }
 @container (max-width: 1100px) { .app:has(.c-body) .toast-at { left: var(--space-6); } }
@@ -348,6 +351,9 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .seg label:has(input:checked) { background: var(--raised); color: var(--text); font-weight: var(--fw-bold); }
 .seg label:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+/* 대화 쪽에 승인 판이 있을 때 ‘대화’ 단추에 ◆ 승인 필요 */
+.seg-flag { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); font-weight: var(--fw-bold); color: var(--text); }
+.seg-flag > .mk { color: var(--live); }
 .b-body { display: grid; grid-template-columns: minmax(340px, 360px) minmax(0, 1fr); min-height: 0; }
 .b-conv { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; background: var(--surface); border-right: var(--line-w) solid var(--line); }
 .b-thread { display: grid; align-content: start; gap: var(--space-5); padding: var(--space-5) var(--space-5) var(--space-6); min-width: 0; }
@@ -356,12 +362,15 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .b-compose { padding: 0 var(--space-5) var(--space-5); }
 .b-compose .ce { font-size: var(--fs-ui); line-height: 22px; min-height: 44px; }
 .b-pos { display: none; padding: var(--space-2) var(--space-5); border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+/* 검토 쪽만 보일 때(1100px 아래) 대화 쪽의 승인 판을 알리는 한 줄. 넓은 화면에서는 두 쪽이 다 보여 숨긴다 */
+.b-apline { display: none; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-6); border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
 .b-hrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); text-decoration: none; font-size: var(--fs-small); }
 a.b-hrow:hover { box-shadow: inset 0 0 0 1px var(--control); }
 .b-hrow[aria-current="true"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
 .b-hrow .handoff-route .acct-name { font-weight: var(--fw-bold); }
 .b-hrow .row-meta { margin-left: auto; }
-.b-rev { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr); align-content: start; min-width: 0; }
+/* 줄 수가 장면마다 달라(읽던 위치, 승인 알림 줄) 행을 정하지 않고 위로 붙인다 */
+.b-rev { display: grid; align-content: start; min-width: 0; }
 .b-rev-head { display: flex; align-items: stretch; justify-content: space-between; gap: var(--space-3); min-height: 48px; padding: 0 var(--space-6); border-bottom: var(--line-w) solid var(--line); }
 .b-rev-head .tabs { border-bottom: 0; align-items: stretch; min-width: 0; }
 .b-rev-head .tab { height: auto; }
@@ -409,6 +418,7 @@ a.b-hrow:hover { box-shadow: inset 0 0 0 1px var(--control); }
   .b-body { grid-template-columns: minmax(0, 1fr); }
   .seg { display: inline-flex; }
   .b-pos { display: block; }
+  .app:has(.seg-rev:checked) .b-apline { display: flex; }
   .top .proj .mono-meta { display: none; }
   .app:has(.seg-conv:checked) .b-rev { display: none; }
   .app:has(.seg-rev:checked) .b-conv { display: none; }

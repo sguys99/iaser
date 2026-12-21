@@ -146,6 +146,7 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
 .acct-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-bold); }
 .acct-provider { flex: none; font-size: var(--fs-small); color: var(--text-3); white-space: nowrap; }
 .acct[data-compact] .tag-loc, .acct[data-compact] .tag-bill:not(.tag-attn) { display: none; }
+.approval .acct-name { overflow: visible; white-space: normal; overflow-wrap: anywhere; } /* 승인 판은 계정 전체 표기(공통 규칙 3) */
 
 /* 계정 타일: 별칭 첫 글자. 쓰기는 채운 타일, 읽기 전용은 빈 타일(모드 태그와 같은 뜻) */
 .acct-tile {
@@ -315,8 +316,9 @@ a.row:hover, button.row:hover, .row[tabindex]:hover { background: var(--hover); 
 .trace-note {
   position: absolute; top: 25px; left: var(--x); display: inline-flex; align-items: center; gap: var(--space-1);
   font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); white-space: nowrap;
+  z-index: 1; padding: 0 var(--space-1); margin-left: calc(-1 * var(--space-1)); background: var(--bg); /* '지금' 선과 띠가 글자를 가로지르지 않게 화면 바탕으로 가린다 */
 }
-.trace-note[data-end] { transform: translateX(-100%); }
+.trace-note[data-end] { transform: translateX(-100%); margin-left: var(--space-1); }
 .trace-note[data-up] { top: -15px; }
 .trace-note[data-fail] { color: var(--danger); }
 .trace-axis { position: relative; height: 22px; margin: 2px var(--rt) 0 var(--gut); }
@@ -325,16 +327,19 @@ a.row:hover, button.row:hover, .row[tabindex]:hover { background: var(--hover); 
 .trace-axis span:first-child { transform: none; }
 .trace-axis span:last-child { transform: translateX(-100%); }
 .trace-over { position: absolute; left: var(--gut); right: var(--rt); top: 0; bottom: 24px; pointer-events: none; }
-.trace-now { position: absolute; top: 0; bottom: -4px; left: var(--x); width: 0; border-left: 1px solid var(--live); }
+.trace-now { position: absolute; top: 0; bottom: -4px; left: var(--x); width: 0; border-left: 1px solid var(--live); font-style: normal; }
+.trace-now[data-end] > span { transform: translateX(-100%); } /* 오른쪽 끝 가까운 '지금'은 깃발을 안쪽으로 */
 .trace-now > span {
   position: absolute; top: 0; left: 0; transform: translateX(-50%); padding: 0 var(--space-2); border-radius: var(--radius-s);
   background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1px var(--fill-edge);
   font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-heavy); white-space: nowrap;
 }
-/* 좁은 폭: 이름 열을 줄이고 주석·작업 ID·타일을 숨긴다(값은 읽음값과 행 상태 낱말에 남는다) */
+/* 좁은 폭: 이름 열을 줄이고 주석·계정 타일을 숨긴다. 줄을 서로 구별하는 작업 ID는 남긴다 */
 @media (max-width: 640px) {
-  .trace-screen { --gut: 112px; --rt: 12px; }
-  .trace-note, .trace-lab b .mono-meta, .trace-lab .acct-tile { display: none; }
+  .trace-screen { --gut: 124px; --rt: 12px; }
+  .trace-lab { padding: 0 var(--space-2) 0 var(--space-3); }
+  .trace-lab b .mono-meta { margin-left: var(--space-1); }
+  .trace-note, .trace-lab .acct-tile { display: none; }
 }
 /* 작은 실행 줄: 목록 행과 휴대폰 작업 카드. 라이트에서는 어두운 섬 */
 .px-strip { display: block; }

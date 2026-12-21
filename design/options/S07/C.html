@@ -28,12 +28,14 @@
   .tsub .acct-provider { font-size: var(--fs-meta); }
   /* 단계 사슬: 접수, 수정, 인계, 검토, 병합 승인 다섯 칸. 낱말은 바로 아래 줄에 있다 */
   .chain { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-1); margin: 2px 0 1px; }
+  /* 사슬도 계기라 라이트에서는 .px-strip처럼 어두운 섬에 올린다 */
+  [data-theme="light"] .chain.inst { padding: var(--space-1) var(--space-2); background: var(--bg); border-radius: var(--radius-s); box-shadow: var(--shadow-plate); }
   .chain i { height: 8px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
   .chain i[data-s="done"] { background: var(--text-2); }
   .chain i[data-s="run"] { background: var(--text); }
   .chain i[data-s="act"] { background: var(--live); }
   .chain i[data-s="fail"] { background: var(--danger); }
-  .chain i[data-s="wait"] { background: var(--wait-grad); }
+  .chain i[data-s="wait"] { background: var(--text-3); }  /* Mac 연결 대기: 회색. 시트론은 승인 대기에만 쓴다 */
   .tasks-note { padding: var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
   .fail-mk { color: var(--danger); }
   .detail { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); padding: var(--space-5) var(--space-6); }
@@ -70,7 +72,9 @@
   .st-trace .trace-row[data-ev] .trace-ev { top: 3px; }
   .st-trace .trace-row[data-ev] .trace-note { top: 8px; margin-left: var(--space-2); }
   .st-trace .px-wait[style*="--z"] { right: var(--z); }
-  .px-bar[data-off] { background: var(--text-3); }  /* 실행기 꺼짐 구간: 회색 화소. 낱말 ‘꺼짐’이 옆 열에 있다 */
+  /* 끝 정렬 주석은 사건 선·지금 선 왼쪽에서 끝낸다(선이 글자를 가로지르지 않게) */
+  .st-trace .trace-row .trace-note[data-end] { margin-left: calc(-1 * var(--space-3)); }
+  .px-bar[data-off] { background: var(--text-3); }  /* 실행기 꺼짐, Mac 연결 대기 구간: 회색 화소(시트론은 승인 대기에만). 낱말은 상태 열에 있다 */
   .stage-detail { display: grid; gap: var(--space-2); }
   .stage-detail h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-heavy); }
   .stage-detail .verdict { font-size: var(--fs-ui); line-height: var(--lh-ui); }
@@ -208,7 +212,7 @@
               <div class="tasks-body">
                 <div class="group-h"><span>조치 필요</span><span>1</span></div>
                 <a class="trow" data-act href="#s-first" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="trow-title"><span>이 Mac 준비</span></span><span class="row-meta">2/4 완료</span>
-                  <span class="chain" aria-hidden="true" style="grid-template-columns: repeat(4, minmax(0, 1fr))"><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true" style="grid-template-columns: repeat(4, minmax(0, 1fr))"><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i><i></i></span>
                   <span class="tsub"><span>3 폴더 연결</span><span>작업용 Mac</span></span></a>
                 <p class="tasks-note">다른 작업은 아직 없습니다. 준비를 마치면 웹, 휴대폰, 이 창에서 보낸 지시가 단계별로 쌓입니다.</p>
               </div>
@@ -266,11 +270,11 @@
               <div class="tasks-body">
                 <div class="group-h"><span>조치 필요</span><span>1</span></div>
                 <a class="trow" data-act href="#s-restore" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">14:13</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
                   <span class="tsub"><span>병합 승인 필요</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-restore"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1839-1</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
@@ -361,11 +365,11 @@
               <div class="tasks-body">
                 <div class="group-h"><span>조치 필요</span><span>1</span></div>
                 <a class="trow" data-act href="#s-restore-min" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">14:13</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
                   <span class="tsub"><span>병합 승인 필요</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-restore-min"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span></div>
             </nav>
@@ -442,11 +446,11 @@
               <div class="tasks-body">
                 <div class="group-h"><span>조치 필요</span><span>1</span></div>
                 <a class="trow" data-act href="#s-detach" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">별도 창</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
                   <span class="tsub"><span>병합 승인 필요</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-detach"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1839-1</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
@@ -458,7 +462,7 @@
           </div>
         </div>
       </div>
-      <div class="win" data-front style="--x: 664px; --y: 112px; --w: 636px; --h: 730px">
+      <div class="win" data-front style="--x: 664px; --y: 84px; --w: 636px; --h: 764px">
         <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="main">
           <div class="titlebar" data-lights><div class="wtitle"><b>T-1842 메시지 중복 수정</b><span>iaser 작업 창</span></div><button class="btn btn-s push">대화 보기</button></div>
@@ -500,11 +504,11 @@
               <div class="tasks-body">
                 <div class="group-h"><span>조치 필요</span><span>1</span></div>
                 <a class="trow" data-act href="#s-detach-min" aria-current="true"><span class="mk mk-act" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">별도 창</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="done"></i><i data-s="act"></i></span>
                   <span class="tsub"><span>병합 승인 필요</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-detach-min"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span></div>
             </nav>
@@ -523,7 +527,7 @@
             </ol>
             <section class="approval" data-wide data-tight aria-label="병합 승인 ap-1842-m">
               <div class="ap-head"><span class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b class="t-title-s">병합 승인</b></span><span class="hud"><b>ap-1842-m</b></span></div>
-              <dl><dt>작업</dt><dd>메시지 중복 수정, T-1842</dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
+              <dl><dt>작업</dt><dd>메시지 중복 수정, T-1842</dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>내용</dt><dd class="t-2">근거 보기에서 확인</dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
               <div class="actions"><button class="btn btn-go"><span data-icon="merge"></span>병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet"><span data-icon="eye"></span>근거 보기</button></div>
             </section>
           </div>
@@ -570,11 +574,11 @@
               <div class="tasks-body">
                 <div class="group-h"><span>진행 중</span><span>1</span></div>
                 <a class="trow" href="#s-runner" aria-current="true"><span class="mk mk-run" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">14:02</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="run"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="run"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1842-1 실행 중</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-runner"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1839-1</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">실행 중 1건</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="dim">0.1.0</span></span></div>
@@ -637,7 +641,7 @@
   <div class="state-head"><p>같은 메뉴의 다른 상태. 왼쪽은 14:47 클로드-검토 인증 만료(Mac은 연결돼 있고 기다리는 단계는 없음), 오른쪽은 19:17입니다. 19:05:00에 실행기를 끈 뒤 휴대폰에서 받은 T-1850이 기다립니다. 실행기 상태 낱말 ‘켜짐 ✓ / 꺼짐 ■’은 이 Mac 안에서만 씁니다.</p></div>
   <div class="stage" data-scroll>
     <div class="stage-row">
-      <div class="desk desk-crop" inert style="--dh: 440px" role="img" aria-label="인증 만료 상태 메뉴 모형">
+      <div class="desk desk-crop" inert style="--dh: 520px" role="img" aria-label="인증 만료 상태 메뉴 모형">
         <div class="menubar"><span class="mb-right"><button class="mb-extra" data-act aria-expanded="true" aria-label="iaser 메뉴, 조치 필요 2건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-act" aria-hidden="true"></span>2</button><span class="mb-clock">12월 18일 (금) 오후 2:47</span></span></div>
         <div class="menu" role="menu" aria-label="iaser 메뉴" style="top: 28px; right: 8px">
           <div class="mstate"><div class="mstate-top"><span data-icon="terminal"></span><span class="hud">실행기 <b>0.1.0</b></span><span class="status push"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></div><b>실행기 켜짐</b><span class="meta">작업용 Mac 실행 중인 단계 없음</span></div>
@@ -652,8 +656,8 @@
           <div class="mrow"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="wrap"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></div>
         </div>
       </div>
-      <div class="desk desk-crop" inert style="--dh: 440px" role="img" aria-label="실행기 꺼짐 상태 메뉴 모형">
-        <div class="menubar"><span class="mb-right"><button class="mb-extra" aria-expanded="true" aria-label="iaser 메뉴, 실행기 꺼짐"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-end" aria-hidden="true"></span>꺼짐</button><span class="mb-clock">12월 18일 (금) 오후 7:17</span></span></div>
+      <div class="desk desk-crop" inert style="--dh: 520px" role="img" aria-label="실행기 꺼짐 상태 메뉴 모형">
+        <div class="menubar"><span class="mb-right"><button class="mb-extra" aria-expanded="true" aria-label="iaser 메뉴, 실행기 꺼짐, 조치 필요 1건"><span class="logo" data-logo="symbol" data-size="16"></span><span class="mk mk-end" aria-hidden="true"></span>꺼짐</button><span class="mb-clock">12월 18일 (금) 오후 7:17</span></span></div>
         <div class="menu" role="menu" aria-label="iaser 메뉴" style="top: 28px; right: 8px">
           <div class="mstate"><div class="mstate-top"><span data-icon="terminal"></span><span class="hud">실행기 <b>0.1.0</b></span><span class="status push"><span class="mk mk-end" aria-hidden="true"></span>꺼짐</span></div><b>실행기 꺼짐</b><span class="meta">19:05:00부터. 작업용 Mac이 새 작업을 받지 않습니다</span></div>
           <div class="menu-act"><button class="btn btn-primary btn-s"><span data-icon="play"></span>실행기 켜기</button></div>
@@ -661,6 +665,10 @@
           <div class="mh">Mac 연결 대기 1건</div>
           <div class="mrow"><span class="mk mk-wait" aria-hidden="true"></span><span class="row-two"><span>T-1850-1 수정</span><span class="wrap"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>휴대폰에서 19:12:40 접수</span></span></span>
             <p class="mrow-sub">메시지 중복 수정의 검토 의견 2건을 반영해 줘. 입력 버전 2(19:15:02 수정). 실행기가 켜지면 대기 중인 작업을 재검사한 뒤 이어서 실행합니다.</p></div>
+          <hr>
+          <div class="mh">조치 필요 1건</div>
+          <div class="mrow" data-act><span class="mk mk-act" aria-hidden="true"></span><span class="row-two"><span><b>클로드-검토</b> 인증 만료</span><span>14:47:20부터 검토 단계에 쓰는 계정</span></span><button class="btn btn-s mrow-act">다시 로그인</button>
+            <p class="mrow-sub">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</p></div>
           <hr>
           <button class="mi" role="menuitem">작업 목록 열기</button>
         </div>
@@ -688,15 +696,15 @@
               <div class="tasks-body">
                 <div class="group-h"><span>Mac 연결 대기</span><span>1</span></div>
                 <a class="trow" href="#s-cancel"><span class="mk mk-wait" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1850</span><span>메시지 중복 수정의 검토 의견 2건을 반영해 줘.</span></span><span class="row-meta">19:12</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="wait"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="wait"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1850-1 Mac 연결 대기</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>취소됨</span><span>1</span></div>
                 <a class="trow" href="#s-cancel" aria-current="true"><span class="mk mk-end" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1851</span><span>작업창 복원 로그를 정리해 줘.</span></span><span class="row-meta">19:16</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>19:16:20 대기 취소</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
                 <div class="group-h"><span>실패</span><span>1</span></div>
                 <a class="trow" href="#s-cancel"><span class="mk mk-fail fail-mk" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1839</span><span>검사 실패</span></span><span class="row-meta">11:26</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="fail"></i><i></i><i></i><i></i></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-end" aria-hidden="true"></span>꺼짐</span><span class="dim">19:05:00부터</span></span><button class="btn btn-s push"><span data-icon="play"></span>실행기 켜기</button></div>
             </nav>
@@ -727,7 +735,7 @@
                   </div>
                   <div class="trace-row" role="listitem" aria-current="true">
                     <div class="trace-lab"><b>수정</b><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="dev">이 Mac</span></span></div>
-                    <div class="trace-track"><div class="px-lane"><i class="px-wait" style="--a:69.58%;--z:18.33%"></i></div><i class="trace-ev" style="--x:81.67%"></i><span class="trace-note" data-end style="--x:81.67%">19:16:20 대기 취소</span></div>
+                    <div class="trace-track"><div class="px-lane"><i class="px-bar" data-off style="--a:69.58%;--b:81.67%"></i></div><i class="trace-ev" style="--x:81.67%"></i><span class="trace-note" data-end style="--x:81.67%">19:16:20 대기 취소</span></div>
                     <span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span>
                   </div>
                   <div class="trace-axis" aria-hidden="true" style="--ticks: 20"><span style="--x:0%">19:00</span><span style="--x:25%">19:05</span><span style="--x:50%">19:10</span><span style="--x:75%">19:15</span><span style="--x:100%">19:20</span></div>
@@ -783,7 +791,7 @@
               <div class="tasks-body">
                 <div class="group-h"><span>진행 중</span><span>1</span></div>
                 <a class="trow" href="#s-stop" aria-current="true"><span class="mk mk-run" aria-hidden="true"></span><span class="trow-title"><span class="tid">T-1842</span><span>메시지 중복 수정</span></span><span class="row-meta">14:02</span>
-                  <span class="chain" aria-hidden="true"><i data-s="done"></i><i data-s="run"></i><i></i><i></i><i></i></span>
+                  <span class="chain inst" aria-hidden="true"><i data-s="done"></i><i data-s="run"></i><i></i><i></i><i></i></span>
                   <span class="tsub"><span>수정 T-1842-1 실행 중</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span>이 Mac</span></span></a>
               </div>
               <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">실행 중 1건</span></span></div>

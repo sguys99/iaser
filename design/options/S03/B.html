@@ -22,6 +22,8 @@
   .b-rail .say-q { font-size: var(--fs-ui); line-height: 22px; }
   .b-rail .res-bd { font-size: var(--fs-ui); line-height: 22px; }
   .b-empty { color: var(--text-2); }
+  /* 고른 행: 일반 표의 aria-selected는 보조 기술이 읽지 않으므로 확인란이 뜻을 맡고 배경은 data-on으로 칠한다 */
+  .table tr[data-on] td { background: var(--raised); }
 
   /* 패널 안 */
   .b-diffgrid { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: var(--space-4); align-items: start; }
@@ -164,7 +166,7 @@
               <table class="table">
                 <thead><tr><th scope="col">검토</th><th scope="col">계정</th><th scope="col">모드</th><th scope="col">실행 위치</th><th scope="col">과금</th><th scope="col">연결</th></tr></thead>
                 <tbody>
-                  <tr aria-selected="true"><td><input type="checkbox" checked aria-label="클로드-검토를 검토 계정으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                  <tr data-on><td><input type="checkbox" checked aria-label="클로드-검토를 검토 계정으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
                   <tr><td><input type="checkbox" aria-label="클로드-검토-보안점검-외부감사대응-장기보관용을 검토 계정으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td><span class="tag tag-attn">추가 과금 확인 필요</span></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
                 </tbody>
               </table>

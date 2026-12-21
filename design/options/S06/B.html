@@ -359,7 +359,7 @@
           </dl>
           <p class="ap-note">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</p>
           <div class="actions"><button class="btn btn-go" type="button"><span data-icon="play"></span>실행 승인</button><button class="btn" type="button">거절</button></div>
-          <div class="ap-why"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-ap-why"><span data-icon="lock"></span>근거 보기</button><p id="b-ap-why">변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다.</p></div>
+          <div class="ap-why"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-ap-why"><span data-icon="lock"></span>근거 보기</button><p id="b-ap-why">실행기 확인 기록은 작업용 Mac에서만 열립니다.</p></div>
         </section>
       </div>
       <div class="group">
@@ -395,15 +395,15 @@
             <p class="say"><span class="nw">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="nw">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p>
           </div>
           <div class="events" role="list" aria-label="T-1842 상태 기록">
-            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>수정 단계 시작</span><time class="mono-meta" datetime="2026-12-18T14:02:15+09:00" title="2026-12-18 14:02:15">14:02</time></div>
-            <div class="event" role="listitem"><span class="mk mk-fail" aria-hidden="true"></span><span>재현 검사 1건 실패, 기준 <code>a41c9e2</code></span><time class="mono-meta" datetime="2026-12-18T14:03:02+09:00" title="2026-12-18 14:03:02">14:03</time></div>
+            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>수정 단계 시작, 재현 진행</span><time class="mono-meta" datetime="2026-12-18T14:02:15+09:00" title="2026-12-18 14:02:15">14:02</time></div>
+            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>수정 진행</span><time class="mono-meta" datetime="2026-12-18T14:03:02+09:00" title="2026-12-18 14:03:02">14:03</time></div>
             <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>검사 2건 통과, 버전 <code>h:7f3d2c1</code></span><time class="mono-meta" datetime="2026-12-18T14:09:52+09:00" title="2026-12-18 14:09:52">14:09</time></div>
             <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>수정 단계 완료, 변경 파일 2개</span><time class="mono-meta" datetime="2026-12-18T14:10:05+09:00" title="2026-12-18 14:10:05">14:10</time></div>
           </div>
           <details class="handoff" open><summary><span class="joint" aria-hidden="true"></span><span class="handoff-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span class="acct-name" aria-hidden="true">코덱스-개발</span><span aria-hidden="true">→</span><span class="acct-name" aria-hidden="true">클로드-검토</span></span><span class="t-small">변경 파일 2개</span><span class="row-meta"><time datetime="2026-12-18T14:10:07+09:00" title="2026-12-18 14:10:07">14:10</time></span></summary>
             <dl class="handoff-body"><dt>작업</dt><dd><span class="key">T-1842</span></dd><dt>검사</dt><dd>2건 통과</dd><dt>다음 계정</dt><dd><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span></dd><dt>넘기지 않음</dt><dd>전체 대화, 기존 세션, 쓰기 권한, 이전 승인</dd></dl></details>
           <div class="events" role="list" aria-label="T-1842 검토 기록">
-            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>검토 대기</span><time class="mono-meta" datetime="2026-12-18T14:10:09+09:00" title="2026-12-18 14:10:09">14:10</time></div>
+            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>검토 단계 시작</span><time class="mono-meta" datetime="2026-12-18T14:10:09+09:00" title="2026-12-18 14:10:09">14:10</time></div>
           </div>
           <div class="reading" data-reading role="group" aria-labelledby="b-res-h">
             <div class="st-row"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><h4 class="t-small t-medium" id="b-res-h">T-1842 결과</h4></div>
@@ -433,7 +433,7 @@
       <div role="tabpanel" id="b-p-wait" aria-labelledby="b-t-wait">
         <h3 class="panel-h">대기 탭</h3>
         <div class="group">
-          <section class="approval" role="group" aria-labelledby="b-mg-h">
+          <section class="approval approval-locked" role="group" aria-labelledby="b-mg-h">
             <div class="ap-hd" role="alert">
               <div class="ap-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="key">ap-1842-m</span></div>
               <h4 class="t-title" id="b-mg-h">병합 승인</h4>

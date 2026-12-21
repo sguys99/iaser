@@ -11,14 +11,11 @@
 <link rel="stylesheet" href="options.css">
 <style>
 /* C안: 처음 연결은 4단계 화소 막대, 등록한 뒤에는 브라우저 → 서버 → Mac 실행기 → 계정의 연결 사슬(계기)로 본다 */
-/* 처음 연결 단계 막대: 끝난 단계는 켜진 화소, 지금 단계는 신호색, 다음 단계는 꺼진 화소 */
+/* 처음 연결 단계 막대: 셸 위라 단색 선분. 끝난 단계만 채우고, 지금 단계는 ◐ 표식과 굵기로만 표시한다 */
 .prog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); width: 100%; }
-.prog > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px var(--space-2); padding-top: var(--space-5); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
-.prog > li::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 8px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
-.prog > li[data-s="done"]::before { background: var(--text-3); }
+.prog > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px var(--space-2); padding-top: var(--space-3); border-top: 2px solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.prog > li[data-s="done"] { border-top-color: var(--text-3); }
 .prog > li[aria-current="step"] { color: var(--text); font-weight: var(--fw-bold); }
-.prog > li[aria-current="step"]::before { background: var(--live); }
-.prog > li[aria-current="step"] > .mk { color: var(--live); }
 .prog .sub { grid-column: 2; font-family: var(--font-mono); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); font-weight: var(--fw-regular); }
 .c-auth { display: grid; justify-items: center; align-content: start; gap: var(--space-12); min-height: 720px; padding: var(--space-6) var(--space-8) var(--space-12); }
 .c-auth-top { display: grid; grid-template-columns: auto minmax(0, 560px); align-items: end; justify-content: space-between; gap: var(--space-4) var(--space-10); width: min(100%, 960px); padding-bottom: var(--space-5); border-bottom: var(--line-w) solid var(--line); }
@@ -27,17 +24,16 @@
 .c-reg { display: grid; grid-template-columns: 280px minmax(0, 440px); justify-content: center; gap: var(--space-12); width: min(100%, 960px); }
 .c-reg-form { align-content: start; }
 
-/* 세로 단계: 단계 사이 화소 선은 지금 단계까지만 켠다 */
+/* 세로 단계: 단계 사이 단색 선은 지금 단계까지만 진하게 */
 .vsteps { display: grid; align-content: start; }
 .vsteps > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px var(--space-3); padding: var(--space-2) 0 var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); }
-.vsteps > li::before, .vsteps > li::after { content: ""; position: absolute; left: 4px; width: 4px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
-.vsteps > li::before { top: 0; height: 8px; }
-.vsteps > li::after { top: 24px; bottom: 0; }
+.vsteps > li::before, .vsteps > li::after { content: ""; position: absolute; left: 5px; width: 2px; background: var(--line); }
+.vsteps > li::before { top: 0; height: var(--space-2); }
+.vsteps > li::after { top: var(--space-6); bottom: 0; }
 .vsteps > li:first-child::before, .vsteps > li:last-child::after { display: none; }
 .vsteps > li:is([data-s="done"], [aria-current="step"])::before,
 .vsteps > li:has(+ li:is([data-s="done"], [aria-current="step"]))::after { background: var(--text-3); }
 .vsteps > li[aria-current="step"] { font-weight: var(--fw-bold); }
-.vsteps > li[aria-current="step"] > .mk { color: var(--live); }
 .vsteps > li:not([data-s]):not([aria-current]) { color: var(--text-2); }
 .vsteps .sub { grid-column: 2; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); font-weight: var(--fw-regular); }
 
@@ -129,7 +125,7 @@
 </header>
 <main class="frames">
 <section class="frame" id="login" aria-labelledby="login-h">
-  <div class="frame-head"><h2 id="login-h">첫 연결</h2><p>처음 연결은 로그인, 다중 인증, Mac 등록, 계정 연결의 4단계입니다. 맨 위에 단계마다 상태와 지금 할 일을 둡니다. 화소 막대는 끝난 단계만 켜지고, 지금 단계는 신호색으로 켜집니다.</p></div>
+  <div class="frame-head"><h2 id="login-h">첫 연결</h2><p>처음 연결은 로그인, 다중 인증, Mac 등록, 계정 연결의 4단계입니다. 맨 위에 단계마다 상태와 지금 할 일을 둡니다. 막대는 끝난 단계만 채웁니다.</p></div>
   <div class="screen"><div class="c-auth auth"><div class="c-auth-top"><div class="c-auth-brand"><span class="logo" data-logo="horizontal" data-size="20"></span><span class="hud">처음 연결 <b>1</b> / 4</span></div><ol class="prog" aria-label="처음 연결 단계"><li aria-current="step"><span class="mk mk-run" aria-hidden="true"></span><span>로그인</span><span class="sub">지금 할 일</span></li><li><span class="mk mk-wait" aria-hidden="true"></span><span>다중 인증</span><span class="sub">다음</span></li><li><span class="mk mk-wait" aria-hidden="true"></span><span>Mac 등록</span><span class="sub">다음</span></li><li><span class="mk mk-wait" aria-hidden="true"></span><span>계정 연결</span><span class="sub">다음</span></li></ol></div><div class="auth-col"><h3 class="t-title">iaser에 로그인</h3><p class="t-small t-2">4단계 중 1단계입니다. 로그인한 뒤 인증 앱 코드를 확인합니다.</p><form class="auth-form" onsubmit="return false"><div class="field"><label class="label" for="em-c">이메일</label><input class="input is-focus" id="em-c" type="email" autocomplete="username"></div><div class="field"><label class="label" for="pw-c">비밀번호</label><input class="input" id="pw-c" type="password" autocomplete="current-password"></div><button class="btn btn-primary btn-block" type="button">로그인</button></form><div class="links"><a href="#login">비밀번호 재설정</a></div></div></div></div>
 </section>
 
@@ -153,7 +149,7 @@
 </section>
 
 <section class="frame" id="register" aria-labelledby="register-h">
-  <div class="frame-head"><h2 id="register-h">Mac 등록</h2><p>3단계 Mac 등록 안에서도 작은 단계로 나눕니다. 끝난 단계와 남은 단계가 왼쪽에 상태로 남고, 단계 사이의 화소 선이 지금 단계까지만 켜집니다.</p></div>
+  <div class="frame-head"><h2 id="register-h">Mac 등록</h2><p>3단계 Mac 등록 안에서도 작은 단계로 나눕니다. 끝난 단계와 남은 단계가 왼쪽에 상태로 남고, 단계 사이의 선이 지금 단계까지만 진합니다.</p></div>
   <div class="screen"><div class="c-auth"><div class="c-auth-top"><div class="c-auth-brand"><span class="logo" data-logo="horizontal" data-size="20"></span><span class="hud">처음 연결 <b>3</b> / 4</span></div><ol class="prog" aria-label="처음 연결 단계"><li data-s="done"><span class="mk mk-done" aria-hidden="true"></span><span>로그인</span><span class="sub">완료</span></li><li data-s="done"><span class="mk mk-done" aria-hidden="true"></span><span>다중 인증</span><span class="sub">완료</span></li><li aria-current="step"><span class="mk mk-run" aria-hidden="true"></span><span>Mac 등록</span><span class="sub">지금 할 일</span></li><li><span class="mk mk-wait" aria-hidden="true"></span><span>계정 연결</span><span class="sub">다음</span></li></ol></div><div class="c-reg">
       <ol class="vsteps" aria-label="Mac 등록 단계"><li data-s="done"><span class="mk mk-done" aria-hidden="true"></span><span>Mac 앱에서 코드 받기</span><span class="sub">완료</span></li><li data-s="done"><span class="mk mk-done" aria-hidden="true"></span><span>코드 확인 <code class="c">HV4K-9QTM</code></span><span class="sub">macOS, 실행기 0.1.0</span></li><li aria-current="step"><span class="mk mk-run" aria-hidden="true"></span><span>기기 이름 정하기</span><span class="sub">지금 할 일</span></li><li><span class="mk mk-wait" aria-hidden="true"></span><span>연결 확인</span><span class="sub">등록하면 바로 시험</span></li></ol>
       <form class="auth-form c-reg-form" onsubmit="return false"><h3 class="t-title-s">기기 이름 정하기</h3><p class="t-small t-2">작업을 보낼 때 실행 위치로 이 이름이 보입니다.</p><div class="field"><label class="label" for="dn-c">기기 이름</label><input class="input is-focus" id="dn-c" value="작업용 Mac"></div><div class="actions"><button class="btn btn-primary" type="button">등록하고 연결 확인</button><button class="btn" type="button">이전</button></div></form>
@@ -202,7 +198,7 @@
   <div class="side-foot"><span class="hud">실행 기기</span><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
 </nav><div class="c-main"><div class="c-head"><h3 class="t-title">연결 상태</h3><p class="t-small t-2">브라우저에서 서버를 거쳐 Mac 실행기와 계정까지 이어지는 연결을 위에서 아래로 봅니다.</p></div>
     <section class="inst chain-inst" aria-labelledby="exp-c-t">
-      <header class="ci-head"><div class="ci-id"><h4 class="ci-title" id="exp-c-t"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span>클로드-검토만</h4><p class="hud"><b>연결 사슬</b> 브라우저에서 계정까지</p></div><dl class="readouts"><div class="readout"><dt class="hud">만료</dt><dd class="num-xl">14:47:20</dd><dd>클로드-검토</dd></div><div class="readout"><dt class="hud">기다리는 단계</dt><dd class="num-xl">0<small>개</small></dd><dd>다음 단계부터 기다림</dd></div></dl></header>
+      <header class="ci-head"><div class="ci-id"><h4 class="ci-title" id="exp-c-t"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span>클로드-검토만</h4><p class="hud"><b>연결 사슬</b> 브라우저에서 계정까지</p></div><dl class="readouts"><div class="readout"><dt class="hud">만료</dt><dd class="num">14:47:20</dd><dd>클로드-검토</dd></div><div class="readout"><dt class="hud">기다리는 단계</dt><dd class="num-xl">0<small>개</small></dd><dd>다음 단계부터 기다림</dd></div></dl></header>
       <ol class="chain" aria-label="연결 사슬"><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>이 브라우저</b><span class="t-3">다중 인증 완료</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>iaser 서버</b><span class="t-3">지시문, 상태, 결과 요약만 동기화</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>작업용 Mac 실행기</b><span class="t-3">macOS, 실행기 0.1.0</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li class="sub"><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><span class="acct" data-compact><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="t-3">세션 유지</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li class="sub" aria-current="true" data-stub="off"><span class="node" data-act><span class="mk mk-act" aria-hidden="true"></span></span><span class="who"><span class="acct" data-compact><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span><span class="state"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span><span class="num t-3">14:47:20</span></span><span class="go"><button class="btn btn-primary" type="button">다시 로그인</button></span></li></ol>
       <p class="chain-side"><span class="icon" data-icon="phone"></span><b>휴대폰(PWA)</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span><span>서버에 따로 연결되어 Mac과 상관없이 지시 접수, 지시 수정, 대기 취소를 합니다.</span></p>
     </section>
@@ -218,7 +214,7 @@
   <div class="side-foot"><span class="hud">실행 기기</span><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
 </nav><div class="c-main"><div class="c-head"><h3 class="t-title">연결 상태</h3><p class="t-small t-2">브라우저에서 서버를 거쳐 Mac 실행기와 계정까지 이어지는 연결을 위에서 아래로 봅니다.</p></div>
     <section class="inst chain-inst" aria-labelledby="re-c-t">
-      <header class="ci-head"><div class="ci-id"><h4 class="ci-title" id="re-c-t"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span>모든 마디</h4><p class="hud"><b>연결 사슬</b> 브라우저에서 계정까지</p></div><dl class="readouts"><div class="readout"><dt class="hud">Mac 다시 연결</dt><dd class="num-xl">19:21:30</dd></div><div class="readout"><dt class="hud">다시 로그인</dt><dd class="num-xl">19:23:10</dd><dd>클로드-검토</dd></div></dl></header>
+      <header class="ci-head"><div class="ci-id"><h4 class="ci-title" id="re-c-t"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span>모든 마디</h4><p class="hud"><b>연결 사슬</b> 브라우저에서 계정까지</p></div><dl class="readouts"><div class="readout"><dt class="hud">Mac 다시 연결</dt><dd class="num">19:21:30</dd></div><div class="readout"><dt class="hud">다시 로그인</dt><dd class="num">19:23:10</dd><dd>클로드-검토</dd></div></dl></header>
       <ol class="chain" aria-label="연결 사슬"><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>이 브라우저</b><span class="t-3">다중 인증 완료</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>iaser 서버</b><span class="t-3">지시문, 상태, 결과 요약만 동기화</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><b>작업용 Mac 실행기</b><span class="t-3">macOS, 실행기 0.1.0</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li class="sub"><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><span class="acct" data-compact><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="t-3">세션 유지</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li><li class="sub" aria-current="true"><span class="node"><span class="mk mk-done" aria-hidden="true"></span></span><span class="who"><span class="acct" data-compact><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="t-3">19:23:10 다시 로그인</span></span><span class="state"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="go"></span></li></ol>
       <p class="chain-side"><span class="icon" data-icon="phone"></span><b>휴대폰(PWA)</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span><span>서버에 따로 연결되어 Mac과 상관없이 지시 접수, 지시 수정, 대기 취소를 합니다.</span></p>
     </section>
