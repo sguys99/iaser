@@ -22,10 +22,11 @@
   .head a { color: var(--text); }
   .frame { position: relative; height: calc(100vh - 220px); min-height: 480px; overflow: clip; }
   .frame iframe { border: 0; transform-origin: 0 0; }
+  .theme { display: flex; gap: var(--space-1); margin-left: auto; }
 </style>
 </head>
 <body>
-<header><span class="logo" data-logo="horizontal" data-size="22"></span><h1>D02 시안 비교</h1></header>
+<header><span class="logo" data-logo="horizontal" data-size="22"></span><h1>D02 시안 비교</h1><div class="theme" role="group" aria-label="테마"><button type="button" class="btn" data-theme-set="dark">어두운</button><button type="button" class="btn" data-theme-set="light">라이트</button></div></header>
 <nav aria-label="범위"></nav>
 <section class="scope"><p id="desc"></p></section>
 <main class="grid" id="grid"></main>
@@ -37,15 +38,21 @@
   };
   const DIR = { A: '대화 중심', B: '분할 검토', C: '단계 중심' };
   const nav = document.querySelector('nav'), grid = document.getElementById('grid');
+  // 시안 테마: 어두운 기본, 라이트는 ?theme=light (DESIGN.md v2). 비교 화면 자체도 같은 테마로 바꾼다.
+  let theme = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+  document.querySelectorAll('[data-theme-set]').forEach((b) => b.addEventListener('click', () => { theme = b.dataset.themeSet; show(); }));
   nav.innerHTML = Object.entries(SCOPES).map(([id, [name]]) => `<a href="#${id}">${id} ${name}</a>`).join('');
   function show() {
     const id = SCOPES[location.hash.slice(1)] ? location.hash.slice(1) : 'S03';
     const [name, w] = SCOPES[id];
     nav.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', a.hash === '#' + id));
+    document.documentElement.dataset.theme = theme;
+    document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeSet === theme));
+    const q = theme === 'light' ? '?theme=light' : '';
     document.getElementById('desc').innerHTML = `${id} ${name}. 각 열은 실제 폭 ${w}px 화면을 줄여 보인다. 제목의 링크로 원래 크기를 연다. 비교 근거는 <a href="${id}/README.md">${id}/README.md</a>.`;
     grid.innerHTML = Object.entries(DIR).map(([k, d]) =>
-      `<section class="col"><div class="head"><strong>${k}. ${d}</strong><a href="${id}/${k}.html" target="_blank">원래 크기로 열기</a></div>
-       <div class="frame"><iframe title="${id} ${k}안" src="${id}/${k}.html" width="${w}" loading="lazy"></iframe></div></section>`).join('');
+      `<section class="col"><div class="head"><strong>${k}. ${d}</strong><a href="${id}/${k}.html${q}" target="_blank">원래 크기로 열기</a></div>
+       <div class="frame"><iframe title="${id} ${k}안" src="${id}/${k}.html${q}" width="${w}" loading="lazy"></iframe></div></section>`).join('');
     requestAnimationFrame(() => grid.querySelectorAll('.frame').forEach((f) => {
       const s = f.clientWidth / w; const ifr = f.querySelector('iframe');
       // iframe 안에서 스크롤한다. 높이를 축소 비율만큼 늘려 칸을 꽉 채운다.

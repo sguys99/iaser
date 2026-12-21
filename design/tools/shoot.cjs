@@ -28,7 +28,8 @@ function findIssues() {
     if (cs.display === 'none' || cs.visibility === 'hidden') continue;
     const r = el.getBoundingClientRect();
     if (r.width && r.right > vw + 1) issues.push(`화면 밖 ${Math.round(r.right - vw)}px: ${label(el)}`);
-    const clips = /hidden|clip/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis';
+    // .sr-only는 화면 낭독용으로 일부러 1px에 가둔 글이라 잘림으로 세지 않는다.
+    const clips = /hidden|clip/.test(cs.overflowX) && cs.textOverflow !== 'ellipsis' && !el.classList.contains('sr-only');
     if (clips && el.scrollWidth > el.clientWidth + 1) issues.push(`잘림 ${el.scrollWidth - el.clientWidth}px: ${label(el)}`);
   }
   return [...new Set(issues)];

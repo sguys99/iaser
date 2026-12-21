@@ -1,5 +1,8 @@
-/* iaser 디자인 토큰 초안 v0.1 (D01). 시안 비교용이다. D03 확정 전 제품 코드에 쓰지 않는다.
-   색과 글꼴은 모두 이 파일의 사용자 정의 속성으로만 쓴다. 값의 근거는 DESIGN.md 참고. */
+/* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build · world pinned by DESIGN.md v2 */
+/* iaser 디자인 토큰 v2 (2026-12-21, D01 개정). 시각 방향 D2 「관제」 + 라이트 L-B. 값의 근거와 대비는 DESIGN.md.
+   구조: ① 브랜드 ② 원판(어두운 ink, 밝은 paper: 브랜드에서 파생한 실제 색) ③ 의미 토큰(화면 규칙은 이것만 쓴다) ④ 글자·간격·모서리·높이·움직임.
+   테마: 속성이 없거나 data-theme="dark"면 어두운 값(기본), data-theme="light"면 라이트(L-B) 값.
+   계기(.inst와 .trace, .approval, .px-strip)는 라이트 안에서도 어두운 원판을 받는다. 어두운 테마에서는 아무것도 바뀌지 않는다. */
 
 @import url("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
 
@@ -19,68 +22,110 @@
   src: url("https://cdn.jsdelivr.net/npm/d2coding@1.3.2/fonts/d2coding-bold-full.woff2") format("woff2");
 }
 
-:root,
-[data-theme="light"] {
-  color-scheme: light;
-
-  /* 브랜드 고정값: 테마와 관계없이 같다 */
+:root {
+  /* ① 브랜드 고정값 */
   --brand-charcoal: #1F201C;
   --brand-ivory: #EFECE2;
   --brand-citron: #DCE04A;
 
-  /* 밝은 테마 중립 단계 */
-  --bg: #F4F4F0;          /* 화면 바탕 */
-  --surface: #FBFBF8;     /* 패널, 입력란, 대화 영역 */
-  --raised: #EAEAE4;      /* 가리킨 행, 선택 행, 인라인 코드 */
-  --line: #DCDCD4;        /* 구분선(장식용, 대비 기준 없음) */
-  --control: #8C8C82;     /* 입력란·버튼 테두리, 3:1 이상 */
-  --text: #1F201C;        /* 본문, 로고 선 */
-  --text-2: #4B4C45;      /* 보조 글 */
-  --text-3: #67685F;      /* 메타, 시각, 자리표시 */
+  /* ② 어두운 원판(ink). 면 4단계는 꺼진 화면(0)에서 떠 있는 판(3)으로 밝아진다 */
+  --ink-0: #141511;          /* 바탕, 실행 추적 화면, 코드, 입력 상자 */
+  --ink-1: #1F201C;          /* 패널(브랜드 차콜) */
+  --ink-2: #272823;          /* 선택 행, 인라인 코드 */
+  --ink-3: #30312B;          /* 떠 있는 판(승인) */
+  --ink-line: #33342E;       /* 패널 위 1.30 */
+  --ink-line-plate: #42433C; /* 판 위 1.31 */
+  --ink-control: #7E7C72;    /* 조작 테두리, 판 위에서도 3.13 */
+  --ink-text: #EFECE2;
+  --ink-text-2: #B8B5AA;
+  --ink-text-3: #9A988D;     /* 판 위 4.53 */
+  --ink-inverse-hi: #F7F5EE;
+  --ink-danger: #F97066;
+  --ink-hover: rgb(239 236 226 / 0.06);
+  --ink-faint: rgb(239 236 226 / 0.03);
+  --ink-hollow: rgb(239 236 226 / 0.2);
+  --ink-dot: rgb(239 236 226 / 0.085);
+  --ink-px-off: rgb(239 236 226 / 0.08);
+  --ink-shade: rgb(0 0 0 / 0.8);
+  --ink-scrim: rgb(0 0 0 / 0.56);
+  --ink-shadow-float: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.32);
+  --ink-shadow-plate: inset 0 1px 0 rgb(239 236 226 / 0.09), 0 0 0 1px #3B3C36, 0 28px 56px -16px rgb(0 0 0 / 0.75), 0 8px 16px -8px rgb(0 0 0 / 0.5);
+  --ink-shadow-lit: 0 30px 60px -20px rgb(0 0 0 / 0.9), 0 12px 24px -12px rgb(0 0 0 / 0.6);
+  /* 빛: 어두운 면 위 결정 단추 한 곳에만(DESIGN.md 금지 목록의 예외) */
+  --ink-glow: 0 0 0 1px rgb(220 224 74 / 0.95), 0 0 20px rgb(220 224 74 / 0.28), 0 0 2px rgb(220 224 74 / 0.6);
 
-  --accent: var(--brand-citron);  /* 이음점, 선택 영역 배경. 밝은 바탕 글자색 금지 */
-  --on-accent: #1F201C;
-  --inverse: #1F201C;     /* 주 버튼, 쓰기 표시, 알림 */
-  --on-inverse: #EFECE2;
-  --focus: #1F201C;       /* 초점 링 */
-  --danger: #B42318;      /* 되돌리기 어려운 동작과 실패에만. 낱말·표식에 덧붙이기만 한다 */
-  --on-danger: #FBFBF8;
-  --logo-line: var(--brand-charcoal);
-  --logo-accent: var(--brand-charcoal); /* 로고 오른쪽 아래 조각. 밝은 바탕은 차콜 단색 */
+  /* ② 밝은 원판(paper). 아이보리 종이 위로 더 밝은 면을 올린다. 2만 눌린 단계라 종이보다 어둡다 */
+  --pap-0: #EFECE2;          /* 바탕(브랜드 아이보리) */
+  --pap-1: #F6F4EE;          /* 패널 */
+  --pap-2: #E8E5DA;          /* 선택 행, 인라인 코드 */
+  --pap-3: #FCFBF7;          /* 떠 있는 판 */
+  --pap-line: rgb(31 32 28 / 0.13); /* 어느 종이 위에서도 1.29 */
+  --pap-control: #807F75;    /* 3.20~3.89 */
+  --pap-text: #1F201C;
+  --pap-text-2: #4B4C45;
+  --pap-text-3: #5E5F57;     /* 가장 어두운 종이(2) 위 5.12 */
+  --pap-inverse-hi: #3A3B35;
+  --pap-danger: #B42318;
+  --pap-hover: rgb(31 32 28 / 0.05);
+  --pap-faint: rgb(31 32 28 / 0.025);
+  --pap-hollow: rgb(31 32 28 / 0.22);
+  --pap-dot: rgb(31 32 28 / 0.1);
+  --pap-px-off: rgb(31 32 28 / 0.065);
+  --pap-shade: rgb(31 32 28 / 0.1);
+  --pap-scrim: rgb(31 32 28 / 0.32);
+  --pap-shadow-float: 0 8px 24px rgb(31 32 28 / 0.12), 0 1px 2px rgb(31 32 28 / 0.08);
+  --pap-shadow-plate: 0 0 0 1px #1F201C, 0 22px 40px -22px rgb(31 32 28 / 0.4);
+  --pap-shadow-island: 0 22px 44px -22px rgb(31 32 28 / 0.6), 0 6px 14px -8px rgb(31 32 28 / 0.3);
 
-  --scrim: rgb(31 32 28 / 0.32);
-  --shadow-float: 0 8px 24px rgb(31 32 28 / 0.10), 0 1px 2px rgb(31 32 28 / 0.08);
+  /* 시트론 파생: 테마와 관계없다 */
+  --citron-hi: #E4E763;
+  --cit-a12: rgb(220 224 74 / 0.12);
+  --cit-a16: rgb(220 224 74 / 0.16);
+  --cit-a40: rgb(220 224 74 / 0.4);
+  --cit-a55: rgb(220 224 74 / 0.55);
+  /* 형광펜: 밝은 면에서 시트론은 글자 대신 글자 아래 띠로 쓴다 */
+  --hl: linear-gradient(transparent 58%, var(--brand-citron) 58% 94%, transparent 94%);
+  /* 화소: 4px 칸에 3px 정사각 화소 하나 */
+  --px-mask: conic-gradient(from 90deg at 3px 3px, transparent 0 50%, black 0 75%, transparent 0) 0 0 / 4px 4px;
 
-  /* 글꼴 */
+  /* ④ 글꼴 */
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-mono: "D2Coding", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* 글자 크기/행간 (고정 px, 화면 폭에 따라 바꾸지 않는다) */
-  --fs-meta: 12px;    --lh-meta: 18px;
-  --fs-small: 13px;   --lh-small: 20px;
-  --fs-ui: 14px;      --lh-ui: 22px;
-  --fs-body: 16px;    --lh-body: 26px;
-  --fs-title-s: 18px; --lh-title-s: 26px;
-  --fs-title: 22px;   --lh-title: 30px;
-  --fs-display: 28px; --lh-display: 36px;
-  --fs-code: 13px;    --lh-code: 20px;
+  --fs-meta: 12px;     --lh-meta: 16px;
+  --fs-small: 13px;    --lh-small: 20px;
+  --fs-ui: 14px;       --lh-ui: 20px;
+  --fs-body: 16px;     --lh-body: 26px;
+  --fs-title-s: 17px;  --lh-title-s: 24px;
+  --fs-title: 26px;    --lh-title: 32px;
+  --fs-display: 36px;  --lh-display: 40px;
+  --fs-code: 12.5px;   --lh-code: 20px;
+  --fs-hud: 12px;      --lh-hud: 16px;   --ls-hud: 0.03em; /* 고정폭 계기 라벨 */
+  --fs-num: 36px;      --lh-num: 36px;   /* 큰 고정폭 숫자(데스크톱) */
+  --fs-num-l: 44px;    --lh-num-l: 40px; /* 큰 고정폭 숫자(휴대폰 남은 시간) */
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-bold: 600;
+  --fw-heavy: 700;
 
   /* 간격: 4px 단위 */
   --space-1: 4px;  --space-2: 8px;   --space-3: 12px;  --space-4: 16px;  --space-5: 20px;
   --space-6: 24px; --space-8: 32px;  --space-10: 40px; --space-12: 48px; --space-16: 64px;
 
   /* 모서리, 선, 높이 */
-  --radius-s: 4px;    /* 키캡, 태그, 상태 표시 */
-  --radius-m: 6px;    /* 버튼, 입력란, 행 */
-  --radius-l: 10px;   /* 패널, 입력 상자, 대화상자 */
+  --radius-s: 3px;     /* 태그, 키캡, 깃발 */
+  --radius-m: 6px;     /* 단추, 입력란, 행, 계정 타일 */
+  --radius-well: 10px; /* 코드 블록, 실행 추적 화면 */
+  --radius-l: 14px;    /* 패널, 승인 판, 입력 상자, 대화상자 */
+  --radius-xl: 18px;   /* 휴대폰 승인 판 */
   --line-w: 1px;
   --focus-w: 2px;
-  --h-control: 32px;  /* 데스크톱 기본 */
+  --h-control: 32px;      /* 데스크톱 기본 */
   --h-control-l: 36px;
-  --h-touch: 44px;    /* 모바일 최소 터치 영역 */
+  --h-touch: 44px;        /* 모바일 최소 터치 영역 */
+  --h-decide: 44px;       /* 승인 판 단추(데스크톱) */
+  --h-decide-touch: 52px; /* 승인 판 단추(휴대폰) */
 
   /* 배치 */
   --w-sidebar: 264px;
@@ -95,50 +140,105 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #161714;
-    --surface: #1D1E1A;
-    --raised: #272823;
-    --line: #33342E;
-    --control: #74756B;
-    --text: #EFECE2;
-    --text-2: #BDBAB0;
-    --text-3: #96948A;
-    --accent: var(--brand-citron);
-    --on-accent: #1F201C;
-    --inverse: #EFECE2;
-    --on-inverse: #1F201C;
-    --focus: var(--brand-citron);
-    --danger: #F97066;
-    --on-danger: #161714;
-    --logo-line: var(--brand-ivory);
-    --logo-accent: var(--brand-citron);
-    --scrim: rgb(0 0 0 / 0.56);
-    --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);
-  }
-}
-
-[data-theme="dark"] {
+/* ③ 의미 토큰: 어두운 값. 기본(속성 없음), data-theme="dark", 라이트 안의 계기 */
+:root,
+[data-theme="dark"],
+[data-theme="light"] :is(.inst, .trace, .approval, .px-strip) {
   color-scheme: dark;
-  --bg: #161714;
-  --surface: #1D1E1A;
-  --raised: #272823;
-  --line: #33342E;
-  --control: #74756B;
-  --text: #EFECE2;
-  --text-2: #BDBAB0;
-  --text-3: #96948A;
+  --bg: var(--ink-0);
+  --surface: var(--ink-1);
+  --raised: var(--ink-2);
+  --plate: var(--ink-3);
+  --line: var(--ink-line);
+  --line-plate: var(--ink-line-plate);
+  --control: var(--ink-control);
+  --text: var(--ink-text);
+  --text-2: var(--ink-text-2);
+  --text-3: var(--ink-text-3);
   --accent: var(--brand-citron);
-  --on-accent: #1F201C;
-  --inverse: #EFECE2;
-  --on-inverse: #1F201C;
+  --accent-hi: var(--citron-hi);
+  --on-accent: var(--brand-charcoal);
+  --inverse: var(--brand-ivory);        /* 주 버튼, 쓰기 태그·타일, 완료 막대, 알림 */
+  --on-inverse: var(--brand-charcoal);
+  --inverse-hi: var(--ink-inverse-hi);
   --focus: var(--brand-citron);
-  --danger: #F97066;
-  --on-danger: #161714;
+  --danger: var(--ink-danger);
+  --on-danger: var(--ink-0);
+  /* 진행 신호: 어두운 면에서는 시트론을 글자·선으로 켤 수 있다 */
+  --live: var(--brand-citron);
+  --live-bg: var(--cit-a16);
+  --live-fg: var(--brand-citron);
+  --live-hl: none;
+  --fill-edge: transparent;             /* 시트론 채움의 가장자리 */
+  --glow: var(--ink-glow);
+  --wait-grad: linear-gradient(90deg, var(--brand-citron) 0 30%, var(--cit-a40) 65%, var(--cit-a12));
+  --hover: var(--ink-hover);
+  --faint: var(--ink-faint);
+  --hollow: var(--ink-hollow);
+  --dot: var(--ink-dot);
+  --px-off: var(--ink-px-off);
+  --shade: var(--ink-shade);
+  --bracket: var(--ink-text-3);
   --logo-line: var(--brand-ivory);
   --logo-accent: var(--brand-citron);
-  --scrim: rgb(0 0 0 / 0.56);
-  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.40), 0 1px 2px rgb(0 0 0 / 0.32);
+  --scrim: var(--ink-scrim);
+  --shadow-float: var(--ink-shadow-float);
+  --shadow-plate: var(--ink-shadow-plate);
+}
+
+/* ③ 의미 토큰: 라이트(L-B) 셸, 어두운 테마의 휴대폰 승인 판(.approval-lit) */
+[data-theme="light"],
+.approval-lit {
+  color-scheme: light;
+  --bg: var(--pap-0);
+  --surface: var(--pap-1);
+  --raised: var(--pap-2);
+  --plate: var(--pap-3);
+  --line: var(--pap-line);
+  --line-plate: var(--pap-line);
+  --control: var(--pap-control);
+  --text: var(--pap-text);
+  --text-2: var(--pap-text-2);
+  --text-3: var(--pap-text-3);
+  --accent: var(--brand-citron);
+  --accent-hi: var(--citron-hi);
+  --on-accent: var(--brand-charcoal);
+  --inverse: var(--brand-charcoal);
+  --on-inverse: var(--brand-ivory);
+  --inverse-hi: var(--pap-inverse-hi);
+  --focus: var(--brand-charcoal);
+  --danger: var(--pap-danger);
+  --on-danger: var(--pap-3);
+  /* 밝은 면의 시트론: 글자·가는 선 대신 채움·형광펜, 채움 가장자리는 차콜 1px */
+  --live: var(--brand-charcoal);
+  --live-bg: var(--brand-citron);
+  --live-fg: var(--brand-charcoal);
+  --live-hl: var(--hl);
+  --fill-edge: var(--brand-charcoal);
+  --glow: none;
+  --wait-grad: linear-gradient(90deg, var(--brand-citron) 0 55%, var(--cit-a55));
+  --hover: var(--pap-hover);
+  --faint: var(--pap-faint);
+  --hollow: var(--pap-hollow);
+  --dot: var(--pap-dot);
+  --px-off: var(--pap-px-off);
+  --shade: var(--pap-shade);
+  --bracket: var(--pap-text-3);
+  --logo-line: var(--brand-charcoal);
+  --logo-accent: var(--brand-charcoal);
+  --scrim: var(--pap-scrim);
+  --shadow-float: var(--pap-shadow-float);
+  --shadow-plate: var(--pap-shadow-plate);
+}
+
+/* 어두운 테마의 휴대폰 승인 판은 아이보리 판이 떠오른다(라이트에서는 위 계기 규칙이 이겨 차콜 판이 된다) */
+.approval-lit {
+  --plate: var(--brand-ivory);
+  --shadow-plate: var(--ink-shadow-lit);
+}
+
+/* 라이트 안의 계기: 바닥이 종이라 그림자는 차콜로 옅게, 판 바깥 모서리 괄호는 종이 글자색 */
+[data-theme="light"] :is(.inst, .trace, .approval, .px-strip) {
+  --shadow-plate: var(--pap-shadow-island);
+  --bracket: var(--pap-text-3);
 }

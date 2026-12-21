@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>iaser 디자인 토큰 견본 초안 v0.1</title>
-<meta name="description" content="iaser 디자인 시스템 초안 v0.1의 로고, 색, 글자, 상태 표기와 공통 컴포넌트 견본">
+<title>iaser 디자인 체계 견본 v2</title>
+<meta name="description" content="iaser 디자인 체계 v2(D2 관제 + 라이트 L-B)의 로고, 원판과 의미 토큰, 글자, 아이콘, 상태 표기, 계기와 공통 컴포넌트 견본">
+<script>
+  // ?theme=light|dark를 그리기 전에 적용한다. 값이 없으면 어두운 기본.
+  (() => { const t = new URLSearchParams(location.search).get('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; })();
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="ui.css">
 <style>
@@ -12,44 +16,55 @@
   .page { width: min(100%, 1200px); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-16); display: grid; gap: var(--space-16); }
   .top { display: grid; gap: var(--space-4); }
   .top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); }
-  .brand { display: flex; align-items: center; gap: var(--space-4); color: var(--text); }
-  .notice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: var(--line-w) solid var(--text); border-radius: var(--radius-m); background: var(--surface); max-width: 72ch; }
+  .logo-file { height: 32px; width: auto; }
+  .logo-on-light { display: none; }
+  [data-theme="light"] .logo-on-light { display: block; }
+  [data-theme="light"] .logo-on-dark { display: none; }
+  .notice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: var(--line-w) solid var(--control); border-radius: var(--radius-m); background: var(--surface); max-width: 76ch; }
   .notice .mk { margin-top: var(--space-1); }
   .toc { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-small); }
   .seg { display: inline-flex; border: var(--line-w) solid var(--control); border-radius: var(--radius-m); padding: 2px; gap: 2px; }
-  .seg .btn { height: 28px; border-color: transparent; background: transparent; }
-  .seg .btn[aria-pressed="true"] { background: var(--raised); }
+  .seg .btn { height: 28px; border-color: transparent; }
+  .seg .btn[aria-pressed="true"] { background: var(--raised); color: var(--text); }
   section { display: grid; gap: var(--space-6); scroll-margin-top: var(--space-6); }
-  .sec-head { display: grid; gap: var(--space-2); max-width: 72ch; }
-  .sub { display: grid; gap: var(--space-3); }
-  .logo-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
-  .logo-panel { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); color: var(--logo-line); }
-  .logo-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-6); }
+  .sec-head { display: grid; gap: var(--space-2); max-width: 76ch; }
+  .sub { display: grid; gap: var(--space-3); min-width: 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4); align-items: start; }
+  .card { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); background: var(--surface); min-width: 0; }
+  .logo-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-6); color: var(--logo-line); }
   .logo-size { display: grid; justify-items: start; gap: var(--space-2); }
-  .lockups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
-  .lockup-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-8); padding: var(--space-6) var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); color: var(--logo-line); }
-  .pals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
-  .pal { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
   .pal-list { display: grid; }
-  .sw { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); }
+  .sw { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); }
   .sw:last-child { border-bottom: 0; }
-  .sw-chip { width: 32px; height: 32px; border-radius: var(--radius-s); background: var(--c); border: var(--line-w) solid var(--control); }
+  .sw-chip { width: 28px; height: 28px; border-radius: var(--radius-s); background: var(--c); box-shadow: inset 0 0 0 1px var(--control); }
   .sw-name { display: grid; min-width: 0; }
-  .sw-val { display: grid; justify-items: end; text-align: right; }
   .scroll { overflow-x: auto; padding: var(--space-1) var(--space-2); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
-  .scroll .table { min-width: 640px; }
+  .scroll .table { min-width: 720px; }
+  .chip-cell { display: inline-block; width: 40px; height: 20px; border-radius: var(--radius-s); background: var(--c); box-shadow: inset 0 0 0 1px var(--control); vertical-align: middle; }
+  .inst-demo { display: grid; gap: var(--space-3); padding: var(--space-4); }
+  .inst-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-6); }
   .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-3); }
   .rule { display: grid; gap: var(--space-2); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
   .rule ul { display: grid; gap: var(--space-1); }
-  .rule li { display: flex; gap: var(--space-2); align-items: baseline; }
   .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-  .type-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); }
-  .term { padding: var(--space-3) var(--space-4); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); font-family: var(--font-mono); font-size: var(--fs-code); line-height: var(--lh-code); white-space: pre; overflow-x: auto; }
+  .type-row { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-4); align-items: baseline; padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); }
+  .term { padding: var(--space-3) var(--space-4); background: var(--bg); border: var(--line-w) solid var(--line); border-radius: var(--radius-well); font-family: var(--font-mono); font-size: var(--fs-code); line-height: var(--lh-code); white-space: pre; overflow-x: auto; }
+  .bars { display: grid; gap: var(--space-2); }
+  .bar-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+  .bar-row i { display: block; height: 8px; width: var(--w); background: var(--text-2); border-radius: 1px; }
+  .shapes { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
+  .shape { display: grid; gap: var(--space-2); justify-items: start; }
+  .shape > div { width: 96px; height: 64px; border: var(--line-w) solid var(--control); background: var(--surface); }
+  .lift { display: grid; place-items: center; width: 160px; height: 88px; border-radius: var(--radius-l); background: var(--plate); }
+  .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-2); }
+  .icons figure { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); }
+  .icons figure .icon { color: var(--text); }
   .gray-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-3); }
   .gray-box { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); background: var(--surface); }
   .gray-box[data-gray] { filter: grayscale(1); }
-  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: var(--space-6) var(--space-8); align-items: start; }
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .tiles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .comp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: var(--space-8); align-items: start; }
   .comp { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
   .comp > h3 { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); color: var(--text-3); }
   .thread { display: grid; gap: var(--space-4); padding: var(--space-4); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
@@ -59,7 +74,16 @@
   .widths { display: grid; gap: var(--space-3); }
   .w-box { display: grid; gap: var(--space-1); padding: var(--space-3); border: var(--line-w) dashed var(--control); border-radius: var(--radius-m); min-width: 0; }
   .w-box[data-w="360"] { max-width: 360px; } .w-box[data-w="240"] { max-width: 240px; }
+  /* 계기 견본 */
+  .inst-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-6); align-items: start; }
+  .ap-head { display: grid; gap: var(--space-2); padding-bottom: var(--space-3); border-bottom: var(--line-w) solid var(--line-plate); }
+  .ap-head .demo-row { justify-content: space-between; }
+  .ap-exp { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+  .ap-note { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+  .phone { display: grid; gap: var(--space-4); max-width: 390px; padding: var(--space-5) var(--space-4); border: var(--line-w) solid var(--line); border-radius: var(--radius-xl); background: var(--bg); }
+  .m-task { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .foot { display: grid; gap: var(--space-2); padding-top: var(--space-6); border-top: var(--line-w) solid var(--line); font-size: var(--fs-small); color: var(--text-3); }
+  @media (max-width: 960px) { .inst-grid { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 640px) {
     .page { padding: var(--space-6) var(--space-4) var(--space-12); gap: var(--space-12); }
     .type-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
@@ -72,152 +96,250 @@
 <div class="page">
 <header class="top">
   <div class="top-row">
-    <div class="brand"><span class="logo" data-logo="horizontal" data-size="32"></span></div>
+    <img class="logo-file logo-on-dark" src="../assets/logo/iaser-horizontal-dark.svg" alt="iaser" width="104" height="32">
+    <img class="logo-file logo-on-light" src="../assets/logo/export/iaser-horizontal-mono-1f201c.svg" alt="iaser" width="104" height="32">
     <div class="seg" role="group" aria-label="테마">
-      <button class="btn" type="button" data-set-theme="" aria-pressed="true">시스템</button>
-      <button class="btn" type="button" data-set-theme="light" aria-pressed="false">밝게</button>
-      <button class="btn" type="button" data-set-theme="dark" aria-pressed="false">어둡게</button>
+      <button class="btn" type="button" data-set-theme="dark" aria-pressed="true">어둡게(기본)</button>
+      <button class="btn" type="button" data-set-theme="light" aria-pressed="false">밝게(L-B)</button>
     </div>
   </div>
-  <h1 class="t-display">디자인 토큰 견본</h1>
-  <p class="t-body t-2">초안 v0.1, 2026-12-18. D02에서 A·B·C 시안을 만들 때 쓰는 색, 글자, 상태 표기와 공통 컴포넌트의 기본 모양이다. 화면 배치는 정하지 않았다.</p>
-  <div class="notice" role="note"><span class="mk mk-act" aria-hidden="true"></span><p class="t-small"><strong>로고는 3차 A 이음 타일로 확정했다(2026-12-19).</strong> 상표 검색은 아직 하지 않았다. 이 견본도 D03 확정 전에는 제품 코드에 옮기지 않는다.</p></div>
-  <nav class="toc" aria-label="목차"><a href="#logo">로고</a><a href="#color">색</a><a href="#type">글자</a><a href="#status">상태 표기</a><a href="#account">계정 표기</a><a href="#comp">공통 컴포넌트</a><a href="#long">긴 이름</a></nav>
+  <h1 class="t-display">디자인 체계 견본</h1>
+  <p class="t-body t-2">v2, 2026-12-21. 시각 방향 D2 「관제」를 기본(어두운 테마)으로, 라이트는 L-B 「밝은 셸 + 어두운 계기」로 정했다. 같은 페이지를 <code>?theme=light</code>로 열면 라이트 판이다.</p>
+  <div class="notice" role="note"><span class="mk mk-act" aria-hidden="true"></span><p class="t-small"><strong>계기는 라이트에서도 어둡다.</strong> 실행 추적, 승인 판, 작은 실행 줄과 <code>.inst</code> 영역은 라이트 테마 안에서 어두운 토큰을 다시 받는다. 어두운 테마에서는 아무것도 바뀌지 않는다.</p></div>
+  <nav class="toc" aria-label="목차"><a href="#logo">로고</a><a href="#color">색</a><a href="#type">글자</a><a href="#space">간격·모서리·그림자</a><a href="#icon">아이콘</a><a href="#status">상태 표기</a><a href="#account">계정 표기</a><a href="#inst">계기</a><a href="#comp">공통 컴포넌트</a><a href="#long">긴 이름</a></nav>
 </header>
 
 <section id="logo" aria-labelledby="logo-h">
   <div class="sec-head"><h2 class="t-title" id="logo-h">로고</h2>
-  <p class="t-ui t-2">이음 타일(3차 A, 2026-12-19 확정). 정사각 타일을 두 사분원 홈이 지나고, 홈은 네 변의 한가운데에서 끝난다. 24px 이하는 홈을 3칸으로 넓힌 작은 판을 쓴다. 밝은 바탕은 차콜 단색이고, 어두운 바탕에서만 오른쪽 아래 조각이 시트론이다. 이 견본의 로고는 모두 <code>logo.js</code> 하나에서 그린다.</p></div>
-  <div class="logo-panels">
-    <div class="logo-panel" data-theme="light"><span class="t-meta t-3">밝은 바탕, 차콜 단색</span>
-      <div class="logo-sizes"><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="16"></span><figcaption class="t-meta t-3 num">16 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="20"></span><figcaption class="t-meta t-3 num">20 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="24"></span><figcaption class="t-meta t-3 num">24 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="32"></span><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="64"></span><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="128"></span><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
-    </div>
-    <div class="logo-panel" data-theme="dark"><span class="t-meta t-3">어두운 바탕, 아이보리와 시트론</span>
-      <div class="logo-sizes"><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="16"></span><figcaption class="t-meta t-3 num">16 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="20"></span><figcaption class="t-meta t-3 num">20 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="24"></span><figcaption class="t-meta t-3 num">24 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="32"></span><figcaption class="t-meta t-3 num">32</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="64"></span><figcaption class="t-meta t-3 num">64</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="128"></span><figcaption class="t-meta t-3 num">128</figcaption></figure></div>
-    </div>
+  <p class="t-ui t-2">이음 타일(3차 A, 2026-12-19 확정). 어두운 바탕은 아이보리 본체와 시트론 조각, 밝은 바탕은 차콜 단색이다. 위 머리의 로고는 테마에 맞는 파일(<code>iaser-horizontal-dark.svg</code>, <code>export/iaser-horizontal-mono-1f201c.svg</code>)이고, 아래는 시안이 쓰는 <code>logo.js</code>가 같은 토큰으로 그린 것이다.</p></div>
+  <div class="card"><span class="hud">logo.js, 지금 테마</span>
+    <div class="logo-sizes"><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="16"></span><figcaption class="mono-meta">16 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="24"></span><figcaption class="mono-meta">24 작은 판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="symbol" data-size="32"></span><figcaption class="mono-meta">32 표준판</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="horizontal" data-size="20"></span><figcaption class="mono-meta">가로형 20</figcaption></figure><figure class="logo-size"><span class="logo" data-logo="horizontal" data-size="40"></span><figcaption class="mono-meta">가로형 40</figcaption></figure></div>
   </div>
-  <div class="sub"><h3 class="t-title-s">가로형</h3><p class="t-small t-2">워드마크는 Pretendard SemiBold 윤곽선이라 글꼴 설치와 관계없이 같게 보인다. 높이 20px 이상에서 쓴다.</p>
-  <div class="lockups"><div class="lockup-panel" data-theme="light"><span class="logo" data-logo="horizontal" data-size="48"></span><span class="logo" data-logo="horizontal" data-size="20"></span></div><div class="lockup-panel" data-theme="dark"><span class="logo" data-logo="horizontal" data-size="48"></span><span class="logo" data-logo="horizontal" data-size="20"></span></div></div></div>
 </section>
 
 <section id="color" aria-labelledby="color-h">
   <div class="sec-head"><h2 class="t-title" id="color-h">색</h2>
-  <p class="t-ui t-2">중립 단계 위에 강조색은 시트론 하나다. 상태와 계정은 색이 아니라 낱말과 모양으로 구분한다. 대비는 WCAG 2.x 공식으로 계산했다.</p></div>
-  <div class="pals"><div class="pal" data-theme="light"><h3 class="t-ui t-medium">밝은 테마(기본)</h3><ul class="pal-list">
-  <li class="sw"><span class="sw-chip" style="--c:var(--bg)"></span><span class="sw-name"><code>--bg</code><span class="t-meta t-3">화면 바탕</span></span><span class="sw-val t-small num"><code>#F4F4F0</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--surface)"></span><span class="sw-name"><code>--surface</code><span class="t-meta t-3">패널, 입력란</span></span><span class="sw-val t-small num"><code>#FBFBF8</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--raised)"></span><span class="sw-name"><code>--raised</code><span class="t-meta t-3">가리킴, 선택, 추가된 줄</span></span><span class="sw-val t-small num"><code>#EAEAE4</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--line)"></span><span class="sw-name"><code>--line</code><span class="t-meta t-3">구분선</span></span><span class="sw-val t-small num"><code>#DCDCD4</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--control)"></span><span class="sw-name"><code>--control</code><span class="t-meta t-3">입력란·버튼 테두리</span></span><span class="sw-val t-small num"><code>#8C8C82</code><span class="t-3">바탕 대비 3.08</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text)"></span><span class="sw-name"><code>--text</code><span class="t-meta t-3">본문, 로고 선</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">바탕 대비 14.86</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text-2)"></span><span class="sw-name"><code>--text-2</code><span class="t-meta t-3">보조 글</span></span><span class="sw-val t-small num"><code>#4B4C45</code><span class="t-3">바탕 대비 7.87</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text-3)"></span><span class="sw-name"><code>--text-3</code><span class="t-meta t-3">메타, 시각</span></span><span class="sw-val t-small num"><code>#67685F</code><span class="t-3">바탕 대비 5.12</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--accent)"></span><span class="sw-name"><code>--accent</code><span class="t-meta t-3">이음점, 선택 영역</span></span><span class="sw-val t-small num"><code>#DCE04A</code><span class="t-3">바탕 대비 1.29</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--on-accent)"></span><span class="sw-name"><code>--on-accent</code><span class="t-meta t-3">시트론 위 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">시트론 대비 11.55</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--inverse)"></span><span class="sw-name"><code>--inverse</code><span class="t-meta t-3">주 버튼, 쓰기 태그, 알림</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">바탕 대비 14.86</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--on-inverse)"></span><span class="sw-name"><code>--on-inverse</code><span class="t-meta t-3">주 버튼 글자</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">주 버튼 대비 13.86</span></span></li></ul></div><div class="pal" data-theme="dark"><h3 class="t-ui t-medium">어두운 테마</h3><ul class="pal-list">
-  <li class="sw"><span class="sw-chip" style="--c:var(--bg)"></span><span class="sw-name"><code>--bg</code><span class="t-meta t-3">화면 바탕</span></span><span class="sw-val t-small num"><code>#161714</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--surface)"></span><span class="sw-name"><code>--surface</code><span class="t-meta t-3">패널, 입력란</span></span><span class="sw-val t-small num"><code>#1D1E1A</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--raised)"></span><span class="sw-name"><code>--raised</code><span class="t-meta t-3">가리킴, 선택, 추가된 줄</span></span><span class="sw-val t-small num"><code>#272823</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--line)"></span><span class="sw-name"><code>--line</code><span class="t-meta t-3">구분선</span></span><span class="sw-val t-small num"><code>#33342E</code></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--control)"></span><span class="sw-name"><code>--control</code><span class="t-meta t-3">입력란·버튼 테두리</span></span><span class="sw-val t-small num"><code>#74756B</code><span class="t-3">바탕 대비 3.86</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text)"></span><span class="sw-name"><code>--text</code><span class="t-meta t-3">본문, 로고 선</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">바탕 대비 15.23</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text-2)"></span><span class="sw-name"><code>--text-2</code><span class="t-meta t-3">보조 글</span></span><span class="sw-val t-small num"><code>#BDBAB0</code><span class="t-3">바탕 대비 9.27</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--text-3)"></span><span class="sw-name"><code>--text-3</code><span class="t-meta t-3">메타, 시각</span></span><span class="sw-val t-small num"><code>#96948A</code><span class="t-3">바탕 대비 5.91</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--accent)"></span><span class="sw-name"><code>--accent</code><span class="t-meta t-3">이음점, 선택 영역</span></span><span class="sw-val t-small num"><code>#DCE04A</code><span class="t-3">바탕 대비 12.69</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--on-accent)"></span><span class="sw-name"><code>--on-accent</code><span class="t-meta t-3">시트론 위 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">시트론 대비 11.55</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--inverse)"></span><span class="sw-name"><code>--inverse</code><span class="t-meta t-3">주 버튼, 쓰기 태그, 알림</span></span><span class="sw-val t-small num"><code>#EFECE2</code><span class="t-3">바탕 대비 15.23</span></span></li>
-  <li class="sw"><span class="sw-chip" style="--c:var(--on-inverse)"></span><span class="sw-name"><code>--on-inverse</code><span class="t-meta t-3">주 버튼 글자</span></span><span class="sw-val t-small num"><code>#1F201C</code><span class="t-3">주 버튼 대비 13.86</span></span></li></ul></div></div>
+  <p class="t-ui t-2">브랜드 세 색에서 원판 두 벌(어두운 ink, 밝은 paper)을 만들고, 화면 규칙은 원판이 아니라 의미 토큰만 쓴다. 강조색은 시트론 하나이고 살아 있는 신호에만 켠다.</p></div>
+  <div class="two">
+    <div class="card"><h3 class="t-ui t-medium">어두운 원판 <code>--ink-*</code></h3><ul class="pal-list">
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-0)"></span><span class="sw-name"><code>--ink-0</code><span class="t-meta t-3">바탕, 계기 화면, 코드, 입력</span></span><code class="t-small">#141511</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-1)"></span><span class="sw-name"><code>--ink-1</code><span class="t-meta t-3">패널(브랜드 차콜)</span></span><code class="t-small">#1F201C</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-2)"></span><span class="sw-name"><code>--ink-2</code><span class="t-meta t-3">선택 행, 인라인 코드</span></span><code class="t-small">#272823</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-3)"></span><span class="sw-name"><code>--ink-3</code><span class="t-meta t-3">떠 있는 판</span></span><code class="t-small">#30312B</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-line)"></span><span class="sw-name"><code>--ink-line</code><span class="t-meta t-3">구분선 / 판 위 <code>#42433C</code></span></span><code class="t-small">#33342E</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-control)"></span><span class="sw-name"><code>--ink-control</code><span class="t-meta t-3">조작 테두리</span></span><code class="t-small">#7E7C72</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-text-3)"></span><span class="sw-name"><code>--ink-text-3</code><span class="t-meta t-3">메타, 시각</span></span><code class="t-small">#9A988D</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-text-2)"></span><span class="sw-name"><code>--ink-text-2</code><span class="t-meta t-3">보조 글</span></span><code class="t-small">#B8B5AA</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-text)"></span><span class="sw-name"><code>--ink-text</code><span class="t-meta t-3">본문(브랜드 아이보리)</span></span><code class="t-small">#EFECE2</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--ink-danger)"></span><span class="sw-name"><code>--ink-danger</code><span class="t-meta t-3">위험</span></span><code class="t-small">#F97066</code></li></ul></div>
+    <div class="card"><h3 class="t-ui t-medium">밝은 원판 <code>--pap-*</code></h3><ul class="pal-list">
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-0)"></span><span class="sw-name"><code>--pap-0</code><span class="t-meta t-3">바탕(브랜드 아이보리), 입력</span></span><code class="t-small">#EFECE2</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-1)"></span><span class="sw-name"><code>--pap-1</code><span class="t-meta t-3">패널</span></span><code class="t-small">#F6F4EE</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-2)"></span><span class="sw-name"><code>--pap-2</code><span class="t-meta t-3">선택 행, 인라인 코드</span></span><code class="t-small">#E8E5DA</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-3)"></span><span class="sw-name"><code>--pap-3</code><span class="t-meta t-3">떠 있는 판(대화상자)</span></span><code class="t-small">#FCFBF7</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-line)"></span><span class="sw-name"><code>--pap-line</code><span class="t-meta t-3">구분선, 차콜 13%</span></span><code class="t-small">13%</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-control)"></span><span class="sw-name"><code>--pap-control</code><span class="t-meta t-3">조작 테두리</span></span><code class="t-small">#807F75</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-text-3)"></span><span class="sw-name"><code>--pap-text-3</code><span class="t-meta t-3">메타, 시각</span></span><code class="t-small">#5E5F57</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-text-2)"></span><span class="sw-name"><code>--pap-text-2</code><span class="t-meta t-3">보조 글</span></span><code class="t-small">#4B4C45</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-text)"></span><span class="sw-name"><code>--pap-text</code><span class="t-meta t-3">본문(브랜드 차콜)</span></span><code class="t-small">#1F201C</code></li>
+      <li class="sw"><span class="sw-chip" style="--c:var(--pap-danger)"></span><span class="sw-name"><code>--pap-danger</code><span class="t-meta t-3">위험</span></span><code class="t-small">#B42318</code></li></ul></div>
+  </div>
+  <div class="sub"><h3 class="t-title-s">의미 토큰</h3><p class="t-small t-2">견본 칸은 지금 테마의 값이다. 라이트 열은 셸 값이고, 라이트의 계기 안은 어두운 열 값을 쓴다.</p>
   <div class="scroll" data-scroll><table class="table">
-    <thead><tr><th scope="col">글자·도형</th><th scope="col">바탕</th><th scope="col" class="num">밝은 테마</th><th scope="col" class="num">어두운 테마</th><th scope="col">판정(밝은 / 어두운)</th></tr></thead>
-    <tbody><tr><td><code>--text</code></td><td><code>--bg</code></td><td class="num">14.86</td><td class="num">15.23</td><td>AAA / AAA</td></tr><tr><td><code>--text</code></td><td><code>--surface</code></td><td class="num">15.80</td><td class="num">14.18</td><td>AAA / AAA</td></tr><tr><td><code>--text</code></td><td><code>--raised</code></td><td class="num">13.57</td><td class="num">12.56</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--bg</code></td><td class="num">7.87</td><td class="num">9.27</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--surface</code></td><td class="num">8.37</td><td class="num">8.63</td><td>AAA / AAA</td></tr><tr><td><code>--text-2</code></td><td><code>--raised</code></td><td class="num">7.19</td><td class="num">7.65</td><td>AAA / AAA</td></tr><tr><td><code>--text-3</code></td><td><code>--bg</code></td><td class="num">5.12</td><td class="num">5.91</td><td>AA / AA</td></tr><tr><td><code>--text-3</code></td><td><code>--surface</code></td><td class="num">5.44</td><td class="num">5.51</td><td>AA / AA</td></tr><tr><td><code>--text-3</code></td><td><code>--raised</code></td><td class="num">4.67</td><td class="num">4.88</td><td>AA / AA</td></tr><tr><td><code>--on-inverse</code></td><td><code>--inverse</code></td><td class="num">13.86</td><td class="num">13.86</td><td>AAA / AAA</td></tr><tr><td><code>--on-accent</code></td><td><code>--accent</code></td><td class="num">11.55</td><td class="num">11.55</td><td>AAA / AAA</td></tr><tr><td><code>--accent</code></td><td><code>--bg</code></td><td class="num">1.29</td><td class="num">12.69</td><td>글자·단독 도형 금지 / 점·선 사용 가능(3:1 이상)</td></tr><tr><td><code>--accent</code></td><td><code>--surface</code></td><td class="num">1.37</td><td class="num">11.82</td><td>글자·단독 도형 금지 / 점·선 사용 가능(3:1 이상)</td></tr><tr><td><code>--control</code></td><td><code>--bg</code></td><td class="num">3.08</td><td class="num">3.86</td><td>테두리 기준 충족(3:1) / 테두리 기준 충족(3:1)</td></tr><tr><td><code>--control</code></td><td><code>--surface</code></td><td class="num">3.27</td><td class="num">3.59</td><td>테두리 기준 충족(3:1) / 테두리 기준 충족(3:1)</td></tr></tbody>
-  </table></div>
+    <thead><tr><th scope="col">토큰</th><th scope="col">지금</th><th scope="col">어두운(기본)</th><th scope="col">라이트 셸</th><th scope="col">용도</th></tr></thead>
+    <tbody>
+      <tr><td><code>--bg</code></td><td><span class="chip-cell" style="--c:var(--bg)"></span></td><td><code>ink-0</code></td><td><code>pap-0</code></td><td>화면 바탕, 입력란과 코드의 우물</td></tr>
+      <tr><td><code>--surface</code></td><td><span class="chip-cell" style="--c:var(--surface)"></span></td><td><code>ink-1</code></td><td><code>pap-1</code></td><td>패널, 대화 영역</td></tr>
+      <tr><td><code>--raised</code></td><td><span class="chip-cell" style="--c:var(--raised)"></span></td><td><code>ink-2</code></td><td><code>pap-2</code></td><td>선택 행, 인라인 코드, 대상 계정</td></tr>
+      <tr><td><code>--plate</code></td><td><span class="chip-cell" style="--c:var(--plate)"></span></td><td><code>ink-3</code></td><td><code>pap-3</code></td><td>떠 있는 판(승인, 대화상자)</td></tr>
+      <tr><td><code>--line</code> / <code>--line-plate</code></td><td><span class="chip-cell" style="--c:var(--line)"></span></td><td><code>#33342E</code> / <code>#42433C</code></td><td>차콜 13%</td><td>구분선(정보를 싣지 않음)</td></tr>
+      <tr><td><code>--control</code></td><td><span class="chip-cell" style="--c:var(--control)"></span></td><td><code>#7E7C72</code></td><td><code>#807F75</code></td><td>입력란·버튼 테두리, 시간축 눈금</td></tr>
+      <tr><td><code>--text</code> / <code>-2</code> / <code>-3</code></td><td><span class="chip-cell" style="--c:var(--text-3)"></span></td><td>아이보리 / <code>#B8B5AA</code> / <code>#9A988D</code></td><td>차콜 / <code>#4B4C45</code> / <code>#5E5F57</code></td><td>본문 / 보조 / 메타</td></tr>
+      <tr><td><code>--inverse</code> / <code>--on-inverse</code></td><td><span class="chip-cell" style="--c:var(--inverse)"></span></td><td>아이보리 / 차콜</td><td>차콜 / 아이보리</td><td>주 버튼, 쓰기 태그·타일, 완료 막대, 알림</td></tr>
+      <tr><td><code>--accent</code> / <code>--on-accent</code></td><td><span class="chip-cell" style="--c:var(--accent)"></span></td><td>시트론 / 차콜</td><td>시트론 / 차콜</td><td>결정 단추, 이음점, ‘지금’ 깃발, 선택 글자 배경</td></tr>
+      <tr><td><code>--live</code></td><td><span class="chip-cell" style="--c:var(--live)"></span></td><td>시트론</td><td>차콜</td><td>살아 있는 신호의 선과 글자(지금 선, 선택 탭, 남은 시간)</td></tr>
+      <tr><td><code>--live-bg</code> / <code>--live-fg</code></td><td><span class="chip-cell" style="--c:var(--live-bg)"></span></td><td>시트론 16% / 시트론</td><td>시트론 / 차콜</td><td>할 일이 있는 상태 칩</td></tr>
+      <tr><td><code>--live-hl</code></td><td></td><td>없음</td><td>형광펜(시트론 띠)</td><td>밝은 면에서 시트론 글자 대신</td></tr>
+      <tr><td><code>--fill-edge</code></td><td></td><td>투명</td><td>차콜 1px</td><td>밝은 면 위 시트론 채움의 가장자리</td></tr>
+      <tr><td><code>--glow</code></td><td></td><td>시트론 빛</td><td>없음</td><td>어두운 면 위 결정 단추 한 곳</td></tr>
+      <tr><td><code>--focus</code></td><td><span class="chip-cell" style="--c:var(--focus)"></span></td><td>시트론</td><td>차콜</td><td>초점 링 2px</td></tr>
+      <tr><td><code>--danger</code> / <code>--on-danger</code></td><td><span class="chip-cell" style="--c:var(--danger)"></span></td><td><code>#F97066</code> / <code>ink-0</code></td><td><code>#B42318</code> / <code>pap-3</code></td><td>되돌리기 어려운 동작과 실패에만</td></tr>
+      <tr><td><code>--logo-line</code> / <code>--logo-accent</code></td><td><span class="chip-cell" style="--c:var(--logo-accent)"></span></td><td>아이보리 / 시트론</td><td>차콜 / 차콜</td><td>로고 본체 / 오른쪽 아래 조각</td></tr>
+    </tbody>
+  </table></div></div>
+  <div class="sub"><h3 class="t-title-s">계기 영역 <code>.inst</code></h3><p class="t-small t-2">라이트에서는 아래 상자가 어두운 섬이 되고 그림자를 받는다. 어두운 테마에서는 상자에 아무 모양도 생기지 않는다.</p>
+  <div class="inst inst-demo"><div class="inst-row"><span class="hud">계기 안 <b>--text</b></span><span class="hud">경과</span><span class="num-xl">13<small>분</small>49<small>초</small></span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><button class="btn btn-go" type="button">병합 승인</button></div></div></div>
+  <div class="sub"><h3 class="t-title-s">측정한 대비(WCAG 2.x)</h3><p class="t-small t-2">글자 4.5:1, 큰 글자와 조작 테두리 3:1이 기준이다. 라이트의 계기 안은 어두운 값과 같다. 알파 겹침은 아래 면과 섞은 실제 색으로 쟀다.</p>
+  <div class="scroll" data-scroll><table class="table">
+    <thead><tr><th scope="col">글자·도형</th><th scope="col">바탕(bg / surface / raised / plate)</th><th scope="col" class="num">어두운·계기</th><th scope="col" class="num">라이트 셸</th><th scope="col">판정</th></tr></thead>
+    <tbody>
+      <tr><td><code>--text</code></td><td>네 면</td><td class="num">15.52 / 13.86 / 12.56 / 11.10</td><td class="num">13.86 / 14.90 / 12.99 / 15.82</td><td>AAA</td></tr>
+      <tr><td><code>--text-2</code></td><td>네 면</td><td class="num">8.93 / 7.98 / 7.23 / 6.39</td><td class="num">7.34 / 7.89 / 6.88 / 8.38</td><td>AA 이상</td></tr>
+      <tr><td><code>--text-3</code></td><td>네 면</td><td class="num">6.33 / 5.66 / 5.13 / 4.53</td><td class="num">5.47 / 5.87 / 5.12 / 6.24</td><td>AA(최저 4.53, 판 위)</td></tr>
+      <tr><td><code>--control</code></td><td>네 면</td><td class="num">4.38 / 3.91 / 3.55 / 3.13</td><td class="num">3.41 / 3.66 / 3.20 / 3.89</td><td>테두리 3:1</td></tr>
+      <tr><td><code>--danger</code></td><td>네 면</td><td class="num">6.58 / 5.88 / 5.33 / 4.71</td><td class="num">5.56 / 5.98 / 5.21 / 6.35</td><td>AA</td></tr>
+      <tr><td><code>--live-fg</code> / <code>--live-bg</code></td><td>상태 칩(패널 / 판 위)</td><td class="num">7.66 / 6.14</td><td class="num">11.55</td><td>AA</td></tr>
+      <tr><td><code>--on-inverse</code> / <code>--on-accent</code> / <code>--on-danger</code></td><td>각 채움</td><td class="num">13.86 / 11.55 / 6.58</td><td class="num">13.86 / 11.55 / 6.35</td><td>AA 이상</td></tr>
+      <tr><td><code>--focus</code></td><td>bg / surface / plate</td><td class="num">12.93 / 11.55 / 9.25</td><td class="num">13.86 / 14.90 / 15.82</td><td>초점 링 충족</td></tr>
+      <tr><td>시트론 채움(결정 단추)</td><td>surface / plate</td><td class="num">11.55 / 9.25</td><td class="num">1.29 / 1.37</td><td>라이트는 차콜 1px 가장자리(13.86)로 3:1</td></tr>
+      <tr><td><code>--text-3</code></td><td>추가 줄 / 점 격자의 점</td><td class="num">5.52 / 5.18</td><td class="num">4.98 / 4.52</td><td>AA</td></tr>
+      <tr><td><code>--text</code> / <code>--text-3</code></td><td>휴대폰 아이보리 판(어두운 테마)</td><td class="num">13.86 / 5.47</td><td class="num">해당 없음</td><td>AA 이상</td></tr>
+    </tbody>
+  </table></div></div>
   <div class="rules">
-    <div class="rule"><h3 class="t-ui t-medium">시트론을 쓰는 곳</h3><ul class="t-small">
-      <li><span class="joint" aria-hidden="true"></span>로고 오른쪽 아래 조각(어두운 바탕에서만), 인계 기록의 이음점(항상 선 색 테두리와 함께)</li>
-      <li><mark>선택한 글자</mark>와 검색 일치 표시의 배경(차콜 글자 11.55:1)</li>
-      <li>어두운 테마의 초점 링(바탕 대비 12.69:1)</li></ul></div>
-    <div class="rule"><h3 class="t-ui t-medium">시트론을 쓰지 않는 곳</h3><ul class="t-small">
-      <li>밝은 바탕의 글자, 아이콘, 테두리 없는 점(1.29:1)</li>
-      <li>버튼 채움, 상태 표시, 링크, 넓은 면</li>
-      <li>성공·경고 같은 의미 색. 의미는 낱말이 맡는다</li></ul></div>
+    <div class="rule"><h3 class="t-ui t-medium">시트론을 켜는 곳</h3><ul class="t-small">
+      <li>결정 단추(승인 판 한 곳). 어두운 면에서만 빛을 두른다</li>
+      <li>할 일이 있는 상태 칩, ‘지금’ 선과 깃발, 선택한 탭 밑줄, 남은 시간</li>
+      <li>승인 대기 화소 줄(실행 추적의 대기 구간과 승인 판 위 가장자리)</li>
+      <li>로고 강조 조각(어두운 바탕), 인계 기록의 이음점, 선택 글자 배경</li></ul></div>
+    <div class="rule"><h3 class="t-ui t-medium">켜지 않는 곳</h3><ul class="t-small">
+      <li>밝은 면의 글자·아이콘·가는 선(1.20~1.37). 밝은 면은 채움, 차콜 가장자리, 형광펜만</li>
+      <li>변경분 추가 줄, 완료·성공 표시, 링크, 넓은 면, 그러데이션 글자</li>
+      <li>장식 빛. 빛은 결정 단추 하나뿐이다</li></ul></div>
   </div>
 </section>
 
 <section id="type" aria-labelledby="type-h">
   <div class="sec-head"><h2 class="t-title" id="type-h">글자</h2>
-  <p class="t-ui t-2">본문은 Pretendard, 코드와 터미널은 D2Coding. 굵기는 400, 500, 600 세 단계다. 크기는 화면 폭에 따라 바꾸지 않는다.</p></div>
+  <p class="t-ui t-2">본문은 Pretendard, 시각·ID·숫자·코드·계기 라벨은 D2Coding이다. 크기는 화면 폭에 따라 바꾸지 않는다. 대문자 라벨과 넓은 자간은 쓰지 않는다.</p></div>
   <div>
-    <div class="type-row"><span class="t-meta t-3 num">.t-display 28/36, 600, −0.02em</span><p class="t-display">작업창을 다시 열면 마지막 메시지가 두 번 보입니다</p></div><div class="type-row"><span class="t-meta t-3 num">.t-title 22/30, 600, −0.01em</span><p class="t-title">메시지 중복 수정</p></div><div class="type-row"><span class="t-meta t-3 num">.t-title-s 18/26, 600</span><p class="t-title-s">변경 파일 2개</p></div><div class="type-row"><span class="t-meta t-3 num">.t-body 16/26, 400</span><p class="t-body">@코덱스-개발 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 @클로드-검토에 변경분을 넘겨줘. 병합은 보류해.</p></div><div class="type-row"><span class="t-meta t-3 num">.t-ui 14/22, 400·500</span><p class="t-ui">테스트를 통과하면 클로드-검토에 변경분을 넘깁니다.</p></div><div class="type-row"><span class="t-meta t-3 num">.t-small 13/20, 400</span><p class="t-small">마지막 확인 14:32:10, 실행기 0.1.0</p></div><div class="type-row"><span class="t-meta t-3 num">.t-meta 12/18, 400</span><p class="t-meta">입력 버전 1, 시도 1</p></div>
-    <div class="type-row"><span class="t-meta t-3 num">.t-code 13/20, D2Coding</span><code class="t-code">pnpm test reopen → 12건 통과, 0건 실패, 3.84초</code></div>
+    <div class="type-row"><span class="mono-meta">.t-display 36/40 700 −0.03em</span><p class="t-display">메시지 중복 수정</p></div>
+    <div class="type-row"><span class="mono-meta">.t-title 26/32 700 −0.025em</span><p class="t-title">병합 승인</p></div>
+    <div class="type-row"><span class="mono-meta">.t-title-s 17/24 600 −0.01em</span><p class="t-title-s">수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+    <div class="type-row"><span class="mono-meta">.t-body 16/26</span><p class="t-body">작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</p></div>
+    <div class="type-row"><span class="mono-meta">.t-ui 14/20</span><p class="t-ui">변경 파일 2개, 검사 2건 통과</p></div>
+    <div class="type-row"><span class="mono-meta">.t-small 13/20</span><p class="t-small">작업 사본이 바뀌면 다시 승인해야 합니다.</p></div>
+    <div class="type-row"><span class="mono-meta">.t-meta 12/16</span><p class="t-meta t-3">T-1842-1 수정</p></div>
+    <div class="type-row"><span class="mono-meta">.t-code 12.5/20 D2Coding</span><code class="t-code">pnpm test reopen → 12건 통과, 0건 실패, 3.84초</code></div>
+    <div class="type-row"><span class="mono-meta">.hud 12/16 0.03em</span><span class="hud">경과 <b>13:49</b> 요청 <b>14:13:40</b></span></div>
+    <div class="type-row"><span class="mono-meta">.num-xl 36/36, .num-xxl 44/40</span><span class="demo-row"><span class="num-xl">13<small>분</small>49<small>초</small></span><span class="num-xxl">54<small>분</small></span></span></div>
   </div>
-  <div class="sub"><h3 class="t-title-s">한글이 섞인 고정폭</h3><p class="t-small t-2">D2Coding은 영문 0.5em, 한글 1em이라 한글 한 글자가 정확히 두 칸이다. 실제 터미널과 같은 규칙이라 열이 맞는다.</p>
+  <div class="sub"><h3 class="t-title-s">한글이 섞인 고정폭</h3><p class="t-small t-2">D2Coding은 영문 0.5em, 한글 1em이라 한글 한 글자가 정확히 두 칸이다.</p>
   <div class="term" data-scroll>계정          공급자        모드        위치
 코덱스-개발   Codex         쓰기        이 Mac
-클로드-검토   Claude Code   읽기 전용   이 Mac
-// 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다</div></div>
+클로드-검토   Claude Code   읽기 전용   이 Mac</div></div>
+</section>
+
+<section id="space" aria-labelledby="space-h">
+  <div class="sec-head"><h2 class="t-title" id="space-h">간격·모서리·그림자</h2>
+  <p class="t-ui t-2">간격은 4px 단위. 모서리는 다섯 단계, 그림자는 떠 있는 층(<code>--shadow-float</code>)과 판(<code>--shadow-plate</code>) 두 가지다.</p></div>
+  <div class="two">
+    <div class="card"><span class="hud">간격</span><div class="bars">
+      <div class="bar-row"><span class="mono-meta">space-1 4</span><i style="--w:4px"></i></div><div class="bar-row"><span class="mono-meta">space-2 8</span><i style="--w:8px"></i></div><div class="bar-row"><span class="mono-meta">space-3 12</span><i style="--w:12px"></i></div><div class="bar-row"><span class="mono-meta">space-4 16</span><i style="--w:16px"></i></div><div class="bar-row"><span class="mono-meta">space-6 24</span><i style="--w:24px"></i></div><div class="bar-row"><span class="mono-meta">space-8 32</span><i style="--w:32px"></i></div><div class="bar-row"><span class="mono-meta">space-12 48</span><i style="--w:48px"></i></div><div class="bar-row"><span class="mono-meta">space-16 64</span><i style="--w:64px"></i></div></div></div>
+    <div class="card"><span class="hud">모서리</span><div class="shapes">
+      <div class="shape"><div style="border-radius:var(--radius-s)"></div><span class="mono-meta">s 3 태그</span></div><div class="shape"><div style="border-radius:var(--radius-m)"></div><span class="mono-meta">m 6 단추·행</span></div><div class="shape"><div style="border-radius:var(--radius-well)"></div><span class="mono-meta">well 10 우물</span></div><div class="shape"><div style="border-radius:var(--radius-l)"></div><span class="mono-meta">l 14 패널·판</span></div><div class="shape"><div style="border-radius:var(--radius-xl)"></div><span class="mono-meta">xl 18 휴대폰 판</span></div></div></div>
+  </div>
+  <div class="demo-row"><div class="lift" style="box-shadow:var(--shadow-float)"><span class="mono-meta">shadow-float</span></div><div class="lift" style="box-shadow:var(--shadow-plate)"><span class="mono-meta">shadow-plate</span></div><div class="dotgrid lift"><span class="mono-meta">점 격자 8px</span></div></div>
+</section>
+
+<section id="icon" aria-labelledby="icon-h">
+  <div class="sec-head"><h2 class="t-title" id="icon-h">아이콘</h2>
+  <p class="t-ui t-2"><code>icons.js</code>가 <code>data-icon</code>을 인라인 SVG로 바꾼다. 16 격자, 끝과 꺾임은 둥글게, 화면의 선 굵기는 늘 1.5px다. 상태 표식은 같은 도형을 12px로 그린다(<code>.mk</code>는 JS 없이 CSS 마스크로 같은 모양).</p></div>
+  <div class="icons"><figure><span data-icon="mk-wait"></span><figcaption class="mono-meta">mk-wait</figcaption><span class="t-meta t-3">시작 전</span></figure><figure><span data-icon="mk-run"></span><figcaption class="mono-meta">mk-run</figcaption><span class="t-meta t-3">진행 중</span></figure><figure><span data-icon="mk-act"></span><figcaption class="mono-meta">mk-act</figcaption><span class="t-meta t-3">조치 필요</span></figure><figure><span data-icon="mk-done"></span><figcaption class="mono-meta">mk-done</figcaption><span class="t-meta t-3">완료</span></figure><figure><span data-icon="mk-fail"></span><figcaption class="mono-meta">mk-fail</figcaption><span class="t-meta t-3">실패</span></figure><figure><span data-icon="mk-end"></span><figcaption class="mono-meta">mk-end</figcaption><span class="t-meta t-3">멈춤·종결</span></figure><figure><span data-icon="mk-hold"></span><figcaption class="mono-meta">mk-hold</figcaption><span class="t-meta t-3">보류</span></figure><figure><span data-icon="copy"></span><figcaption class="mono-meta">copy</figcaption><span class="t-meta t-3">복사</span></figure><figure><span data-icon="open"></span><figcaption class="mono-meta">open</figcaption><span class="t-meta t-3">열기</span></figure><figure><span data-icon="add"></span><figcaption class="mono-meta">add</figcaption><span class="t-meta t-3">추가</span></figure><figure><span data-icon="close"></span><figcaption class="mono-meta">close</figcaption><span class="t-meta t-3">닫기</span></figure><figure><span data-icon="more"></span><figcaption class="mono-meta">more</figcaption><span class="t-meta t-3">더보기</span></figure><figure><span data-icon="search"></span><figcaption class="mono-meta">search</figcaption><span class="t-meta t-3">검색</span></figure><figure><span data-icon="settings"></span><figcaption class="mono-meta">settings</figcaption><span class="t-meta t-3">설정</span></figure><figure><span data-icon="chevron"></span><figcaption class="mono-meta">chevron</figcaption><span class="t-meta t-3">펼침</span></figure><figure><span data-icon="send"></span><figcaption class="mono-meta">send</figcaption><span class="t-meta t-3">보내기</span></figure><figure><span data-icon="link"></span><figcaption class="mono-meta">link</figcaption><span class="t-meta t-3">연결</span></figure><figure><span data-icon="play"></span><figcaption class="mono-meta">play</figcaption><span class="t-meta t-3">실행</span></figure><figure><span data-icon="eye"></span><figcaption class="mono-meta">eye</figcaption><span class="t-meta t-3">보기</span></figure><figure><span data-icon="check"></span><figcaption class="mono-meta">check</figcaption><span class="t-meta t-3">확인</span></figure><figure><span data-icon="warn"></span><figcaption class="mono-meta">warn</figcaption><span class="t-meta t-3">경고</span></figure><figure><span data-icon="lock"></span><figcaption class="mono-meta">lock</figcaption><span class="t-meta t-3">잠금</span></figure><figure><span data-icon="block"></span><figcaption class="mono-meta">block</figcaption><span class="t-meta t-3">차단</span></figure><figure><span data-icon="queue"></span><figcaption class="mono-meta">queue</figcaption><span class="t-meta t-3">대기열</span></figure><figure><span data-icon="mac"></span><figcaption class="mono-meta">mac</figcaption><span class="t-meta t-3">이 Mac</span></figure><figure><span data-icon="phone"></span><figcaption class="mono-meta">phone</figcaption><span class="t-meta t-3">휴대폰</span></figure><figure><span data-icon="terminal"></span><figcaption class="mono-meta">terminal</figcaption><span class="t-meta t-3">단말</span></figure><figure><span data-icon="cloud"></span><figcaption class="mono-meta">cloud</figcaption><span class="t-meta t-3">클라우드</span></figure><figure><span data-icon="branch"></span><figcaption class="mono-meta">branch</figcaption><span class="t-meta t-3">브랜치</span></figure><figure><span data-icon="merge"></span><figcaption class="mono-meta">merge</figcaption><span class="t-meta t-3">병합</span></figure><figure><span data-icon="test"></span><figcaption class="mono-meta">test</figcaption><span class="t-meta t-3">검사</span></figure><figure><span data-icon="review"></span><figcaption class="mono-meta">review</figcaption><span class="t-meta t-3">검토</span></figure><figure><span data-icon="handoff"></span><figcaption class="mono-meta">handoff</figcaption><span class="t-meta t-3">인계</span></figure><figure><span data-icon="file"></span><figcaption class="mono-meta">file</figcaption><span class="t-meta t-3">파일</span></figure><figure><span data-icon="comment"></span><figcaption class="mono-meta">comment</figcaption><span class="t-meta t-3">의견</span></figure></div>
 </section>
 
 <section id="status" aria-labelledby="status-h">
   <div class="sec-head"><h2 class="t-title" id="status-h">상태 표기</h2>
-  <p class="t-ui t-2">모든 상태는 낱말과 일곱 가지 표식 모양으로 쓴다. 사용자가 무언가 해야 하는 상태만 굵은 글자와 진한 테두리를 쓴다. <code>waiting</code>은 ‘대기’라고만 쓰지 않고 사유를 이름으로 쓴다.</p></div>
+  <p class="t-ui t-2">모든 상태는 낱말과 일곱 가지 표식 모양으로 쓴다. 사용자가 무언가 해야 하는 상태(<code>data-act</code>)만 신호 칩으로 켠다. 어두운 면은 시트론 글자와 옅은 시트론 바탕, 밝은 면은 시트론 채움과 차콜 가장자리다.</p></div>
   <div class="scroll" data-scroll><table class="table">
     <thead><tr><th scope="col">규격 상태</th><th scope="col">표시</th><th scope="col">사용자가 할 수 있는 다음 행동</th></tr></thead>
     <tbody><tr><td><code>queued</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span></td><td>지시 수정, 취소</td></tr><tr><td><code>claimed</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span></td><td>취소</td></tr><tr><td><code>waiting(Mac 오프라인)</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></td><td>지시 수정, 취소. Mac에서 실행기 켜기</td></tr><tr><td><code>waiting(AUTH_EXPIRED)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></td><td>같은 계정으로 다시 로그인</td></tr><tr><td><code>waiting(ACCOUNT_MISMATCH)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span></td><td>선택한 계정으로 다시 로그인</td></tr><tr><td><code>waiting(QUOTA_EXHAUSTED)</code></td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span></td><td>회복 예정 시각 확인, 취소</td></tr><tr><td><code>waiting(COST_UNKNOWN, EXTRA_COST)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span></td><td>비용 조건 확인 후 승인 또는 거절</td></tr><tr><td><code>waiting(승인 대기, APPROVAL_EXPIRED)</code></td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></td><td>현재 내용으로 승인 또는 거절</td></tr><tr><td><code>dispatching</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span></td><td>취소 요청</td></tr><tr><td><code>running</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span></td><td>진행 보기, 취소 요청</td></tr><tr><td><code>reconciling</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span></td><td>실행기 조회 기다리기. 결과 불명이면 공식 앱에서 종료 확인</td></tr><tr><td><code>cancel_pending</code></td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span></td><td>실행기 조회 기다리기, 공식 앱에서 종료 확인</td></tr><tr><td><code>cancelled</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span></td><td>새 지시로 다시 요청</td></tr><tr><td><code>failed</code></td><td><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span></td><td>로그 보기, 원인 해결 후 다시 시도 또는 새 버전 접수</td></tr><tr><td><code>succeeded</code></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span></td><td>결과 보기, 다음 단계 확인</td></tr><tr><td><code>closed_unknown</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span></td><td>필요하면 새 시도 요청</td></tr><tr><td><code>superseded</code></td><td><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span></td><td>최신 지시 보기</td></tr>
     <tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span></td><td>변경분 보기</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span></td><td>실패한 검사와 로그 보기, Mac에서 원인 해결</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></td><td>검토 계정 확인, 취소</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span></td><td>진행 보기</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></td><td>의견 보기, 보완 지시</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></td><td>대상·계정·내용 확인 후 승인 또는 거절</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></td><td>지시 수정, 취소</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span></td><td>진행 보기, 취소 요청</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span></td><td>병합 승인 요청</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></td><td>같은 계정으로 다시 로그인</td></tr><tr><td class="t-3">화면 상태</td><td><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></td><td>Mac에서 실행기 확인</td></tr></tbody>
   </table></div>
-  <div class="gray-pair"><div class="gray-box" ><span class="t-meta t-3">색 켬</span>
+  <div class="gray-pair"><div class="gray-box"><span class="t-meta t-3">색 켬</span>
     <div class="chips"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div>
-    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
-<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-<circle cx="9" cy="38" r="5"/>
-<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
-<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
-<path d="M13.66 19.46L20.44 10.79"/>
-<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
-<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
-<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
-<path d="M27.54 33.34L36.21 26.56"/>
-</g>
-<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
-<circle cx="13.66" cy="19.46" r="2.4"/>
-<circle cx="24.06" cy="25.46" r="2.4"/>
-<circle cx="27.54" cy="33.34" r="2.4"/>
-</g>
-</svg><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span></div></div><div class="gray-box" data-gray><span class="t-meta t-3">색 끔(회색조 필터)</span>
+    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><span class="acct-tile" data-mode="read" aria-hidden="true">클</span></div></div><div class="gray-box" data-gray><span class="t-meta t-3">색 끔(회색조 필터)</span>
     <div class="chips"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>접수됨</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>실행 준비</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>계정 불일치</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>사용 한도 대기</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>호출 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>상태 확인 중</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>취소 미확인</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>실패</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>결과 미확인 종료</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>새 버전으로 대체</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검사 통과</span><span class="status"><span class="mk mk-fail" aria-hidden="true"></span>검사 실패</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>검토 중</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>클라우드 실행 중</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div>
-    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><svg xmlns="http://www.w3.org/2000/svg" viewBox="2.5 9.29 35.21 35.21" width="32" height="32" aria-hidden="true" focusable="false">
-<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-<circle cx="9" cy="38" r="5"/>
-<path d="M9 33A22 22 0 0 1 13.66 19.46"/>
-<path d="M13.66 19.46A22 22 0 0 1 22.76 12.6"/>
-<path d="M13.66 19.46L20.44 10.79"/>
-<path d="M12.54 34.46A60 60 0 0 1 24.06 25.46"/>
-<path d="M14 38A22 22 0 0 0 27.54 33.34"/>
-<path d="M27.54 33.34A22 22 0 0 0 34.4 24.24"/>
-<path d="M27.54 33.34L36.21 26.56"/>
-</g>
-<g fill="#DCE04A" stroke="currentColor" stroke-width="1.5">
-<circle cx="13.66" cy="19.46" r="2.4"/>
-<circle cx="24.06" cy="25.46" r="2.4"/>
-<circle cx="27.54" cy="33.34" r="2.4"/>
-</g>
-</svg><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span></div></div></div>
+    <div class="demo-row"><span class="joint" aria-hidden="true"></span><span class="t-small">이음점</span><span class="tag tag-write">쓰기</span><span class="tag tag-read">읽기 전용</span><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><span class="acct-tile" data-mode="read" aria-hidden="true">클</span></div></div></div>
 </section>
 
 <section id="account" aria-labelledby="account-h">
   <div class="sec-head"><h2 class="t-title" id="account-h">계정, 실행 위치, 모드</h2>
-  <p class="t-ui t-2">별칭, 공급자, 모드, 실행 위치, 과금 순서로 쓴다. 자리가 모자라면 태그를 다음 줄로 내리고, 한 줄만 허용하는 곳은 실행 위치와 과금을 접는다. 별칭과 모드는 접지 않는다. 쓰기는 채운 태그, 읽기 전용은 테두리 태그다.</p></div>
+  <p class="t-ui t-2">별칭, 공급자, 모드, 실행 위치, 과금 순서로 쓴다. 한 줄만 허용하는 곳은 실행 위치와 보통 과금 태그를 접는다. 별칭, 모드와 과금 주의(<code>tag-attn</code>)는 접지 않는다. 계정 타일은 별칭 첫 글자이고 쓰기는 채움, 읽기 전용은 빈 테두리다.</p></div>
+  <div class="tiles"><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="mono-meta">28 / 20</span></div>
   <div class="widths">
     <div class="w-box"><span class="t-meta t-3">넓은 폭</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box"><span class="t-meta t-3">넓은 폭</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
     <div class="w-box" data-w="360"><span class="t-meta t-3">360px, 긴 별칭</span><span class="acct"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box" data-w="360"><span class="t-meta t-3">360px, 긴 별칭</span><span class="acct"><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></div>
     <div class="w-box" data-w="240"><span class="t-meta t-3">240px, 위치·과금 접음</span><span class="acct" data-compact><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div><div class="w-box" data-w="240"><span class="t-meta t-3">240px, 위치·과금 접음</span><span class="acct" data-compact><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></div>
+    <div class="w-box" data-w="240"><span class="t-meta t-3">240px, 접어도 과금 주의는 남음</span><span class="acct" data-compact><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">클라우드</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></div>
+  </div>
+</section>
+
+<section id="inst" aria-labelledby="inst-h">
+  <div class="sec-head"><h2 class="t-title" id="inst-h">계기: 실행 추적과 승인 판</h2>
+  <p class="t-ui t-2">이 방향의 강한 순간이다. 시간축에 비례한 화소 막대로 누가 언제 무엇을 했는지 보이고, 승인 대기 구간의 화소 줄이 승인 판 위 가장자리로 이어진다. 라이트에서도 어두운 계기다.</p></div>
+  <div class="inst-grid">
+    <figure class="trace">
+      <figcaption class="trace-head">
+        <p class="hud">T-1842 실행 추적, <b>14:00~14:28</b></p>
+        <dl class="readouts">
+          <div class="readout"><dt class="hud">경과</dt><dd class="num-xl">13<small>분</small>49<small>초</small></dd></div>
+          <div class="readout"><dt class="hud">변경 파일</dt><dd class="num-xl">2<small>개</small></dd></div>
+          <div class="readout"><dt class="hud">검사</dt><dd class="num-xl">2<small>건 통과</small></dd></div>
+        </dl>
+      </figcaption>
+      <div class="trace-screen">
+        <div class="trace-row">
+          <div class="trace-lab"><b>수정 <span class="mono-meta">T-1842-1</span></b><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span>코덱스-개발</span></div>
+          <div class="trace-track"><div class="px-lane"><i class="px-bar" style="--a:8.04%;--b:36.01%"></i></div><i class="trace-ev" data-fail style="--x:10.83%"></i><span class="trace-note" data-fail style="--x:10.83%"><span class="mk mk-fail" aria-hidden="true"></span>재현 실패 14:03</span><i class="trace-ev" style="--x:35.24%"></i><span class="trace-note" data-end data-up style="--x:35.24%"><span class="mk mk-done" aria-hidden="true"></span>검사 2건 통과 14:09</span></div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-lab"><b>검토 <span class="mono-meta">T-1842-2</span></b><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span>클로드-검토</span></div>
+          <div class="trace-track"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:36.25%;--b:48.81%"></i></div><i class="trace-pin" style="--x:36.13%"></i><span class="trace-note" style="--x:48.81%">의견 2건, 차단 0건</span></div>
+        </div>
+        <div class="trace-row">
+          <div class="trace-lab"><b>병합 <span class="mono-meta">ap-1842-m</span></b><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></div>
+          <div class="trace-track"><div class="px-lane"><i class="px-wait" style="--a:48.81%"></i></div><span class="trace-note" style="--x:48.81%">14:13:40 요청, 15:10 만료</span></div>
+        </div>
+        <div class="trace-axis" aria-hidden="true"><span style="--x:0%">14:00</span><span style="--x:25%">14:07</span><span style="--x:50%">14:14</span><span style="--x:75%">14:21</span><span style="--x:100%">14:28</span></div>
+        <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:57.14%"><span>14:16</span></i></div>
+      </div>
+    </figure>
+
+    <section class="approval" aria-labelledby="ap-h">
+      <div class="ap-head"><div class="demo-row"><span class="status" data-act role="alert"><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="hud">ap-1842-m</span></div><h3 class="t-title" id="ap-h">병합 승인</h3></div>
+      <dl>
+        <dt>작업</dt><dd>T-1842 병합, 작업창 메시지 중복 수정</dd>
+        <dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합(기준 <code>a41c9e2</code>)</dd>
+        <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
+        <dt>내용</dt><dd>변경 파일 2개, +22 −2. 검사 2건 통과, 검토 의견 2건(차단 0건)</dd>
+        <dt>비용</dt><dd>구독 포함</dd>
+        <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="15:10">15:10</time><span class="countdown"><span class="num-xl">54<small>분 남음</small></span></span></dd>
+        <dt>요청 시각</dt><dd><time class="num" datetime="14:13:40">14:13:40</time></dd>
+      </dl>
+      <div class="actions"><button class="btn btn-go" type="button">병합 승인</button><button class="btn" type="button">거절</button><a class="btn btn-quiet" href="#inst">근거 보기</a></div>
+      <p class="ap-note">승인은 실행 직전에 한 번만 씁니다. 대상이나 내용이 바뀌거나 만료되면 다시 승인해야 합니다.</p>
+    </section>
+  </div>
+
+  <div class="two">
+    <div class="sub"><h3 class="t-title-s">휴대폰: 작은 실행 줄과 떠오르는 승인 판</h3><p class="t-small t-2">작업 카드의 실행 줄은 <code>.px-strip</code>, 승인은 <code>.approval.approval-lit</code>이다. 어두운 테마에서는 아이보리 판이 떠오르고, 라이트에서는 어두운 판이 된다. 결정 단추는 높이 52px.</p>
+      <div class="phone">
+        <div class="m-task"><div class="demo-row"><span class="t-ui t-medium">T-1846 복원 성능 시험 추가</span><span class="mono-meta">15:21</span></div>
+          <div class="px-strip" role="img" aria-label="15:20:05 접수, 15:20:12부터 비용 확인 대기"><div class="px-lane"><i class="px-bar" style="--a:0%;--b:4%"></i><i class="px-wait" style="--a:5%"></i></div></div>
+          <p class="t-meta t-3">접수, 비용 확인 대기</p></div>
+        <!-- 휴대폰은 원문이 필요한 병합·발송 승인을 하지 못한다(범위 공통 규칙 2). 휴대폰 견본은 모든 기기에서 할 수 있는 비용 승인으로 든다. -->
+        <section class="approval approval-lit" aria-labelledby="apm-h">
+          <div class="ap-head"><div class="demo-row"><span class="status" data-act role="alert"><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="hud">ap-1846-c</span></div><h3 class="t-title" id="apm-h">비용 승인</h3></div>
+          <dl>
+            <dt>대상</dt><dd>작업 사본 <code>h:c52e8a9</code></dd>
+            <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="tag tag-write">쓰기</span></span></dd>
+            <dt>비용</dt><dd><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span><span class="t-meta t-3">계정 설정: 구독 포함</span></dd>
+            <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="15:50">15:50</time><span class="countdown"><span class="num-xxl">29<small>분</small></span></span></dd>
+          </dl>
+          <div class="actions"><button class="btn btn-go" type="button">실행 승인</button><button class="btn" type="button">거절</button></div>
+        </section>
+      </div></div>
+    <div class="sub"><h3 class="t-title-s">결정 단추의 빛</h3><p class="t-small t-2">빛(<code>--glow</code>)은 어두운 면 위 결정 단추에만 생긴다. 밝은 면에서는 같은 단추가 차콜 1px 가장자리를 두르고 빛이 없다. 한 화면에 결정 단추는 하나다.</p>
+      <div class="card"><div class="demo-row"><button class="btn btn-go" type="button">병합 승인 <span class="kbd">⌘↩</span></button><button class="btn btn-primary" type="button">보내기</button><button class="btn" type="button">거절</button></div><span class="mono-meta">셸 위(어두운: 빛, 라이트: 가장자리)</span></div>
+      <div class="inst inst-demo"><div class="demo-row"><button class="btn btn-go" type="button">병합 승인</button><button class="btn" type="button">거절</button></div><span class="mono-meta">계기 위(늘 어두운 면: 빛)</span></div>
+    </div>
   </div>
 </section>
 
 <section id="comp" aria-labelledby="comp-h">
   <div class="sec-head"><h2 class="t-title" id="comp-h">공통 컴포넌트 기본형</h2>
-  <p class="t-ui t-2">기본 모양만 정했다. 어디에 두고 어떤 순서로 조작하는지는 D02의 A·B·C 시안이 정한다.</p></div>
+  <p class="t-ui t-2">모양만 정했다. 어디에 두고 어떤 순서로 조작하는지는 범위별 시안이 정한다.</p></div>
   <div class="comp-grid">
     <div class="comp"><h3>버튼</h3>
       <div class="demo-row"><button class="btn btn-primary" type="button">보내기</button><button class="btn" type="button">변경분 보기</button><button class="btn btn-quiet" type="button">취소</button><button class="btn" type="button" disabled>병합</button><button class="btn" type="button" aria-busy="true"><span class="mk mk-run" aria-hidden="true"></span>보내는 중</button></div>
@@ -248,10 +370,6 @@
     <div class="comp"><h3>변경분</h3>
       <div class="code"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
       <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div></div>
-    <div class="comp"><h3>승인</h3>
-      <div class="approval" role="group" aria-labelledby="ap-h"><div class="demo-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><h4 class="t-ui t-medium" id="ap-h">병합 승인</h4></div>
-        <dl><dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</dd><dt>실행 계정</dt><dd>코덱스-개발, 쓰기, 이 Mac</dd><dt>내용</dt><dd>변경 파일 2개, +22 −2, 검사 2건 통과, 검토 의견 2건(차단 0건)</dd><dt>비용</dt><dd>구독 포함</dd><dt>만료</dt><dd class="num">15:10</dd></dl>
-        <div class="actions"><button class="btn btn-primary" type="button">병합 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button">변경분 보기</button></div></div></div>
     <div class="comp"><h3>대화상자</h3>
       <div class="stage"><div class="dialog" role="dialog" aria-labelledby="dlg-h" aria-describedby="dlg-d"><h4 class="t-title-s" id="dlg-h">실행을 취소할까요?</h4><p class="t-ui t-2" id="dlg-d">T-1845-1에 중단을 요청합니다. 실행기가 중단을 확인할 때까지 ‘취소 미확인’으로 표시합니다.</p><div class="actions"><button class="btn btn-primary" type="button">취소 요청</button><button class="btn" type="button">계속 실행</button></div></div></div></div>
     <div class="comp"><h3>키캡</h3>
@@ -273,15 +391,15 @@
   </div>
 </section>
 
-<footer class="foot"><p>예시 자료: <a href="../fixtures/scenario.md">design/fixtures/scenario.md</a>. 기준 문서: <a href="../../DESIGN.md">DESIGN.md</a> 초안 v0.1.</p><p>로고 파일: <a href="../assets/logo/README.md">design/assets/logo</a>(확정 SVG, 내보내기 파일, 사용 규칙).</p></footer>
+<footer class="foot"><p>예시 자료: <a href="../fixtures/scenario.md">design/fixtures/scenario.md</a>. 기준 문서: <a href="../../DESIGN.md">DESIGN.md</a> v2. 선택 근거: <a href="../directions/D2/README.md">design/directions/D2</a>.</p><p>로고 파일: <a href="../assets/logo/README.md">design/assets/logo</a>(확정 SVG, 내보내기 파일, 사용 규칙).</p></footer>
 </div>
 <script src="logo.js"></script>
+<script src="icons.js"></script>
 <script>
-  // 테마 선택은 보기용. 스크립트가 없어도 시스템 테마로 모든 내용이 보인다.
-  document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => {
-    const v = b.dataset.setTheme; if (v) document.documentElement.dataset.theme = v; else delete document.documentElement.dataset.theme;
-    document.querySelectorAll('[data-set-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  }));
+  // 테마 선택은 보기용. 스크립트가 없어도 어두운 기본으로 모든 내용이 보인다.
+  const sync = () => document.querySelectorAll('[data-set-theme]').forEach((x) => x.setAttribute('aria-pressed', String((document.documentElement.dataset.theme || 'dark') === x.dataset.setTheme)));
+  document.querySelectorAll('[data-set-theme]').forEach((b) => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.setTheme; sync(); }));
+  sync();
 </script>
 </body>
 </html>
