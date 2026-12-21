@@ -15,7 +15,7 @@
   .rv { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
   .body-row > .col { flex: none; width: var(--w-panel); border-left: var(--line-w) solid var(--line); }
   /* 대화 열 400 안: 본문 14/22와 여백 20(S03 B 대화 열과 같음), 입력 상자 아래 칩은 두 줄로 접는다. 승인 판은 1열 좁은 판(data-tight) */
-  .body-row > .col :is(.thread-in, .composer-wrap) { padding-inline: var(--space-5); }
+  .body-row > .col :is(.thread-in, .composer-wrap) { padding-inline: var(--space-5); padding-bottom: var(--space-3); }  /* 1280 복원에서 판 위 메시지 머리가 보이게 아래 여백 12 */
   .body-row > .col .msg-body { font-size: var(--fs-body-s); line-height: var(--lh-body-s); }
   .body-row > .col .composer .composer-bar { flex-wrap: wrap; }
   .rv-head { flex: none; display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-3); border-bottom: var(--line-w) solid var(--line); }
@@ -79,8 +79,8 @@
   .os-prompt { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
   .os-prompt b { color: var(--text); font-size: var(--fs-ui); }
   .col-rel { position: relative; }
-  .toast-slot { position: absolute; left: var(--space-5); right: var(--space-5); bottom: 160px; z-index: 2; }  /* 대화 열 400 안, 두 줄 입력 상자(152) 바로 위 */
-  .thread-toast .thread-in { padding-bottom: 72px; }
+  .toast-slot { position: absolute; left: var(--space-5); right: var(--space-5); bottom: 156px; z-index: 2; }  /* 대화 열 400 안, 두 줄 입력 상자(148) 바로 위 */
+  .col .thread-toast .thread-in { padding-bottom: 72px; }  /* 대화 열 아래 여백(12)보다 뒤에 와서 알림 자리를 남긴다 */
   .wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .sysline { display: flex; align-items: center; gap: var(--space-2); margin-left: var(--space-10); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
   .sbar .acct-tile { margin-right: calc(-1 * var(--space-half)); }
@@ -280,7 +280,7 @@
               </div>
             </section>
             <div class="col">
-              <div class="thread"><div class="thread-in" style="gap: var(--space-4)">
+              <div class="thread"><div class="thread-in" style="gap: var(--space-3)">
                 <article class="msg msg-mine">
                   <span class="acct-tile me-tile" aria-hidden="true">나</span>
                   <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
@@ -301,7 +301,7 @@
                 </article>
                 <section class="approval" data-tight aria-label="병합 승인 ap-1842-m">
                   <div class="ap-head"><span class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b class="t-title-s">병합 승인</b></span><span class="hud"><b>ap-1842-m</b></span></div>
-                  <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842</dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2<span class="sub">검사 2건 통과, 검토 완료</span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분 남음</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
+                  <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842<span class="sub">다시 열면 마지막 메시지가 두 번 보이는 문제 수정</span></dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2<span class="sub">검사 2건 통과, 검토 완료</span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분 남음</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
                   <div class="actions"><button class="btn btn-go"><span data-icon="merge"></span>병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet"><span data-icon="eye"></span>근거 보기</button></div>
                 </section>
               </div></div>

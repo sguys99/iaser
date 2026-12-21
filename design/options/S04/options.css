@@ -285,6 +285,14 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
   /* 대화 끝이 입력 상자 바로 위까지 차 있어서, 알림이 있으면 그 높이(한 줄 알림 = --h-touch)만큼 대화 아래 여백을 늘려 끝 줄을 가리지 않는다 */
   .app:has(> .toast-at):has(.seg-conv:checked) .b-thread { padding-bottom: calc(var(--space-6) + var(--h-touch) + var(--space-2)); }
 }
+/* 기준점을 지원하지 않는 브라우저: 대화 쪽 알림은 화면 위쪽(기본 .toast-at 자리 top 68)에 둔다. 아래 여백은 되돌리고,
+   알림 아래 끝(68 + 48 = 116)보다 대화 첫 줄이 아래에 오도록 위 여백을 20 → 36으로 늘린다(머리 막대 52 + 읽던 위치 37 + 36 = 125) */
+@supports not (anchor-name: --a) {
+  @container (max-width: 1100px) {
+    .app:has(.seg-conv:checked) .toast-at { top: 68px; bottom: auto; }
+    .app:has(> .toast-at):has(.seg-conv:checked) .b-thread { padding-top: calc(var(--space-5) + var(--space-4)); padding-bottom: var(--space-6); }
+  }
+}
 
 /* 지시 원문 인용 */
 .quote { position: relative; margin: 0; padding-left: var(--space-4); font-size: 15px; line-height: 22px; color: var(--text-2); }
@@ -393,11 +401,11 @@ a.b-hrow:hover { box-shadow: inset 0 0 0 1px var(--control); }
 .b-strip .bs-act { display: flex; align-items: center; gap: var(--space-2); }
 /* 의견 열을 화면 폭이 아니라 검토 영역 폭으로 정한다. 컨테이너는 .b-rev가 아니라 이 본문이다(.b-rev 안의 읽던 위치·알림 줄은 계속 화면 폭 1100을 따라야 한다) */
 .b-rev-body { container-type: inline-size; display: grid; align-content: start; gap: var(--space-5); padding: var(--space-5) var(--space-6) var(--space-8); min-width: 0; }
-/* 변경분 옆 의견 열 264px: 대상 줄 바로 앞의 높이 0 기준점에서 의견을 오른쪽 열로 꺼낸다. 줄이 감겨도 같은 줄에 붙는다 */
+/* 변경분 옆 의견 열 264px: 대상 줄과 의견을 묶음(.b-anchor)으로 감싸고 의견은 줄 뒤에 둔다. 넓으면 묶음 위 끝 기준으로 옆 열에 꺼내 줄이 감겨도 같은 줄에 붙고, 좁으면 줄 아래로 내려온다 */
 .b-file { padding-right: calc(264px + var(--space-4)); }
 .b-file .code, .b-file .code-body { overflow: visible; }
 .b-file .code-head { border-radius: var(--radius-well) var(--radius-well) 0 0; }
-.b-anchor { position: relative; height: 0; }
+.b-anchor { position: relative; }
 .b-note { position: absolute; top: 0; left: calc(100% + var(--space-4) + 1px); z-index: 1; display: grid; gap: var(--space-2); width: 264px; padding: var(--space-3); background: var(--surface); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); font-family: var(--font-sans); white-space: normal; }
 .b-note::before { content: ""; position: absolute; right: 100%; top: 9px; width: calc(var(--space-4) + 1px); height: 1px; background: var(--control); }
 .b-note[aria-current="true"] { box-shadow: inset 0 0 0 1px var(--text); }
@@ -431,8 +439,7 @@ a.b-hrow:hover { box-shadow: inset 0 0 0 1px var(--control); }
 /* 본문 폭 760 이하(검토 영역 808 이하)면 의견을 줄 아래로 내린다. 옆에 두려면 시험 파일 최소 폭 434 + 의견 열 280 = 714가 필요하다 */
 @container (max-width: 760px) {
   .b-file { padding-right: 0; }
-  .b-anchor { height: auto; padding: var(--space-2); }
-  .b-note { position: static; width: auto; }
+  .b-note { position: static; width: auto; margin: var(--space-2); }
   .b-note::before { display: none; }
 }
 

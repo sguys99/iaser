@@ -34,7 +34,7 @@
 .side-acct .row-meta { white-space: normal; }
 
 .at { font-weight: var(--fw-bold); white-space: nowrap; }
-code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: var(--radius-s); font-size: max(var(--fs-meta), 0.875em); } /* 13px 글 안에서도 12px 아래로 내려가지 않게 */
+code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: var(--radius-s); font-size: var(--fs-meta); } /* 체계 .approval dd code와 같은 12px(DESIGN.md 체계 밖 값 표) */
 
 /* 작업 기록: 시각, 표식, 한 줄 */
 .log { display: grid; border-top: var(--line-w) solid var(--line); }
@@ -117,7 +117,8 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .list-btn { display: none; }
 
 /* 연결 사슬: 이 Mac 실행기 ─ 계정 ─ 계정 … 휴대폰. 로그인 식별자는 넣지 않는다(범위 공통 규칙 6) */
-.ws-bot { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: 36px; padding: 0 var(--space-5); border-top: var(--line-w) solid var(--line); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; overflow: hidden; }
+/* 한 줄에 다 들어가지 않으면 항목 단위로 줄을 바꾼다(항목 안은 줄바꿈 없음). 한 줄일 때 높이는 36 그대로 */
+.ws-bot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; min-height: 36px; padding: var(--space-2) var(--space-5); border-top: var(--line-w) solid var(--line); font-size: var(--fs-meta); line-height: var(--lh-meta); white-space: nowrap; overflow: hidden; }
 .sb { display: inline-flex; align-items: center; gap: var(--space-2); flex: none; }
 .sb > .icon { color: var(--text-2); }
 .sb b { font-weight: var(--fw-bold); }

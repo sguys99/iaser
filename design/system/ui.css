@@ -224,6 +224,8 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
 .seg label:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
 .seg-flag { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); font-weight: var(--fw-bold); color: var(--text); }
 .seg-flag > .mk { color: var(--live); }
+/* 깃발은 안 보이는 쪽에만: 고른 칸(지금 보이는 쪽)에서는 숨겨 접근 이름에도 남기지 않는다 */
+.seg > :is(label:has(input:checked), button[aria-pressed="true"]) .seg-flag { display: none; }
 
 /* 목록 행 */
 .row {
