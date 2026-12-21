@@ -34,24 +34,6 @@
         "rule": "cramped-padding",
         "value": "*",
         "files": [
-          "design/options/S03/A.html"
-        ],
-        "createdAt": "2026-12-19T09:30:49.158Z",
-        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
-      },
-      {
-        "rule": "cramped-padding",
-        "value": "*",
-        "files": [
-          "design/options/S03/B.html"
-        ],
-        "createdAt": "2026-12-19T09:30:49.170Z",
-        "reason": "orchestrator triage 2026-12-19: findings were only .ln (D01 sanctioned diff-row exception) and .fchip (file chip mirroring the shared 28px .target chip, 4px text inset; intentional, revisit chip height in D03); nested-cards fixed by the S03-S04 agent"
-      },
-      {
-        "rule": "cramped-padding",
-        "value": "*",
-        "files": [
           "design/options/S04/A.html"
         ],
         "createdAt": "2026-12-19T09:30:49.185Z",
@@ -103,22 +85,226 @@
         "reason": "orchestrator triage 2026-12-19: rule samples only 12-19 literal px values; layout spacing uses the 4px-grid --space tokens per DESIGN.md, so the uniform ~4px sample is the grid itself, not monotony"
       },
       {
-        "rule": "clipped-overflow-container",
+        "rule": "dark-glow",
         "value": "*",
         "files": [
-          "design/options/S03/A.html"
+          "design/system/specimen.html"
         ],
-        "createdAt": "2026-12-19T09:33:52.052Z",
-        "reason": "orchestrator triage 2026-12-19: mock window frame (.app) clips an open demo menu; S03 agent verified by coordinates the menu fits inside .app at 1440 and 1024; implementation must render menus in a top layer"
+        "createdAt": "2026-12-21T00:41:02.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: DESIGN.md v2 금지 목록 예외 1. 빛은 어두운 면 위 결정 단추(.btn-go)에만 쓴다. 견본은 그 단추를 여러 예시로 보여 주므로 지적이 여러 건 나온다"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "design/system/ui.css"
+        ],
+        "createdAt": "2026-12-21T00:41:02.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: ui.css의 .trace-axis::before는 실행 추적 시간축 눈금(DESIGN.md v2 금지 목록 예외 3, 계기 안에서만)이다. 둥근 상자 한쪽의 강조 띠가 아니라 오탐"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S06/*.html"
+        ],
+        "createdAt": "2026-12-21T03:46:52.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: DESIGN.md v2 금지 목록 예외 1. 어두운 면 위 결정 단추(.btn-go)의 빛"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "design/options/S06/B.html"
+        ],
+        "createdAt": "2026-12-21T03:46:52.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 2배율 캡처에서 묶음 안 간격과 구역 사이 간격이 다르다. 4px 격자 토큰 값이 반복돼 표본이 쏠린 오탐"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S06/C.html"
+        ],
+        "createdAt": "2026-12-21T03:46:52.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 체계 실행 추적(.trace) 안의 우물(.trace-screen). DESIGN.md v2 검사 예외 기록과 같다. 추적을 뺀 사본에서 0건"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01/*.html"
+        ],
+        "createdAt": "2026-12-21T03:48:10.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 공통 ui.css의 .btn-go 빛(DESIGN.md v2 예외 1)을 읽어 잡힌 것. S01은 .btn-go를 쓰지 않는다"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "design/options/S01/*.html"
+        ],
+        "createdAt": "2026-12-21T03:48:10.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: C 1440 캡처에서 묶음 안·구역 사이 간격이 다르다. 숫자 간격은 2px 보조 줄뿐이고 나머지는 4px 격자 토큰이라 생긴 오탐"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S03/*.html"
+        ],
+        "createdAt": "2026-12-21T03:50:06.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: tokens.css --glow는 .btn-go 전용(DESIGN.md v2 예외 1)이고 S03에는 .btn-go가 없다"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S03/B.html"
+        ],
+        "createdAt": "2026-12-21T03:50:06.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 체계 실행 추적(.trace) 안의 우물(.trace-screen). D2 기준 장면과 같은 계기"
       },
       {
         "rule": "clipped-overflow-container",
         "value": "*",
         "files": [
+          "design/options/S03/A.html",
           "design/options/S03/B.html"
         ],
-        "createdAt": "2026-12-19T09:33:52.063Z",
-        "reason": "orchestrator triage 2026-12-19: mock window frame (.app) clips an open demo menu; S03 agent verified by coordinates the menu fits inside .app at 1440 and 1024; implementation must render menus in a top layer"
+        "createdAt": "2026-12-21T03:50:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: .ws는 앱 창을 흉내 낸 시안 틀(실제로는 브라우저 화면 끝). A 열린 탭 메뉴는 1024 캡처에서 틀 안에 온전히 보이고, B 분리 메뉴는 닫힌 채 그렸다"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/options/S03/B.html"
+        ],
+        "createdAt": "2026-12-21T03:51:35.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 변경분 줄 .ln은 위아래 여백 없이 한 띠로 읽히게 한 D01 예외. .code의 좌우는 줄 번호 열(.ln-no)이 안쪽 여백 역할을 해 비교 장면 캡처에서 글자가 테두리에 붙지 않는다"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S04/*.html",
+          "design/options/S05/*.html"
+        ],
+        "createdAt": "2026-12-21T03:52:34.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 어두운 면 위 결정 단추(.btn-go)의 빛, DESIGN.md v2 금지 목록 예외 1"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "design/options/S04/*.html",
+          "design/options/S05/*.html"
+        ],
+        "createdAt": "2026-12-21T03:52:34.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 4px 격자 간격 토큰이 반복돼 표본이 쏠린 집계. 대표 캡처에서 묶음 안·구역 사이 간격이 다르다"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S04/*.html"
+        ],
+        "createdAt": "2026-12-21T03:52:34.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 시안의 창 틀 .app 테두리 안의 면들과 실행 추적(.trace-screen)이 카드로 잡힌 것. B 1440·1024 캡처에서 변경분 상자와 의견 상자는 겹치지 않고 나란하다"
+      },
+      {
+        "rule": "repeated-container-text",
+        "value": "*",
+        "files": [
+          "design/options/S04/B.html"
+        ],
+        "createdAt": "2026-12-21T03:52:34.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 계정 표기 규칙(별칭 + 공급자 + 모드)대로 'Codex'·'Claude Code'가 행마다 반복된다"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S05/C.html"
+        ],
+        "createdAt": "2026-12-21T03:52:34.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 11건 모두 체계 실행 추적 .trace 안의 .trace-screen. specimen·D2 기준 장면과 같은 구조"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S02/*.html",
+          "design/options/S07/*.html"
+        ],
+        "createdAt": "2026-12-21T03:58:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 어두운 면 위 결정 단추(.btn-go)의 빛, DESIGN.md v2 금지 목록 예외 1"
+      },
+      {
+        "rule": "monotonous-spacing",
+        "value": "*",
+        "files": [
+          "design/options/S02/*.html"
+        ],
+        "createdAt": "2026-12-21T03:58:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 4px 격자 간격 토큰 반복으로 표본이 쏠린 집계. B 계정 표 캡처에서 묶음 안·구역 사이 간격이 다르다"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S02/A.html",
+          "design/options/S02/C.html"
+        ],
+        "createdAt": "2026-12-21T03:58:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 체계 실행 추적 .trace 안의 .trace-screen. 추적을 뺀 사본에서 0건(S06 C와 같은 판정)"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/options/S07/*.html"
+        ],
+        "createdAt": "2026-12-21T03:58:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: macOS 창 모형(메뉴 막대 + 창 틀) 안의 면이 카드로 잡힌 것. 처음 실행 캡처에서 실제로 겹친 카드는 없다"
+      },
+      {
+        "rule": "repeated-container-text",
+        "value": "*",
+        "files": [
+          "design/options/S07/A.html",
+          "design/options/S07/B.html"
+        ],
+        "createdAt": "2026-12-21T03:58:59.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 계정 표기 규칙(별칭 + 공급자 + 모드)대로 공급자 이름이 행마다 반복된다"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S08/*.html"
+        ],
+        "createdAt": "2026-12-21T04:03:19.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 공통 ui.css의 .btn-go 빛(DESIGN.md v2 예외 1)을 읽어 잡힌 것. S08 파일 안의 지적은 0"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/index.html"
+        ],
+        "createdAt": "2026-12-21T04:04:01.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 비교 화면이 공통 ui.css를 불러와 .btn-go 빛(DESIGN.md v2 예외 1)이 잡힌 것. 비교 화면 자체에는 결정 단추가 없다"
+      },
+      {
+        "rule": "nested-cards",
+        "value": "*",
+        "files": [
+          "design/system/specimen.html"
+        ],
+        "createdAt": "2026-12-21T04:04:01.000Z",
+        "reason": "오케스트레이터 판정 2026-12-21: 견본의 실행 추적 .trace 안 .trace-screen. 체계 컴포넌트 자체를 보이는 견본이다"
       }
     ]
   }

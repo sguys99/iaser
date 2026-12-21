@@ -3,110 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141511">
 <title>S06 모바일 PWA B안 분할 검토 · iaser D02 시안</title>
 <meta name="description" content="iaser D02 S06 모바일 PWA 비교 시안 B안. 대화, 검토, 대기 탭을 오가도 보던 항목과 위치를 유지한다.">
+<script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
 <style>
-  /* B안: 아래 탭 셋(대화, 검토, 대기). 대화·검토 탭은 같은 ‘보는 항목’을 공유하고, 대기 탭은 모든 작업창의 기다리는 작업과 승인만 모은다. */
-  .ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--h-touch); padding-top: var(--space-2); padding-bottom: var(--space-2); border-bottom: var(--line-w) solid var(--line); }
-  .ctx-k { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
-  .tabbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: var(--line-w) solid var(--line); }
-  .tb { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 52px; padding: 0 var(--space-2); border: 0; background: transparent; color: var(--text-2); font-size: var(--fs-ui); font-weight: var(--fw-medium); cursor: pointer; box-shadow: inset 0 2px 0 transparent; transition: color var(--dur-fast) var(--ease-out); }
-  .tb:hover { color: var(--text); }
-  .tb[aria-current="true"], .tb[aria-selected="true"] { color: var(--text); font-weight: var(--fw-bold); box-shadow: inset 0 2px 0 var(--text); }
-  .app-foot.above-tabs { padding-bottom: var(--space-3); }
-  .result { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-l); }
-  .result[data-reading] { border-color: var(--text); }
-  .sendto-lines { display: grid; gap: var(--space-1); min-width: 0; }
-  .sendto-lines .t-small { color: var(--text-2); }
+  /* B안: 아래 탭 셋(대화, 검토, 대기). 대화·검토 탭은 같은 ‘보는 항목’을 공유하고, 대기 탭은 모든 작업창의 기다리는 작업과 승인만 모은다.
+     탭 막대는 흐름 안의 마지막 줄이라 내용을 덮지 않고, 아래 안전 영역만큼 띄운다. */
+  .ctx { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--h-touch); padding-top: var(--space-2); padding-bottom: var(--space-2); background: var(--surface); border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
+  .ctx .status { height: 20px; }
+  .tabbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); margin-top: auto; padding: var(--space-1) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom)); background: var(--bg); border-top: var(--line-w) solid var(--line); }
+  .tb { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 52px; padding: var(--space-1); border: 0; border-radius: var(--radius-m); background: none; color: var(--text-3); font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-bold); cursor: pointer; transition: color var(--dur-fast) var(--ease-out); }
+  .tb:hover { color: var(--text-2); background: var(--hover); }
+  .tb[aria-current="true"], .tb[aria-selected="true"] { color: var(--text); }
+  .tb[aria-current="true"] > .icon, .tb[aria-selected="true"] > .icon { color: var(--live); }
+  .tb-l { display: inline-flex; align-items: center; gap: var(--space-1); }
+  /* 대기 개수: 기다리기만 하면 회색 칸, 사람이 결정할 승인이 있으면 시트론 칸 */
+  .cnt { min-width: 18px; padding: 0 var(--space-1); border-radius: var(--radius-s); background: var(--raised); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: center; }
+  .cnt[data-act] { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1px var(--fill-edge); }
+  .group { display: grid; gap: var(--space-2); }
+  .group-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-2); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: var(--ls-hud); color: var(--text-3); }
+  .group-h b { color: var(--text-2); font-weight: var(--fw-heavy); }
+  .rec { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
+  .rec .q { color: var(--text-2); font-weight: var(--fw-regular); }
+  .panel-in .sheet-head { align-items: center; }
   .panel-in { display: grid; gap: var(--space-4); padding-top: var(--space-3); border-top: var(--line-w) solid var(--line); }
   .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; border: var(--line-w) solid var(--control); border-radius: var(--radius-m); }
-  .seg button { min-height: var(--h-touch); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); font-weight: var(--fw-medium); cursor: pointer; }
-  .seg button[aria-checked="true"] { background: var(--raised); font-weight: var(--fw-bold); }
+  .seg button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--h-touch); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text); font-weight: var(--fw-bold); cursor: pointer; }
+  .seg button[aria-checked="true"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
   .seg button[aria-disabled="true"] { color: var(--text-3); cursor: not-allowed; }
+  .why-cloud { display: grid; gap: var(--space-2); }
   .events { display: grid; }
   .event { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: var(--h-control-l); padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
   .event:last-child { border-bottom: 0; }
+  .event .mono-meta { color: var(--text-3); }
+  .thread { display: grid; gap: var(--space-4); }
+  .reading { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--surface); box-shadow: inset 0 0 0 1px var(--text-2); }
   .review { display: grid; gap: var(--space-4); }
   .review-sec { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); border-bottom: var(--line-w) solid var(--line); }
   .review-sec:last-child { border-bottom: 0; padding-bottom: 0; }
-  .group-h + .approval { margin-top: var(--space-3); }
-  .approval-head h5 { margin: 0; }
-  /* 탭 시연: 스크립트가 켜지면 화면 높이를 고정하고 탭마다 스크롤 위치를 따로 기억한다. 스크립트가 없으면 세 탭 내용을 모두 펼친다. */
+  .h-sec { font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: var(--ls-hud); font-weight: var(--fw-regular); color: var(--text-3); }
+  .from { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+  .from-b { display: grid; gap: var(--space-1); min-width: 0; }
+  /* 탭 시연: 스크립트가 켜지면 화면 높이를 고정하고 탭마다 스크롤 위치를 따로 기억한다. 스크립트가 없으면 세 탭 내용을 모두 펼친다 */
   .panel-h { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); color: var(--text-3); }
+  #b-demo { position: relative; }
   .is-tabs { height: 760px; min-height: 0; }
   .is-tabs .tab-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .is-tabs .panel-h, .is-tabs [hidden] { display: none; }
-  .tab-scroll > [role="tabpanel"] { padding-top: var(--space-4); padding-bottom: var(--space-6); }
+  .is-tabs .panel-h, #b-demo [hidden] { display: none; }
+  .tab-scroll > [role="tabpanel"] { display: grid; gap: var(--space-4); padding-top: var(--space-4); padding-bottom: var(--space-6); }
 </style>
 </head>
 <body>
 <header class="strip">
   <div class="strip-top"><span class="logo" data-logo="symbol" data-size="20"></span><h1 class="strip-title">S06 모바일 PWA, B안 분할 검토</h1></div>
   <p class="strip-sum t-small">아래 탭 셋으로 대화, 검토, 대기를 오갑니다. 대화와 검토 탭은 같은 ‘보는 항목’을 공유해서 탭을 바꿔도 읽던 작업과 위치가 그대로입니다. 대기 탭은 모든 작업창에서 기다리는 작업과 승인만 모읍니다.</p>
-  <nav class="strip-nav" aria-label="다른 안">
-    <a href="A.html">A 대화 중심</a><a href="B.html" aria-current="page">B 분할 검토</a><a href="C.html">C 단계 중심</a><a href="README.md">비교 기록</a>
-  </nav>
-  <nav class="strip-nav" aria-label="상태">
-    <a href="#b-submit">접수</a><a href="#b-where">실행 위치</a><a href="#b-wait">Mac 대기</a><a href="#b-edit">지시 수정</a><a href="#b-cancel">대기 취소</a><a href="#b-cloud">클라우드 실행</a><a href="#b-approve">승인</a><a href="#b-done">완료와 보완 지시</a>
-  </nav>
+  <div class="strip-row">
+    <nav class="strip-nav" aria-label="다른 안"><a href="A.html">A 대화 중심</a><a href="B.html" aria-current="page">B 분할 검토</a><a href="C.html">C 단계 중심</a><a href="README.md">비교 기록</a></nav>
+    <nav class="strip-nav" aria-label="테마"><a href="?theme=dark" data-theme-link="dark">어둡게(기본)</a><a href="?theme=light" data-theme-link="light">밝게(L-B)</a></nav>
+  </div>
+  <div class="strip-row">
+    <nav class="strip-nav" aria-label="상태"><a href="#b-submit">접수</a><a href="#b-where">실행 위치</a><a href="#b-wait">Mac 대기</a><a href="#b-edit">지시 수정</a><a href="#b-cancel">대기 취소</a><a href="#b-cloud">클라우드 실행</a><a href="#b-approve">승인</a><a href="#b-done">완료와 보완 지시</a></nav>
+  </div>
 </header>
 
 <main class="states">
 
-<!-- 1. 접수 -->
+<!-- 접수 -->
 <section class="state" id="b-submit" aria-labelledby="b-submit-h">
-  <div class="state-head">
-    <h2 id="b-submit-h">접수</h2>
-    <p>19:12, 대화 탭. 보는 항목은 <span class="nw">T-1842</span>입니다. 입력란 아래 보낼 곳 한 줄에 받는 계정, 실행 위치, 과금이 함께 보입니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>메시지 중복 수정</b><span>iaser</span></div>
-      <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+  <div class="state-head"><h2 id="b-submit-h">접수</h2><span class="hud"><b>19:12</b> 대화 탭</span>
+    <p>보는 항목은 <span class="nw">T-1842</span>입니다. 입력란 아래 보낼 곳 한 줄에 받는 계정, 실행 위치, 과금이 함께 보입니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>메시지 중복 수정</b><span>iaser</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T19:12+09:00">19:12</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
     </div>
-    <div class="ctx pad-x"><span class="ctx-k">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
-    <div class="app-body pad-x">
+    <div class="ctx pad-x"><span class="hud">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
+    <div class="m-body pad-x">
       <div class="thread">
-        <div class="msg">
-          <p class="meta"><span>검토 결과</span><span class="key">T-1842</span><span><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></p>
-          <span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span>
-          <p class="say">검토 완료. 의견 2건, 차단 0건.</p>
-          <p class="meta"><span>병합 보류</span><span>자세한 요약은 검토 탭</span></p>
+        <div class="from">
+          <span class="acct-tile" data-mode="read" aria-hidden="true">클</span>
+          <div class="from-b">
+            <p class="meta"><span>검토 결과</span><span class="key">T-1842</span><span><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></p>
+            <span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span>
+            <p class="say">검토 완료. 의견 2건, 차단 0건.</p>
+            <p class="meta"><span>병합 보류</span><span>자세한 요약은 검토 탭</span></p>
+          </div>
         </div>
       </div>
     </div>
-    <div class="app-foot pad-x above-tabs">
+    <div class="m-foot pad-x">
       <div class="composer">
-        <p class="ref">T-1842 검토 결과에 이어서</p>
+        <p class="ref"><span data-icon="link"></span>T-1842 검토 결과에 이어서</p>
         <textarea rows="2" aria-label="지시">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</textarea>
-        <div class="sendto"><button class="sendto-row" type="button" aria-expanded="false"><span class="sendto-k">보낼 곳</span><span class="sendto-lines"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small">실행 위치 이 Mac(연결되면 실행)</span><span class="t-small">과금 구독 포함</span></span><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button></div>
+        <div class="sendto"><button class="sendto-row" type="button" aria-expanded="false"><span class="sendto-k">보낼 곳</span><span class="sendto-v"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small t-2">실행 위치 이 Mac(연결되면 실행)</span><span class="t-small t-2">과금 구독 포함</span></span><span data-icon="chevron"></span></button></div>
       </div>
       <p class="foot-line">작업용 Mac과 연결이 끊겨 있습니다. 서버가 먼저 접수하고 Mac이 다시 연결되면 실행합니다.</p>
-      <button class="btn btn-primary btn-wide" type="button">보내기</button>
+      <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>보내기</button>
     </div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button">대기</button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button"><span data-icon="queue"></span>대기</button></nav>
+  </div>
 </section>
 
-<!-- 2. 실행 위치 -->
+<!-- 실행 위치 -->
 <section class="state" id="b-where" aria-labelledby="b-where-h">
-  <div class="state-head">
-    <h2 id="b-where-h">실행 위치</h2>
-    <p>19:12. 보낼 곳 줄을 누르면 시트 없이 입력란 안에서 펼쳐집니다. 쓰던 지시가 위에 그대로 보입니다. 긴 이름 시험값(프로젝트 1개, 계정 2개)을 함께 넣었습니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>메시지 중복 수정</b><span>iaser</span></div>
-      <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+  <div class="state-head"><h2 id="b-where-h">실행 위치</h2><span class="hud"><b>19:12</b> 대화 탭</span>
+    <p>보낼 곳 줄을 누르면 시트 없이 입력란 안에서 펼쳐집니다. 쓰던 지시가 위에 그대로 보입니다. 긴 이름 시험값(프로젝트 1개, 계정 2개)을 함께 넣었습니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>메시지 중복 수정</b><span>iaser</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T19:12+09:00">19:12</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
     </div>
-    <div class="ctx pad-x"><span class="ctx-k">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
-    <div class="app-body pad-x"></div>
-    <div class="app-foot pad-x above-tabs">
+    <div class="ctx pad-x"><span class="hud">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
+    <div class="m-body pad-x">
+      <div class="thread">
+        <div class="from">
+          <span class="acct-tile" data-mode="read" aria-hidden="true">클</span>
+          <div class="from-b">
+            <p class="meta"><span>검토 결과</span><span class="key">T-1842</span><span><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></p>
+            <span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span>
+            <p class="say">검토 완료. 의견 2건, 차단 0건.</p>
+            <p class="meta"><span>병합 보류</span><span>자세한 요약은 검토 탭</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="m-foot pad-x">
       <div class="composer">
         <textarea rows="2" aria-label="지시">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</textarea>
         <div class="panel-in" role="group" aria-labelledby="b-where-g">
@@ -118,81 +145,85 @@
             <label class="pick"><input type="radio" name="b-acct"><span class="pick-body"><span class="acct"><span class="acct-name">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-attn tag-bill">추가 과금 확인 필요</span></span></span></label>
           </fieldset>
           <fieldset><legend id="b-where-loc">실행 위치</legend>
-            <div class="seg" role="radiogroup" aria-labelledby="b-where-loc"><button type="button" role="radio" aria-checked="true">이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-where-why">클라우드</button></div>
+            <div class="seg" role="radiogroup" aria-labelledby="b-where-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-where-why"><span data-icon="cloud"></span>클라우드</button></div>
             <p class="note" id="b-where-why" style="margin-top: var(--space-2)">이 Mac은 19:05부터 연결이 끊겨 있어 다시 연결되면 실행합니다. 클라우드는 아직 검증하지 않아 고를 수 없습니다.</p>
           </fieldset>
         </div>
       </div>
-      <button class="btn btn-primary btn-wide" type="button">보내기</button>
+      <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>보내기</button>
     </div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button">대기</button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button"><span data-icon="queue"></span>대기</button></nav>
+  </div>
 </section>
 
-<!-- 3. Mac 대기 -->
+<!-- Mac 대기 -->
 <section class="state" id="b-wait" aria-labelledby="b-wait-h">
-  <div class="state-head">
-    <h2 id="b-wait-h">Mac 대기</h2>
-    <p>19:17, 대기 탭. Mac 연결이 끊긴 동안 2건을 접수하고 1건을 대기 취소했습니다. 모든 작업창에서 기다리는 작업이 이 탭에 모입니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
-      <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+  <div class="state-head"><h2 id="b-wait-h">Mac 대기</h2><span class="hud"><b>19:17</b> 대기 탭</span>
+    <p>Mac 연결이 끊긴 동안 2건을 접수하고 1건을 대기 취소했습니다. 모든 작업창에서 기다리는 작업이 이 탭에 모입니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T19:17+09:00">19:17</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
     </div>
-    <div class="mac-note pad-x" role="status">
+    <div class="mac-note pad-x" role="status" data-act>
       <span class="mk mk-act" aria-hidden="true"></span>
-      <p><strong>작업용 Mac 연결 끊김</strong> <span class="t-3"><time datetime="2026-12-18T19:05:00+09:00" title="2026-12-18 19:05:00">19:05</time>부터, 마지막 확인 <time datetime="2026-12-18T19:04:52+09:00" title="2026-12-18 19:04:52">19:04</time></span></p>
-      <p>서버는 지시를 받았습니다. Mac에서 실행기가 켜져 있는지 확인하세요. 다시 연결되면 대기 중인 작업을 재검사합니다.</p>
+      <div class="mac-main">
+        <p class="mac-h"><strong>작업용 Mac 연결 끊김</strong><span class="hud"><time datetime="2026-12-18T19:05:00+09:00" title="2026-12-18 19:05:00">19:05</time>부터, 마지막 확인 <time datetime="2026-12-18T19:04:52+09:00" title="2026-12-18 19:04:52">19:04</time></span></p>
+        <!-- 19:00~19:17(1020초). 끊김 19:05:00 = 300/1020 = 29.41% -->
+        <div class="px-strip run" role="img" aria-label="19:05에 연결이 끊긴 뒤 지금 19:17까지 연결되지 않음">
+          <div class="px-lane"><i class="px-bar" style="--a:0%;--b:29.41%"></i><i class="px-gap" style="--a:29.41%"></i></div>
+          <p class="run-labs" aria-hidden="true"><span style="--x:29.41%">19:05 끊김</span><span data-end>지금 19:17</span></p>
+        </div>
+        <p class="note">서버는 지시를 받았습니다. Mac에서 실행기가 켜져 있는지 확인하세요. 다시 연결되면 대기 중인 작업을 재검사합니다.</p>
+      </div>
     </div>
-    <div class="app-body pad-x">
-      <div>
-        <h3 class="group-h"><span>Mac 연결 대기</span><span class="num">1건</span></h3>
-        <div class="items">
-          <div class="item">
-            <p class="item-title">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
-            <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span>
-            <div class="line-state"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="t-meta t-3">버전 1은 새 버전으로 대체</span></div>
-            <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
-            <div class="acts"><button class="btn" type="button" aria-label="T-1850 지시 수정">지시 수정</button><button class="btn" type="button" aria-label="T-1850 대기 취소">대기 취소</button></div>
+    <div class="m-body pad-x">
+      <div class="group">
+        <h3 class="group-h"><b>Mac 연결 대기</b><span>1건</span></h3>
+        <div class="m-card">
+          <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
+          <p class="q">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
+          <!-- 19:12:00~19:17:00(300초). 접수 19:12:40 = 13.33%, 버전 2 19:15:02 = 60.67% -->
+          <div class="px-strip run" role="img" aria-label="19:12:40 접수, 19:15:02 버전 2로 수정, 지금까지 Mac 연결 대기">
+            <div class="px-lane"><i class="px-gap" style="--a:13.33%"></i><i class="px-mark" style="--x:13.33%"></i><i class="px-mark" style="--x:60.67%"></i></div>
+            <p class="run-labs" aria-hidden="true"><span>19:12:40 접수</span><span data-opt>19:15:02 버전 2</span><span data-end>지금 19:17</span></p>
           </div>
+          <div class="st-row"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span><span class="t-meta t-3">버전 1은 새 버전으로 대체</span></div>
+          <div class="acts"><button class="btn" type="button" aria-label="T-1850 지시 수정">지시 수정</button><button class="btn" type="button" aria-label="T-1850 대기 취소">대기 취소</button></div>
         </div>
       </div>
-      <div>
-        <h3 class="group-h"><span>취소됨</span><span class="num">1건</span></h3>
-        <div class="items">
-          <div class="item" data-done>
-            <p class="item-title">작업창 복원 로그를 정리해 줘.</p>
-            <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span>
-            <div class="line-state"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="t-meta t-3">자동으로 다시 시작하지 않습니다</span></div>
-            <p class="meta"><span class="key">T-1851</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T19:16:20+09:00" title="2026-12-18 19:16:20">19:16</time> 대기 취소</span></p>
-            <div class="acts"><button class="btn" type="button" aria-label="T-1851과 같은 지시로 다시 요청">같은 지시로 다시 요청</button></div>
-          </div>
+      <div class="group">
+        <h3 class="group-h"><b>취소됨</b><span>1건</span></h3>
+        <div class="rec">
+          <p class="meta"><span class="key">T-1851</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T19:16:20+09:00" title="2026-12-18 19:16:20">19:16</time> 대기 취소</span></p>
+          <p class="q">작업창 복원 로그를 정리해 줘.</p>
+          <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span>
+          <div class="st-row"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="t-meta t-3">자동으로 다시 시작하지 않습니다</span></div>
+          <div class="acts"><button class="btn" type="button" aria-label="T-1851과 같은 지시로 다시 요청">같은 지시로 다시 요청</button></div>
         </div>
       </div>
       <p class="sys">Mac이 다시 연결되면 계정, 입력 버전, 기한, 취소 여부를 확인하고 <span class="nw">T-1850</span> 버전 2만 한 번 실행합니다.</p>
     </div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button" aria-current="true">대기 <span class="num">1</span></button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button" aria-current="true"><span data-icon="queue"></span><span class="tb-l">대기<span class="cnt">1</span></span></button></nav>
+  </div>
 </section>
 
-<!-- 4. 지시 수정 -->
+<!-- 지시 수정 -->
 <section class="state" id="b-edit" aria-labelledby="b-edit-h">
-  <div class="state-head">
-    <h2 id="b-edit-h">지시 수정</h2>
-    <p>19:15, 대기 탭. <span class="nw">T-1850</span> 행의 지시 수정을 누르면 아래에서 시트가 열립니다. 닫으면 대기 탭의 같은 위치로 돌아갑니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
+  <div class="state-head"><h2 id="b-edit-h">지시 수정</h2><span class="hud"><b>19:15</b> 대기 탭</span>
+    <p><span class="nw">T-1850</span> 행의 지시 수정을 누르면 아래에서 시트가 열립니다. 닫으면 대기 탭의 같은 위치로 돌아갑니다.</p></div>
+  <div class="phone">
     <div class="behind" inert>
-      <div class="app-bar pad-x">
-        <span class="logo" data-logo="symbol" data-size="20"></span>
-        <div class="app-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
-        <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+      <div class="m-bar pad-x">
+        <span class="logo" data-logo="symbol" data-size="24"></span>
+        <div class="m-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
+        <div class="m-right"><time class="clock" datetime="2026-12-18T19:15+09:00">19:15</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
       </div>
-      <div class="app-body pad-x">
-        <h3 class="group-h"><span>Mac 연결 대기</span><span class="num">2건</span></h3>
-        <p class="say">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
+      <div class="m-body pad-x">
+        <h3 class="group-h"><b>Mac 연결 대기</b><span>2건</span></h3>
+        <p class="q">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
       </div>
     </div>
     <div class="sheet pad-x" role="dialog" aria-modal="true" aria-labelledby="b-edit-sh">
@@ -206,164 +237,176 @@
       <p class="note">저장하면 버전 2로 다시 접수합니다. 버전 1은 새 버전으로 대체되어 실행하지 않습니다.</p>
       <button class="btn btn-primary btn-wide" type="button">새 버전으로 저장</button>
     </div>
-  </div></div>
+  </div>
 </section>
 
-<!-- 5. 대기 취소 -->
+<!-- 대기 취소 -->
 <section class="state" id="b-cancel" aria-labelledby="b-cancel-h">
-  <div class="state-head">
-    <h2 id="b-cancel-h">대기 취소</h2>
-    <p>19:16, 대기 탭. <span class="nw">T-1851</span> 행의 대기 취소를 누른 직후입니다. 확인 없이 바로 취소하고 행을 취소됨 묶음으로 옮깁니다. 알림의 ‘같은 지시로 다시 요청’은 8초 동안 보이고, 누르면 같은 지시를 새 작업으로 접수합니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
-      <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+  <div class="state-head"><h2 id="b-cancel-h">대기 취소</h2><span class="hud"><b>19:16</b> 대기 탭</span>
+    <p><span class="nw">T-1851</span> 행의 대기 취소를 누른 직후입니다. 확인 없이 바로 취소하고 행을 취소됨 묶음으로 옮깁니다. 알림의 ‘같은 지시로 다시 요청’은 8초 동안 보이고, 누르면 같은 지시를 새 작업으로 접수합니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T19:16+09:00">19:16</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
     </div>
-    <div class="app-body pad-x">
-      <div>
-        <h3 class="group-h"><span>Mac 연결 대기</span><span class="num">1건</span></h3>
-        <div class="items">
-          <div class="item">
-            <p class="item-title">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
-            <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span>
-            <div class="line-state"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></div>
-            <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
-            <div class="acts"><button class="btn" type="button" aria-label="T-1850 지시 수정">지시 수정</button><button class="btn" type="button" aria-label="T-1850 대기 취소">대기 취소</button></div>
-          </div>
+    <div class="m-body pad-x">
+      <div class="group">
+        <h3 class="group-h"><b>Mac 연결 대기</b><span>1건</span></h3>
+        <div class="m-card">
+          <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
+          <p class="q">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
+          <div class="st-row"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></div>
+          <div class="acts"><button class="btn" type="button" aria-label="T-1850 지시 수정">지시 수정</button><button class="btn" type="button" aria-label="T-1850 대기 취소">대기 취소</button></div>
         </div>
       </div>
-      <div>
-        <h3 class="group-h"><span>취소됨</span><span class="num">1건</span></h3>
-        <div class="items">
-          <div class="item" data-done>
-            <p class="item-title">작업창 복원 로그를 정리해 줘.</p>
-            <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span>
-            <div class="line-state"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="t-meta t-3">자동으로 다시 시작하지 않습니다</span></div>
-            <p class="meta"><span class="key">T-1851</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T19:16:20+09:00" title="2026-12-18 19:16:20">19:16</time> 대기 취소</span></p>
-          </div>
+      <div class="group">
+        <h3 class="group-h"><b>취소됨</b><span>1건</span></h3>
+        <div class="rec">
+          <p class="meta"><span class="key">T-1851</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T19:16:20+09:00" title="2026-12-18 19:16:20">19:16</time> 대기 취소</span></p>
+          <p class="q">작업창 복원 로그를 정리해 줘.</p>
+          <span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span>
+          <div class="st-row"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><span class="t-meta t-3">자동으로 다시 시작하지 않습니다</span></div>
         </div>
       </div>
     </div>
     <div class="toast-slot pad-x"><div class="toast" role="status"><span>T-1851 대기를 취소했습니다.</span><button class="btn" type="button">같은 지시로 다시 요청</button></div></div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button" aria-current="true">대기 <span class="num">1</span></button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button" aria-current="true"><span data-icon="queue"></span><span class="tb-l">대기<span class="cnt">1</span></span></button></nav>
+  </div>
 </section>
 
-<!-- 6. 클라우드 실행 -->
+<!-- 클라우드 실행 -->
 <section class="state" id="b-cloud" aria-labelledby="b-cloud-h">
-  <div class="state-head">
-    <h2 id="b-cloud-h">클라우드 실행</h2>
-    <p>19:12. 보낼 곳을 펼친 채 클라우드를 눌렀을 때입니다. 받는 계정과 과금은 그대로 보이고, 고를 수 없다는 사실과 이유, 대신 할 수 있는 일을 그 자리에 적습니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>메시지 중복 수정</b><span>iaser</span></div>
-      <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span>
+  <div class="state-head"><h2 id="b-cloud-h">클라우드 실행</h2><span class="hud"><b>19:12</b> 대화 탭</span>
+    <p>보낼 곳을 펼친 채 클라우드를 눌렀을 때입니다. 받는 계정과 과금은 그대로 보이고, 고를 수 없다는 사실과 이유, 대신 할 수 있는 일을 그 자리에 적습니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>메시지 중복 수정</b><span>iaser</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T19:12+09:00">19:12</time><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>Mac 연결 끊김</span></div>
     </div>
-    <div class="ctx pad-x"><span class="ctx-k">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
-    <div class="app-body pad-x"></div>
-    <div class="app-foot pad-x above-tabs">
+    <div class="ctx pad-x"><span class="hud">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span></div>
+    <div class="m-body pad-x">
+      <div class="thread">
+        <div class="from">
+          <span class="acct-tile" data-mode="read" aria-hidden="true">클</span>
+          <div class="from-b">
+            <p class="meta"><span>검토 결과</span><span class="key">T-1842</span><span><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></p>
+            <span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span>
+            <p class="say">검토 완료. 의견 2건, 차단 0건.</p>
+            <p class="meta"><span>병합 보류</span><span>자세한 요약은 검토 탭</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="m-foot pad-x">
       <div class="composer">
         <textarea rows="2" aria-label="지시">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</textarea>
         <div class="panel-in" role="group" aria-labelledby="b-cloud-g">
           <div class="sheet-head"><div><h3 class="t-ui t-medium" id="b-cloud-g">보낼 곳</h3></div><button class="btn btn-quiet btn-touch" type="button" aria-expanded="true">접기</button></div>
-          <div class="sendto-lines"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small">과금 구독 포함</span></div>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="sendto-v"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small t-2">과금 구독 포함</span></span></div>
           <fieldset><legend id="b-cloud-loc">실행 위치</legend>
-            <div class="seg" role="radiogroup" aria-labelledby="b-cloud-loc"><button type="button" role="radio" aria-checked="true">이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-cloud-why">클라우드</button></div>
+            <div class="seg" role="radiogroup" aria-labelledby="b-cloud-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-cloud-why"><span data-icon="cloud"></span>클라우드</button></div>
           </fieldset>
-          <div class="msg" id="b-cloud-why" role="status"><p class="t-small t-medium">클라우드는 아직 검증하지 않아 고를 수 없습니다</p>
+          <div class="why-cloud" id="b-cloud-why" role="status"><p class="t-small t-medium">클라우드는 아직 검증하지 않아 고를 수 없습니다</p>
             <p class="note">Claude Code 클라우드 작업은 구독 한도와 결과 회수를, Codex 클라우드 환경은 실행과 결과 반환을 확인한 뒤 계정별로 엽니다.</p>
             <p class="note">그전까지는 이 Mac에서 연결되면 실행하거나, 공식 앱에서 직접 실행하세요. 검증을 마치면 실행 중인 작업을 ‘클라우드 실행 중’으로 표시합니다.</p></div>
         </div>
       </div>
-      <button class="btn btn-primary btn-wide" type="button">이 Mac으로 보내기</button>
+      <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>이 Mac으로 보내기</button>
     </div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button">대기</button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button"><span data-icon="queue"></span>대기</button></nav>
+  </div>
 </section>
 
-<!-- 7. 승인 -->
+<!-- 승인 -->
 <section class="state" id="b-approve" aria-labelledby="b-approve-h">
-  <div class="state-head">
-    <h2 id="b-approve-h">승인</h2>
-    <p>15:21, 대기 탭, Mac 연결됨. <span class="nw">T-1846-1</span> 비용 승인(15:50 만료)이 들어왔습니다. 보는 항목과 상관없이 블록에 작업창과 지시 요약부터 다시 적습니다. 15:10 만료였던 병합 승인 <span class="nw">ap-1842-m</span>은 15:05에 대상이 바뀌어 지난 승인으로 내려갔습니다.</p>
-  </div>
-  <div class="phone"><div class="screen">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
-      <span class="status"><span class="mk mk-done" aria-hidden="true"></span>Mac 연결됨</span>
+  <div class="state-head"><h2 id="b-approve-h">승인</h2><span class="hud"><b>15:21</b> 대기 탭, Mac 연결됨</span>
+    <p><span class="nw">T-1846-1</span> 비용 승인(15:50 만료)이 들어왔습니다. 보는 항목과 상관없이 판에 작업창과 지시 요약부터 다시 적습니다. 15:10 만료였던 병합 승인 <span class="nw">ap-1842-m</span>은 15:05에 대상이 바뀌어 지난 승인으로 내려갔습니다.</p></div>
+  <div class="phone">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T15:21+09:00">15:21</time><span class="status"><span class="mk mk-done" aria-hidden="true"></span>Mac 연결됨</span></div>
     </div>
-    <div class="app-body pad-x">
-      <div>
-        <h3 class="group-h"><span>승인 필요</span><span class="num">1건</span></h3>
-        <div class="approval" role="group" aria-labelledby="b-ap-h">
-          <div class="approval-head" role="alert"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><h4 class="t-ui t-medium" id="b-ap-h">비용 승인</h4><span class="key">ap-1846-c</span></div>
-          <dl class="facts">
-            <dt>작업</dt><dd><span>메시지 중복 수정 작업창, <span class="key">T-1846</span> ‘복원 성능을 재는 시험을 추가해 줘.’</span></dd>
-            <dt>대상</dt><dd><span><span class="key">T-1846-1</span> 실행, 작업 사본 <code>h:c52e8a9</code></span></dd>
+    <div class="m-body pad-x">
+      <div class="group">
+        <h3 class="group-h"><b>승인 필요</b><span>1건</span></h3>
+        <div class="m-card">
+          <div class="card-hd"><p class="meta"><span class="key">T-1846</span><span>메시지 중복 수정</span></p><span class="hud">서버 요약</span></div>
+          <p class="q">복원 성능을 재는 시험을 추가해 줘.</p>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></div>
+          <!-- 15:20:00~15:21:00(60초). 접수 15:20:05 = 8.33%, 비용 승인 요청 15:20:12 = 20% -->
+          <div class="px-strip run" role="img" aria-label="15:20:05 접수, 15:20:12부터 비용 승인 대기">
+            <div class="px-lane"><i class="px-bar" style="--a:8.33%;--b:20%"></i><i class="px-wait" style="--a:20%"></i></div>
+            <p class="run-labs" aria-hidden="true"><span>15:20:05 접수</span><span data-live>15:20:12 요청</span><span data-end>지금 15:21</span></p>
+          </div>
+        </div>
+        <section class="approval approval-lit" role="group" aria-labelledby="b-ap-h">
+          <div class="ap-hd" role="alert">
+            <div class="ap-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="key">ap-1846-c</span></div>
+            <h4 class="t-title" id="b-ap-h">비용 승인</h4>
+          </div>
+          <dl>
+            <dt>작업</dt><dd>메시지 중복 수정 작업창<span class="sub"><span class="key">T-1846</span> ‘복원 성능을 재는 시험을 추가해 줘.’</span></dd>
+            <dt>대상</dt><dd><span class="key">T-1846-1</span> 실행, 작업 사본 <code>h:c52e8a9</code></dd>
             <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
             <dt>내용</dt><dd>이번 실행 1회. 실행기가 구독 포함 여부를 확인하지 못했습니다.</dd>
             <dt>비용</dt><dd><span class="tag tag-attn">추가 과금 확인 필요</span><span class="sub">계정 설정: 구독 포함</span></dd>
-            <dt>만료</dt><dd class="num"><time datetime="2026-12-18T15:50:00+09:00">15:50</time></dd>
-            <dt>요청 시각</dt><dd class="num"><time datetime="2026-12-18T15:20:12+09:00" title="2026-12-18 15:20:12">15:20</time></dd>
+            <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="2026-12-18T15:50:00+09:00">15:50</time><span class="countdown"><span class="num-xxl">29<small>분 남음</small></span></span></dd>
+            <dt>요청 시각</dt><dd><time class="num" datetime="2026-12-18T15:20:12+09:00">15:20:12</time></dd>
           </dl>
-          <p class="note">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</p>
-          <div class="acts"><button class="btn btn-primary" type="button">실행 승인</button><button class="btn" type="button">거절</button><button class="btn" type="button">근거 보기</button></div>
-        </div>
+          <p class="ap-note">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</p>
+          <div class="actions"><button class="btn btn-go" type="button"><span data-icon="play"></span>실행 승인</button><button class="btn" type="button">거절</button></div>
+          <div class="ap-why"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-ap-why"><span data-icon="lock"></span>근거 보기</button><p id="b-ap-why">변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다.</p></div>
+        </section>
       </div>
-      <div>
-        <h3 class="group-h"><span>지난 승인</span><span class="num">1건</span></h3>
-        <div class="items">
-          <div class="item" data-done>
-            <p class="item-title">병합 승인, <code>main</code>에 버전 <code>h:7f3d2c1</code></p>
-            <div class="line-state"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>폐기됨(대상 바뀜)</span><span class="t-meta t-3">작업 사본이 <code>h:c52e8a9</code>로 바뀜</span></div>
-            <p class="meta"><span class="key">ap-1842-m</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T15:05:20+09:00" title="2026-12-18 15:05:20">15:05</time></span></p>
-          </div>
+      <div class="group">
+        <h3 class="group-h"><b>지난 승인</b><span>1건</span></h3>
+        <div class="rec">
+          <p class="q">병합 승인, <code>main</code>에 버전 <code>h:7f3d2c1</code></p>
+          <div class="st-row"><span class="status"><span class="mk mk-end" aria-hidden="true"></span>폐기됨(대상 바뀜)</span><span class="t-meta t-3">작업 사본이 <code>h:c52e8a9</code>로 바뀜</span></div>
+          <p class="meta"><span class="key">ap-1842-m</span><span>메시지 중복 수정</span><span><time datetime="2026-12-18T15:05:20+09:00" title="2026-12-18 15:05:20">15:05</time></span></p>
         </div>
       </div>
     </div>
-    <nav class="tabbar" aria-label="화면"><button class="tb" type="button">대화</button><button class="tb" type="button">검토</button><button class="tb" type="button" aria-current="true">대기 <span class="num">1</span></button></nav>
-  </div></div>
+    <nav class="tabbar" aria-label="화면"><button class="tb" type="button"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button" aria-current="true"><span data-icon="queue"></span><span class="tb-l">대기<span class="cnt" data-act>1</span></span></button></nav>
+  </div>
 </section>
 
-<!-- 8. 완료와 보완 지시: 탭을 실제로 눌러 볼 수 있다 -->
+<!-- 완료와 보완 지시: 탭을 실제로 눌러 볼 수 있다 -->
 <section class="state" id="b-done" aria-labelledby="b-done-h">
-  <div class="state-head">
-    <h2 id="b-done-h">완료와 보완 지시</h2>
-    <p>14:13, 검토 탭, Mac 연결됨. 이 화면은 탭을 눌러 볼 수 있습니다. 대화 탭에서 <span class="nw">T-1842</span> 결과를 읽다가 검토 탭으로 와도 같은 <span class="nw">T-1842</span>를 보여 주고, 대화 탭으로 돌아가면 떠난 위치 그대로입니다. 대기 탭에는 방금 들어온 병합 승인 요청이 있습니다.</p>
-  </div>
-  <div class="phone"><div class="screen" id="b-demo">
-    <div class="app-bar pad-x">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="app-id" data-for="b-p-talk b-p-review"><b>메시지 중복 수정</b><span>iaser</span></div><div class="app-id" data-for="b-p-wait"><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
-      <span class="status"><span class="mk mk-done" aria-hidden="true"></span>Mac 연결됨</span>
+  <div class="state-head"><h2 id="b-done-h">완료와 보완 지시</h2><span class="hud"><b>14:13</b> 검토 탭, Mac 연결됨</span>
+    <p>이 화면은 탭을 눌러 볼 수 있습니다. 대화 탭에서 <span class="nw">T-1842</span> 결과를 읽다가 검토 탭으로 와도 같은 <span class="nw">T-1842</span>를 보여 주고, 대화 탭으로 돌아가면 떠난 위치 그대로입니다. 대기 탭에는 방금 들어온 병합 승인 요청이 있습니다.</p></div>
+  <div class="phone" id="b-demo">
+    <div class="m-bar pad-x">
+      <span class="logo" data-logo="symbol" data-size="24"></span>
+      <div class="m-id" data-for="b-p-talk b-p-review"><b>메시지 중복 수정</b><span>iaser</span></div><div class="m-id" data-for="b-p-wait" hidden><b>대기 중인 작업</b><span>iaser, 모든 작업창</span></div>
+      <div class="m-right"><time class="clock" datetime="2026-12-18T14:13+09:00">14:13</time><span class="status"><span class="mk mk-done" aria-hidden="true"></span>Mac 연결됨</span></div>
     </div>
-    <div class="ctx pad-x" data-for="b-p-talk b-p-review"><span class="ctx-k">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="t-meta t-3"><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></div>
+    <div class="ctx pad-x" data-for="b-p-talk b-p-review"><span class="hud">보는 항목</span><span class="key">T-1842</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="mono-meta"><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></span></div>
     <div class="tab-scroll pad-x">
       <div role="tabpanel" id="b-p-talk" aria-labelledby="b-t-talk">
         <h3 class="panel-h">대화 탭</h3>
         <div class="thread">
-          <div class="msg mine">
+          <div class="m-card">
             <p class="meta"><span class="key">T-1842</span><span><time datetime="2026-12-18T14:02:11+09:00" title="2026-12-18 14:02:11">14:02</time> 접수</span></p>
             <p class="say"><span class="nw">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="nw">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p>
           </div>
           <div class="events" role="list" aria-label="T-1842 상태 기록">
-            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>수정 단계 시작</span><time class="row-meta" datetime="2026-12-18T14:02:15+09:00" title="2026-12-18 14:02:15">14:02</time></div>
-            <div class="event" role="listitem"><span class="mk mk-fail" aria-hidden="true"></span><span>재현 검사 1건 실패, 기준 <code>a41c9e2</code></span><time class="row-meta" datetime="2026-12-18T14:03:02+09:00" title="2026-12-18 14:03:02">14:03</time></div>
-            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>검사 2건 통과, 버전 <code>h:7f3d2c1</code></span><time class="row-meta" datetime="2026-12-18T14:09:52+09:00" title="2026-12-18 14:09:52">14:09</time></div>
-            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>수정 단계 완료, 변경 파일 2개</span><time class="row-meta" datetime="2026-12-18T14:10:05+09:00" title="2026-12-18 14:10:05">14:10</time></div>
+            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>수정 단계 시작</span><time class="mono-meta" datetime="2026-12-18T14:02:15+09:00" title="2026-12-18 14:02:15">14:02</time></div>
+            <div class="event" role="listitem"><span class="mk mk-fail" aria-hidden="true"></span><span>재현 검사 1건 실패, 기준 <code>a41c9e2</code></span><time class="mono-meta" datetime="2026-12-18T14:03:02+09:00" title="2026-12-18 14:03:02">14:03</time></div>
+            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>검사 2건 통과, 버전 <code>h:7f3d2c1</code></span><time class="mono-meta" datetime="2026-12-18T14:09:52+09:00" title="2026-12-18 14:09:52">14:09</time></div>
+            <div class="event" role="listitem"><span class="mk mk-done" aria-hidden="true"></span><span>수정 단계 완료, 변경 파일 2개</span><time class="mono-meta" datetime="2026-12-18T14:10:05+09:00" title="2026-12-18 14:10:05">14:10</time></div>
           </div>
           <details class="handoff" open><summary><span class="joint" aria-hidden="true"></span><span class="handoff-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span class="acct-name" aria-hidden="true">코덱스-개발</span><span aria-hidden="true">→</span><span class="acct-name" aria-hidden="true">클로드-검토</span></span><span class="t-small">변경 파일 2개</span><span class="row-meta"><time datetime="2026-12-18T14:10:07+09:00" title="2026-12-18 14:10:07">14:10</time></span></summary>
             <dl class="handoff-body"><dt>작업</dt><dd><span class="key">T-1842</span></dd><dt>검사</dt><dd>2건 통과</dd><dt>다음 계정</dt><dd><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span></dd><dt>넘기지 않음</dt><dd>전체 대화, 기존 세션, 쓰기 권한, 이전 승인</dd></dl></details>
           <div class="events" role="list" aria-label="T-1842 검토 기록">
-            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>검토 대기</span><time class="row-meta" datetime="2026-12-18T14:10:09+09:00" title="2026-12-18 14:10:09">14:10</time></div>
+            <div class="event" role="listitem"><span class="mk mk-wait" aria-hidden="true"></span><span>검토 대기</span><time class="mono-meta" datetime="2026-12-18T14:10:09+09:00" title="2026-12-18 14:10:09">14:10</time></div>
           </div>
-          <div class="result" data-reading role="group" aria-labelledby="b-res-h">
-            <div class="line-state"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><h4 class="t-ui t-medium" id="b-res-h">T-1842 결과</h4></div>
+          <div class="reading" data-reading role="group" aria-labelledby="b-res-h">
+            <div class="st-row"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><h4 class="t-small t-medium" id="b-res-h">T-1842 결과</h4></div>
             <p class="say">검토 완료. 의견 2건, 차단 0건.</p>
             <p class="meta"><span>읽던 자리</span><span>자세한 요약은 검토 탭</span></p>
           </div>
@@ -372,46 +415,65 @@
       <div role="tabpanel" id="b-p-review" aria-labelledby="b-t-review">
         <h3 class="panel-h">검토 탭</h3>
         <div class="review">
-          <div class="review-sec"><h4 class="h-sec">검토 계정</h4><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><p class="meta"><span>검토할 버전 <code>h:7f3d2c1</code></span><span>파일 변경 없음 확인</span></p></div>
-          <div class="review-sec"><h4 class="h-sec">결과</h4><p class="say">검토 완료. 병합을 막을 의견 없음.</p></div>
           <div class="review-sec"><h4 class="h-sec">결과 요약</h4>
-            <dl class="facts"><dt>의견</dt><dd>2건, 차단 0건</dd><dt>검사</dt><dd>2건 통과</dd><dt>변경 파일</dt><dd>2개</dd><dt>병합</dt><dd><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span>승인 요청은 대기 탭</span></dd></dl>
+            <dl class="m-reads m-inst inst">
+              <div class="readout"><dt class="hud">의견</dt><dd class="num-xl">2<small>건</small></dd></div>
+              <div class="readout"><dt class="hud">차단</dt><dd class="num-xl">0<small>건</small></dd></div>
+              <div class="readout"><dt class="hud">검사 통과</dt><dd class="num-xl">2<small>건</small></dd></div>
+              <div class="readout"><dt class="hud">변경 파일</dt><dd class="num-xl">2<small>개</small></dd></div>
+            </dl>
+            <dl class="facts"><dt>병합</dt><dd><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span> <span class="t-3">승인 요청은 대기 탭</span></dd></dl>
             <p class="note">파일 이름, 변경분, 검토 결론과 의견 원문은 휴대폰으로 오지 않습니다. Mac의 작업창에서 확인하세요.</p></div>
+          <div class="review-sec"><h4 class="h-sec">결과</h4><p class="say">검토 완료. 병합을 막을 의견 없음.</p></div>
+          <div class="review-sec"><h4 class="h-sec">검토 계정</h4>
+            <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
+            <p class="meta"><span>검토할 버전 <code>h:7f3d2c1</code></span><span>파일 변경 없음 확인</span></p></div>
         </div>
       </div>
       <div role="tabpanel" id="b-p-wait" aria-labelledby="b-t-wait">
         <h3 class="panel-h">대기 탭</h3>
-        <div>
-          <h4 class="group-h"><span>승인 필요</span><span class="num">1건</span></h4>
-          <div class="approval" role="group" aria-labelledby="b-mg-h">
-            <div class="approval-head" role="alert"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><h5 class="t-ui t-medium" id="b-mg-h">병합 승인</h5><span class="key">ap-1842-m</span></div>
-            <dl class="facts">
-              <dt>작업</dt><dd><span>메시지 중복 수정 작업창, <span class="key">T-1842</span> ‘작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.’</span></dd>
-              <dt>대상</dt><dd><span><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</span></dd>
+        <div class="group">
+          <section class="approval" role="group" aria-labelledby="b-mg-h">
+            <div class="ap-hd" role="alert">
+              <div class="ap-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="key">ap-1842-m</span></div>
+              <h4 class="t-title" id="b-mg-h">병합 승인</h4>
+            </div>
+            <dl>
+              <dt>작업</dt><dd>메시지 중복 수정 작업창<span class="sub"><span class="key">T-1842</span> ‘작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.’</span></dd>
+              <dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</dd>
               <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
               <dt>내용</dt><dd>요약만 있음. 변경 파일 2개, 검사 2건 통과, 검토 의견 2건(차단 0건)</dd>
               <dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd>
-              <dt>만료</dt><dd class="num"><time datetime="2026-12-18T15:10:00+09:00">15:10</time></dd>
-              <dt>요청 시각</dt><dd class="num"><time datetime="2026-12-18T14:13:40+09:00" title="2026-12-18 14:13:40">14:13</time></dd>
+              <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="2026-12-18T15:10:00+09:00">15:10</time><span class="countdown"><span class="num-xl">56<small>분 남음</small></span></span></dd>
+              <dt>요청 시각</dt><dd><time class="num" datetime="2026-12-18T14:13:40+09:00">14:13:40</time></dd>
             </dl>
-            <p class="note" id="b-mg-why">Mac에서 내용을 확인한 뒤 승인할 수 있습니다. 거절은 이 휴대폰에서도 할 수 있습니다.</p>
-          <p class="note" id="b-mg-why2">변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다.</p>
-            <div class="acts"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why">병합 승인</button><button class="btn" type="button">거절</button><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why2">근거 보기</button></div>
-          </div>
+            <div class="actions"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why"><span data-icon="lock"></span>병합 승인</button><button class="btn" type="button">거절</button></div>
+            <p class="ap-lock" id="b-mg-why"><span data-icon="mac"></span><span>Mac에서 내용을 확인한 뒤 승인할 수 있습니다. 거절은 이 휴대폰에서도 할 수 있습니다.</span></p>
+            <div class="ap-why"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why2"><span data-icon="lock"></span>근거 보기</button><p id="b-mg-why2">변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다.</p></div>
+          </section>
         </div>
       </div>
     </div>
-    <div class="app-foot pad-x above-tabs" data-for="b-p-review"><button class="btn btn-primary btn-wide" type="button">보완 지시</button></div>
+    <div class="m-foot pad-x" data-for="b-p-review"><button class="btn btn-primary btn-wide" type="button">보완 지시</button></div>
     <div class="tabbar" role="tablist" aria-label="화면">
-      <button class="tb" type="button" role="tab" id="b-t-talk" aria-controls="b-p-talk" aria-selected="false">대화</button>
-      <button class="tb" type="button" role="tab" id="b-t-review" aria-controls="b-p-review" aria-selected="true">검토</button>
-      <button class="tb" type="button" role="tab" id="b-t-wait" aria-controls="b-p-wait" aria-selected="false">대기 <span class="num">1</span></button>
+      <button class="tb" type="button" role="tab" id="b-t-talk" aria-controls="b-p-talk" aria-selected="false"><span data-icon="comment"></span>대화</button>
+      <button class="tb" type="button" role="tab" id="b-t-review" aria-controls="b-p-review" aria-selected="true"><span data-icon="review"></span>검토</button>
+      <button class="tb" type="button" role="tab" id="b-t-wait" aria-controls="b-p-wait" aria-selected="false"><span data-icon="queue"></span><span class="tb-l">대기<span class="cnt" data-act>1</span></span></button>
     </div>
-  </div></div>
+  </div>
 </section>
 
 </main>
+<script src="../../system/logo.js"></script>
+<script src="../../system/icons.js"></script>
 <script>
+  // 테마: 다른 안으로 가도 같은 테마를 잇고, 지금 테마 링크와 휴대폰 상태 표시줄 색을 맞춘다. 스크립트가 없어도 어두운 기본으로 모두 보인다.
+  (() => {
+    const light = document.documentElement.dataset.theme === 'light';
+    if (location.search) for (const a of document.querySelectorAll('.strip-nav a[href$=".html"]')) a.href = a.getAttribute('href') + location.search;
+    document.querySelector(`[data-theme-link="${light ? 'light' : 'dark'}"]`).setAttribute('aria-current', 'true');
+    document.querySelector('meta[name="theme-color"]').content = light ? '#EFECE2' : '#141511';
+  })();
   // 탭 시연. 탭마다 스크롤 위치를 저장하고, 대화 탭은 처음 열 때 ‘읽던 자리’(T-1842 결과)로 맞춘다.
   (() => {
     const screen = document.getElementById('b-demo');
@@ -447,6 +509,5 @@
     show(current);
   })();
 </script>
-<script src="../../system/logo.js"></script>
 </body>
 </html>

@@ -4,82 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S03 웹 작업창 B안 분할 검토</title>
-<meta name="description" content="iaser D02 S03 웹 작업창 B안. 왼쪽 대화, 오른쪽 패널(계정과 파일, 변경분, 비교)을 나란히 두고 1024px에서는 둘을 번갈아 본다.">
+<meta name="description" content="iaser D02 S03 웹 작업창 B안. 가운데는 실행 추적과 변경분·비교를 읽는 검토 면, 오른쪽은 대화와 입력 상자다. 1024px에서는 둘을 번갈아 본다.">
+<script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
 <style>
-  /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md and docs/basic-plan.md ch.4 */
-  /* B안: 위 작업창 탭 + 왼쪽 대화(바탕색) + 오른쪽 패널(표면색). 패널은 지금 다루는 대상(계정과 파일, 변경분과 의견, 비교 답변)을 연다. */
-  .app.b-app { grid-template-rows: auto auto minmax(0, 1fr); }
-  .b-wtabs { padding: 0 var(--space-4); }
-  .b-wtabs .tab .truncate { max-width: 240px; }
-  .b-body { display: grid; grid-template-columns: minmax(360px, 440px) minmax(0, 1fr); min-height: 0; }
+  /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md v2 and design/directions/D2 */
+  /* B안: D2 기준 장면의 배치. 가운데 검토 면(작업 머리 → 실행 추적 → 패널) + 오른쪽 대화 열 400(대화 → 입력 상자) + 바닥 연결 사슬. */
+  .b-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--w-panel); }
+  .b-body[data-split] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .b-seg { display: none; }
-  .b-conv { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
-  .b-conv-scroll { display: grid; align-content: start; padding: var(--space-6) var(--space-5); min-width: 0; }
-  .b-conv .thread { gap: var(--space-6); }
-  .b-compose { padding: 0 var(--space-5) var(--space-5); }
-  .b-review { display: grid; grid-template-rows: auto auto minmax(0, 1fr); align-content: start; min-width: 0; background: var(--surface); border-left: var(--line-w) solid var(--line); }
-  .b-rhead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-width: 0; padding: 0 var(--space-4); border-bottom: var(--line-w) solid var(--line); }
-  .b-rhead .tabs { border-bottom: 0; min-width: 0; }
-  .b-rhead .tab[aria-disabled="true"] { color: var(--text-3); cursor: not-allowed; }
-  .b-rhead-end { position: relative; flex: none; }
-  .b-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-4); border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
-  .b-strip .b-end { margin-left: auto; }
-  .b-rbody { display: grid; align-content: start; gap: var(--space-6); min-width: 0; padding: var(--space-4) var(--space-4) var(--space-6); }
-  .b-sec { display: grid; gap: var(--space-2); min-width: 0; }
-  .b-sec-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
-  .b-sec-h h4 { font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-bold); }
-  .b-search { display: flex; align-items: center; gap: var(--space-2); }
-  .b-search .input { max-width: 360px; }
-  .b-table td .acct-name { display: block; max-width: 26ch; }
-  .b-table input, .b-files input { width: 16px; height: 16px; margin: 0; accent-color: var(--text); }
-  .b-files > li { grid-template-columns: 16px minmax(0, 1fr) auto; }
-  .b-note { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
+  .b-main { display: grid; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-5) var(--space-5) var(--space-6); }
+  .b-rail { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; padding: var(--space-5); border-left: var(--line-w) solid var(--line); }
+  .b-thread { display: grid; align-content: start; gap: var(--space-5); min-width: 0; }
+  .b-rail > .b-compose { display: grid; gap: var(--space-3); margin-top: auto; }
+  .b-rail .say-q { font-size: var(--fs-ui); line-height: 22px; }
+  .b-rail .res-bd { font-size: var(--fs-ui); line-height: 22px; }
+  .b-empty { color: var(--text-2); }
 
-  /* 변경분 옆 의견 칸 */
-  .b-diffgrid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-4); align-items: start; }
-  .b-cmt { display: grid; gap: var(--space-3); padding: var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); background: var(--bg); font-size: var(--fs-small); line-height: var(--lh-small); }
+  /* 패널 안 */
+  .b-diffgrid { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: var(--space-4); align-items: start; }
+  .b-cmt { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-1) 0 var(--space-1) var(--space-4); border-left: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
   .b-cmt > .status { justify-self: start; }
-  .b-hand { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
-  .b-hand-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-  .b-rbody-fill { grid-template-rows: minmax(0, 1fr) auto; align-content: stretch; }
+  .b-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .b-search .input { width: 280px; }
   .b-detach { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 2; width: 300px; }
-  .b-rhead-end > summary { list-style: none; }
-  .b-rhead-end > summary::-webkit-details-marker { display: none; }
-  /* 알림은 입력 상자 위에 둔다. 입력 상자, 대상 줄, 보내기를 가리지 않는다(범위 공통 규칙 1) */
-  .b-compose > .toast { margin-bottom: var(--space-3); }
+  .pnl-end > details > summary { list-style: none; }
+  .pnl-end > details > summary::-webkit-details-marker { display: none; }
+  .b-stat { display: grid; gap: var(--space-1); }
+  .b-stat > li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 32px; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .b-q { display: grid; gap: var(--space-2); }
+  .b-cite figcaption { margin-bottom: var(--space-2); }
+  .b-cite .ln { grid-template-columns: 4ch 1ch max-content auto; }
+  .b-mark .ln { grid-template-columns: 4ch 4ch 2ch max-content auto; }
+  .ref-who.hud { align-self: center; color: var(--text); }
+  .ref-who { display: inline-flex; gap: var(--space-1); padding: 0 var(--space-2) 0 var(--space-4); }
+  .ref-who .acct-tile { width: 16px; height: 16px; font-size: 10px; }
+  .b-split-hd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
+  .b-split-hd .tabs { border-bottom: 0; }
+  .b-split-hd .pnl-end { margin-left: auto; }
+  .b-pane { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; padding: var(--space-5); }
+  .b-pane > .b-compose { display: grid; gap: var(--space-3); margin-top: auto; }
+  .b-pane-empty { flex: 1 1 auto; display: grid; place-content: center; gap: var(--space-2); min-height: 240px; text-align: center; color: var(--text-2); }
+  .trace-note[data-mid] { top: 12px; }
 
-  /* 비교: 두 답을 패널 안에서 세로 1px 선으로 나눈다 */
-  .b-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
-  .b-ans { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-4) 0; }
-  .b-ans + .b-ans { padding: var(--space-4) 0 var(--space-4) var(--space-5); border-left: var(--line-w) solid var(--line); }
-  .b-ans[aria-current="true"] { padding-inline: var(--space-4); background: var(--bg); box-shadow: inset 0 0 0 1px var(--control); border-radius: var(--radius-m); border-left-color: transparent; }
-  .b-ans ol { display: grid; gap: var(--space-1); padding-left: var(--space-5); list-style: decimal; }
-  .b-stub { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 36px; padding: var(--space-1) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); }
-
-  .composer .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; }
-
-  /* 좁은 폭(컨테이너 1100 이하): 두 영역을 번갈아 본다. 라디오 두 개로 바꾸며 스크립트가 없다. 각 영역은 읽던 위치를 라벨에 남긴다 */
+  /* 좁은 폭(컨테이너 1100 이하): 검토 면과 대화를 번갈아 본다. 라디오 두 개로 바꾸고 칸마다 읽던 위치를 적는다 */
   .b-seg input { position: absolute; opacity: 0; pointer-events: none; }
   .b-seg label { display: grid; flex: 1 1 0; min-width: 0; padding: var(--space-1) var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); cursor: pointer; }
-  .b-seg label b { font-weight: var(--fw-medium); }
-  .b-seg label span { font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .b-seg input:checked + label { background: var(--raised); border-color: var(--control); }
+  .b-seg label b { font-weight: var(--fw-bold); }
+  .b-seg label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+  .b-seg input:checked + label { background: var(--raised); border-color: var(--control); box-shadow: inset 0 -2px 0 var(--live); }
   .b-seg input:focus-visible + label { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
   @container (max-width: 1100px) {
-    .b-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .b-body, .b-body[data-split] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
     .b-seg { display: flex; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: var(--line-w) solid var(--line); }
-    .b-body:has(.b-seg input[value="conv"]:checked) > .b-review { display: none; }
-    .b-body:has(.b-seg input[value="rev"]:checked) > .b-conv { display: none; }
-    .b-review { border-left: 0; }
-    .b-conv-scroll, .b-compose { width: min(100%, var(--w-measure)); margin-inline: auto; }
+    .b-body:has(.b-seg input[value="conv"]:checked) > :is(.b-main, .b-pane) { display: none; }
+    .b-body:has(.b-seg input[value="rev"]:checked) > .b-rail { display: none; }
+    .b-rail { border-left: 0; }
+    .b-rail > *, .b-pane > * { width: min(100%, var(--w-measure)); margin-inline: auto; }
     .b-diffgrid { grid-template-columns: minmax(0, 1fr); }
-  }
-  @container (max-width: 760px) {
-    .b-cols { grid-template-columns: minmax(0, 1fr); }
-    .b-ans + .b-ans { padding-left: 0; border-left: 0; border-top: var(--line-w) solid var(--line); }
+    .ws-tabs .tab .kbd { display: none; }
   }
 </style>
 </head>
@@ -88,29 +73,56 @@
   <div class="opt-row">
     <div class="opt-title"><span class="logo" data-logo="symbol" data-size="20"></span><h1>S03 웹 작업창</h1><span class="t-2">B안 분할 검토</span></div>
     <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html">A안</a><a href="B.html" aria-current="page">B안</a><a href="C.html">C안</a></nav>
+    <nav class="opt-theme" aria-label="테마"><a href="?" data-t="dark">어두운</a><a href="?theme=light" data-t="light">라이트</a></nav>
   </div>
-  <p class="opt-sum">왼쪽은 대화, 오른쪽은 지금 다루는 대상입니다. 계정과 파일은 오른쪽 표에서 고르고, 변경분과 비교 답변도 오른쪽에 나란히 엽니다. 1024px에서는 두 영역을 번갈아 보고, 바꿔도 읽던 위치를 남깁니다.</p>
+  <p class="opt-sum">가운데는 읽는 자리, 오른쪽은 쓰는 자리입니다. 가운데 검토 면에 실행 추적과 변경분·검토 의견·답 비교가 열리고, 오른쪽 대화 열 맨 아래 입력 상자로 지시합니다. 계정과 파일도 가운데 표에서 고릅니다. 1024px에서는 두 자리를 번갈아 보고, 바꿔도 읽던 위치를 남깁니다.</p>
   <nav class="opt-states" aria-label="상태로 이동"><a href="#s-empty">빈 화면</a><a href="#s-pick">계정·파일 선택</a><a href="#s-tabs">탭과 창 분리</a><a href="#s-split">좌우 분할</a><a href="#s-compare">병렬 비교</a><a href="#s-ask">선택 답변 재질문</a><a href="#s-narrow">1024에서 접힘</a><a href="#s-cancel">대기 취소 직후</a></nav>
 </header>
 
 <main class="frames">
 
-<!-- 1. 빈 화면 -->
+<!-- 1. 빈 화면 (시간선 밖: 처음 연 작업창) -->
 <section class="frame" id="s-empty" aria-labelledby="s-empty-h">
-  <div class="frame-head"><h2 id="s-empty-h">빈 화면</h2><p>첫 작업창입니다. 오른쪽 패널에 부를 수 있는 계정이 표로 열려 있고, 변경분과 검토 의견 탭은 인계가 생길 때까지 비활성입니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-empty-t00" aria-controls="s-empty-p0" aria-selected="true" type="button"><span class="truncate">새 작업창</span><span class="kbd">⌘1</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-empty-p0" aria-labelledby="s-empty-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b1" id="b1-c" value="conv" checked><label for="b1-c"><b>대화</b><span>아직 보낸 지시 없음</span></label><input type="radio" name="b1" id="b1-r" value="rev"><label for="b1-r"><b>계정과 파일</b><span>계정 2개 연결됨</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="msg"><h3 class="t-title">새 작업창</h3><p class="t-body t-2">이 작업창은 <b>iaser</b> 프로젝트에서 실행합니다. 오른쪽 표에서 계정을 고르거나 입력란에 @를 쓰세요.</p></div>
-        </div>
+  <div class="frame-head"><h2 id="s-empty-h">빈 화면</h2><p>처음 연 작업창입니다. 가운데에 부를 수 있는 계정이 표로 열려 있고, 실행 추적은 꺼진 화면으로 기다립니다. 변경분과 검토 의견 탭은 인계가 생길 때까지 비활성입니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-empty-t00" aria-controls="s-empty-p0" aria-selected="true" type="button"><span class="truncate">새 작업창</span><span class="kbd">⌘1</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-empty-p0" aria-labelledby="s-empty-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b1" id="b1-r" value="rev"><label for="b1-r"><b>계정과 파일</b><span>계정 2개 연결됨</span></label><input type="radio" name="b1" id="b1-c" value="conv" checked><label for="b1-c"><b>대화</b><span>아직 보낸 지시 없음</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><div class="task-title"><h3>새 작업창</h3></div></div>
+        <figure class="trace" aria-labelledby="s-empty-tr">
+          <figcaption class="trace-head"><p class="hud hud-row" id="s-empty-tr"><b>실행 추적</b><span>지시 없음</span></p></figcaption>
+          <div class="trace-screen"><div class="trace-empty"><p>지시를 보내면 접수, 수정, 인계, 검토가 이 화면의 시간축에 한 줄씩 쌓입니다.</p></div></div>
+        </figure>
+        <section class="pnl" aria-label="가운데 패널: 계정과 파일">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-empty-t10" aria-controls="s-empty-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-empty-t11" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-empty-t12" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div></div>
+          <div class="pnl-strip"><span class="t-2">변경분과 검토 의견은 인계가 끝나면 이 패널에 나란히 열립니다.</span></div>
+          <div class="pnl-bd" role="tabpanel" id="s-empty-p1" aria-labelledby="s-empty-t10">
+            <div class="sec">
+              <div class="sec-h"><h4>부를 수 있는 계정</h4><span class="note">표에서 고르면 입력 상자 아래 대상에 들어갑니다</span></div>
+              <table class="table">
+                <thead><tr><th scope="col"><span class="sr-only">대상</span></th><th scope="col">계정</th><th scope="col">모드</th><th scope="col">실행 위치</th><th scope="col">과금</th><th scope="col">연결</th></tr></thead>
+                <tbody>
+                  <tr><td><input type="checkbox" aria-label="코덱스-개발을 대상으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span></span></td><td><span class="tag tag-write">쓰기</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                  <tr><td><input type="checkbox" aria-label="클로드-검토를 대상으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="sec">
+              <div class="sec-h"><h4>파일</h4><span class="note">#을 쓰거나 아래에서 검색합니다</span></div>
+              <p class="note">아직 붙인 파일이 없습니다.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>새 작업창</span></p>
+        <p class="b-empty">이 작업창은 <b>iaser</b> 프로젝트에서 실행합니다. 가운데 표에서 계정을 고르거나 입력 상자에 @를 쓰세요.</p>
         <div class="b-compose">
           <div class="composer">
             <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">지시를 쓰세요</div>
@@ -118,119 +130,152 @@
           </div>
         </div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-empty-t10" aria-controls="s-empty-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-empty-t11" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-empty-t12" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div><button class="btn btn-quiet" type="button">패널 닫기</button></div>
-        <div class="b-strip"><span class="t-2">변경분과 검토 의견은 인계가 끝나면 이 패널에 나란히 열립니다.</span></div>
-        <div class="b-rbody" role="tabpanel" id="s-empty-p1" aria-labelledby="s-empty-t10">
-          <div class="b-sec">
-            <div class="b-sec-h"><h4>부를 수 있는 계정</h4><span class="b-note">표에서 고르면 입력란 아래 대상에 들어갑니다</span></div>
-            <table class="table b-table">
-              <thead><tr><th scope="col"><span class="sr-only">대상</span></th><th scope="col">별칭</th><th scope="col">공급자</th><th scope="col">모드</th><th scope="col">실행 위치</th><th scope="col">과금</th><th scope="col">연결</th></tr></thead>
-              <tbody>
-                <tr><td><input type="checkbox" aria-label="코덱스-개발을 대상으로"></td><td><span class="acct-name">코덱스-개발</span></td><td>Codex</td><td><span class="tag tag-write">쓰기</span></td><td>이 Mac</td><td>구독 포함</td><td class="num">연결됨</td></tr>
-                <tr><td><input type="checkbox" aria-label="클로드-검토를 대상으로"></td><td><span class="acct-name">클로드-검토</span></td><td>Claude Code</td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td class="num">연결됨</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="b-sec">
-            <div class="b-sec-h"><h4>파일</h4><span class="b-note">#을 쓰거나 아래에서 검색합니다</span></div>
-            <p class="b-note">아직 붙인 파일이 없습니다.</p>
-          </div>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 2. 계정·파일 선택 -->
+<!-- 2. 계정·파일 선택 (시간선 밖: 첫 지시를 쓰는 중) -->
 <section class="frame" id="s-pick" aria-labelledby="s-pick-h">
-  <div class="frame-head"><h2 id="s-pick-h">계정·파일 선택</h2><p>오른쪽 패널 검색란에 ‘클’을 쓰면 표가 좁혀지고, 모드·실행 위치·과금 열을 보며 고릅니다. 파일도 같은 패널에서 검색해 붙입니다. 고른 결과는 왼쪽 입력 상자 아래에 쌓입니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-pick-t00" aria-controls="s-pick-p0" aria-selected="true" type="button"><span class="truncate">새 작업창</span><span class="kbd">⌘1</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-pick-p0" aria-labelledby="s-pick-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b2" id="b2-c" value="conv"><label for="b2-c"><b>대화</b><span>입력 중: @코덱스-개발, 파일 2개</span></label><input type="radio" name="b2" id="b2-r" value="rev" checked><label for="b2-r"><b>계정과 파일</b><span>검색 ‘클’</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="msg"><h3 class="t-title">새 작업창</h3><p class="t-body t-2">첫 지시를 보내면 이 자리에 대화가 쌓입니다.</p></div>
-        </div>
+  <div class="frame-head"><h2 id="s-pick-h">계정·파일 선택</h2><p>가운데 검색란에 ‘클’을 쓰면 표가 좁혀지고, 모드·실행 위치·과금 열을 보며 고릅니다. 파일도 같은 패널에서 검색해 붙입니다. 고른 결과는 오른쪽 입력 상자 아래 ‘수정’·‘검토’ 줄로 바로 붙습니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-pick-t00" aria-controls="s-pick-p0" aria-selected="true" type="button"><span class="truncate">새 작업창</span><span class="kbd">⌘1</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-pick-p0" aria-labelledby="s-pick-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b2" id="b2-r" value="rev" checked><label for="b2-r"><b>계정과 파일</b><span>검색 ‘클’</span></label><input type="radio" name="b2" id="b2-c" value="conv"><label for="b2-c"><b>대화</b><span>입력 중: @코덱스-개발, 파일 2개</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><div class="task-title"><h3>새 작업창</h3></div><p class="task-sub t-small">첫 지시를 쓰는 중입니다.</p></div>
+        <section class="pnl" aria-label="가운데 패널: 계정과 파일">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-pick-t10" aria-controls="s-pick-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-pick-t11" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-pick-t12" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div></div>
+          <div class="pnl-bd" role="tabpanel" id="s-pick-p1" aria-labelledby="s-pick-t10">
+            <div class="sec">
+              <div class="sec-h"><h4>검토 계정</h4><span class="note"><span class="keys"><span class="kbd">↑</span><span class="kbd">↓</span> 이동</span> <span class="keys"><span class="kbd">Space</span> 고르기</span></span></div>
+              <div class="b-search"><label class="sr-only" for="b2-q">검토 계정 검색</label><input class="input" id="b2-q" type="search" value="클"><span class="kbd">⌘K</span><span class="note">‘클’과 일치하는 계정 2개</span></div>
+              <table class="table">
+                <thead><tr><th scope="col">검토</th><th scope="col">계정</th><th scope="col">모드</th><th scope="col">실행 위치</th><th scope="col">과금</th><th scope="col">연결</th></tr></thead>
+                <tbody>
+                  <tr aria-selected="true"><td><input type="checkbox" checked aria-label="클로드-검토를 검토 계정으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                  <tr><td><input type="checkbox" aria-label="클로드-검토-보안점검-외부감사대응-장기보관용을 검토 계정으로"></td><td><span class="acct-cell"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span></span></td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td><span class="tag tag-attn">추가 과금 확인 필요</span></td><td><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></td></tr>
+                </tbody>
+              </table>
+              <p class="note">추가 과금 확인이 필요한 계정을 고르면 보내기 전에 비용 확인 단계가 붙습니다.</p>
+            </div>
+            <div class="sec">
+              <div class="sec-h"><h4>파일</h4><span class="note">검색 ‘restore’, 3개 일치, 2개 붙임</span></div>
+              <ul class="files fl" data-pick>
+                <li><input type="checkbox" checked aria-label="restoreMessages.ts 붙이기"><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">붙임</span></li>
+                <li><input type="checkbox" aria-label="restoreMessages.test.ts 붙이기"><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span><span class="num"></span></li>
+                <li><input type="checkbox" checked aria-label="restoreMessagesAfterReopenWithCachedTail.test.ts 붙이기"><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><span class="num">붙임</span></li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>새 작업창</span></p>
+        <p class="b-empty">첫 지시를 보내면 이 자리에 대화가 쌓입니다.</p>
         <div class="b-compose">
-          <div class="composer">
+          <div class="composer is-focus">
             <div class="ce" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0"><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 검토 계정에 변경분을 넘겨줘.</div>
             <div class="chips" aria-label="붙인 파일">
-              <span class="fchip" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessages.ts 빼기"><span class="i-x" aria-hidden="true"></span></button></span>
-              <span class="fchip" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessagesAfterReopenWithCachedTail.test.ts 빼기"><span class="i-x" aria-hidden="true"></span></button></span>
+              <span class="fchip" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessages.ts 빼기"><span data-icon="close" data-size="12"></span></button></span>
+              <span class="fchip" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><button class="ibtn" type="button" aria-label="restoreMessagesAfterReopenWithCachedTail.test.ts 빼기"><span data-icon="close" data-size="12"></span></button></span>
             </div>
-            <div class="composer-bar"><span class="t-small t-3">수정</span><span class="target"><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
-            <div class="composer-bar"><span class="t-small t-3">검토</span><span class="target"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+            <div class="composer-bar"><span class="hud">수정</span><span class="target"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></div>
+            <div class="composer-bar"><span class="hud">검토</span><span class="target"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></div>
             <div class="compose-meta"><span class="scope-line t-3">테스트를 통과하면 변경분과 검사 기록만 클로드-검토에 넘깁니다</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘↩</span></button></div>
           </div>
         </div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-pick-t10" aria-controls="s-pick-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-pick-t11" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-pick-t12" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div><button class="btn btn-quiet" type="button">패널 닫기</button></div>
-
-        <div class="b-rbody" role="tabpanel" id="s-pick-p1" aria-labelledby="s-pick-t10">
-          <div class="b-sec">
-            <div class="b-sec-h"><h4>검토 계정</h4><span class="b-note"><span class="keys"><span class="kbd">↑</span><span class="kbd">↓</span> 이동</span> <span class="keys"><span class="kbd">Space</span> 고르기</span></span></div>
-            <div class="b-search"><label class="sr-only" for="b2-q">검토 계정 검색</label><input class="input" id="b2-q" type="search" value="클"><span class="kbd">⌘K</span><span class="b-note">‘클’과 일치하는 계정 2개</span></div>
-            <table class="table b-table">
-              <thead><tr><th scope="col">검토</th><th scope="col">별칭</th><th scope="col">공급자</th><th scope="col">모드</th><th scope="col">실행 위치</th><th scope="col">과금</th><th scope="col">연결</th></tr></thead>
-              <tbody>
-                <tr aria-selected="true"><td><input type="checkbox" checked aria-label="클로드-검토를 검토 계정으로"></td><td><span class="acct-name">클로드-검토</span></td><td>Claude Code</td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td>구독 포함</td><td class="num">연결됨</td></tr>
-                <tr><td><input type="checkbox" aria-label="클로드-검토-보안점검-외부감사대응-장기보관용을 검토 계정으로"></td><td><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span></td><td>Claude Code</td><td><span class="tag tag-read">읽기 전용</span></td><td>이 Mac</td><td><span class="tag tag-attn">추가 과금 확인 필요</span></td><td class="num">연결됨</td></tr>
-              </tbody>
-            </table>
-            <p class="b-note">추가 과금 확인이 필요한 계정을 고르면 보내기 전에 비용 확인 단계가 붙습니다.</p>
-          </div>
-          <div class="b-sec">
-            <div class="b-sec-h"><h4>파일</h4><span class="b-note">검색 ‘restore’, 3개 일치, 2개 붙임</span></div>
-            <ul class="files b-files">
-              <li><input type="checkbox" checked aria-label="restoreMessages.ts 붙이기"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">붙임</span></li>
-              <li><input type="checkbox" aria-label="restoreMessages.test.ts 붙이기"><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span><span class="num"></span></li>
-              <li><input type="checkbox" checked aria-label="restoreMessagesAfterReopenWithCachedTail.test.ts 붙이기"><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span><span class="num">붙임</span></li>
-            </ul>
-          </div>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 3. 탭과 창 분리 -->
+<!-- 3. 탭과 창 분리 (14:10:09, 검토 대기 시작) -->
 <section class="frame" id="s-tabs" aria-labelledby="s-tabs-h">
-  <div class="frame-head"><h2 id="s-tabs-h">탭과 창 분리</h2><p>작업창 탭은 두 영역 위에 한 줄로 놓입니다. ‘창으로 분리’를 누르면 이 패널만 또는 작업창 전체를 새 창으로 여는 메뉴가 열리고, 떼어 낸 작업창 탭에는 ‘별도 창’ 표시가 남습니다. 메뉴는 닫힌 채 그렸습니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭">
-      <button class="tab" role="tab" id="s-tabs-t00" aria-controls="s-tabs-p0" aria-selected="true" type="button"><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button>
-      <button class="tab" role="tab" id="s-tabs-t01" aria-controls="s-tabs-p0" aria-selected="false" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button>
-      <button class="tab" role="tab" id="s-tabs-t02" aria-controls="s-tabs-p0" aria-selected="false" type="button" title="새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트, 별도 창에서 열림"><span class="truncate">새 작업창</span><span class="tag">별도 창</span></button>
-    </div>
-    <div class="b-body" role="tabpanel" id="s-tabs-p0" aria-labelledby="s-tabs-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b3" id="b3-c" value="conv"><label for="b3-c"><b>대화</b><span>읽던 위치: 14:10 인계 기록</span></label><input type="radio" name="b3" id="b3-r" value="rev" checked><label for="b3-r"><b>변경분</b><span>restoreMessages.ts 12행부터</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="thread">
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><time class="mono-meta">14:02:11</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
-              <div class="msg-foot"><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
-            </article>
-            <article class="msg">
-              <div class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time class="mono-meta">14:10:05</time></div>
-              <div class="msg-body"><p>캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남겼습니다. 검사 2건 통과, 병합 보류.</p></div>
-            </article>
-            <div class="handoff b-hand"><div class="b-hand-row"><span class="joint" aria-hidden="true"></span><span class="handoff-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span class="acct-name" aria-hidden="true">코덱스-개발</span><span aria-hidden="true">→</span><span class="acct-name" aria-hidden="true">클로드-검토</span></span><span class="row-meta">14:10</span></div><div class="msg-foot"><span>변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span>오른쪽 패널에 열림</span></div></div>
+  <div class="frame-head"><h2 id="s-tabs-h">탭과 창 분리</h2><p>작업창 탭은 머리 막대에 한 줄로 놓입니다. 패널 머리의 ‘창으로 분리’를 누르면 이 패널만 또는 작업창 전체를 새 창으로 여는 메뉴가 열리고, 떼어 낸 작업창 탭에는 ‘별도 창’ 표시가 남습니다. 메뉴는 닫힌 채 그렸습니다. 14:10:09, 인계 직후 검토 대기입니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭">
+        <button class="tab" role="tab" id="s-tabs-t00" aria-controls="s-tabs-p0" aria-selected="true" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button>
+        <button class="tab" role="tab" id="s-tabs-t01" aria-controls="s-tabs-p0" aria-selected="false" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button>
+        <button class="tab" role="tab" id="s-tabs-t02" aria-controls="s-tabs-p0" aria-selected="false" type="button" title="새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트, 별도 창에서 열림"><span class="tab-id">w3</span><span class="truncate">새 작업창</span><span class="tag">별도 창</span></button>
+      </div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T14:10:09+09:00">14:10:09</time></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-tabs-p0" aria-labelledby="s-tabs-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b3" id="b3-r" value="rev" checked><label for="b3-r"><b>변경분</b><span>restoreMessages.ts 12행부터</span></label><input type="radio" name="b3" id="b3-c" value="conv"><label for="b3-c"><b>대화</b><span>읽던 위치: 14:10 인계 기록</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><p class="hud hud-row"><b>T-1842</b><span>작업창 w1</span><span>입력 버전 1</span><span>i:3b9ec41a</span></p><div class="task-title"><h3>메시지 중복 수정</h3><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></div></div>
+        <figure class="trace" aria-labelledby="s-tabs-tr">
+          <figcaption class="trace-head">
+            <p class="hud hud-row" id="s-tabs-tr"><b>실행 추적</b><span>T-1842</span><span>14:02~14:12</span></p>
+            <dl class="readouts">
+              <div class="readout"><dt class="hud">접수부터 지금까지</dt><dd class="num-xl">7<small>분</small>58<small>초</small></dd><dd class="mono-meta">14:02:11~14:10:09</dd></div>
+              <div class="readout"><dt class="hud">수정 <b>코덱스-개발</b></dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd><dd class="mono-meta">14:02:15~14:10:05</dd></div>
+              <div class="readout"><dt class="hud">변경 파일</dt><dd class="num-xl">2<small>개</small></dd><dd class="mono-meta">+22 −2</dd></div>
+            </dl>
+          </figcaption>
+          <!-- 시간축 14:02:00~14:12:00(600초). 위치(%) = (시각 − 14:02:00) / 600초 -->
+          <div class="trace-screen">
+            <div class="trace-row"><div class="trace-lab"><b>접수</b><span>웹 입력 버전 1</span></div><div class="trace-track"><div class="px-lane"></div><i class="trace-pin" style="--x:1.833%"></i><span class="trace-note" style="--x:3.2%" data-mid><time datetime="2026-12-18T14:02:11+09:00">14:02:11</time></span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>수정 <span class="mono-meta">T-1842-1</span></b><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span>코덱스-개발</span></div><div class="trace-track"><div class="px-lane"><i class="px-bar" style="--a:2.5%;--b:80.833%"></i></div><i class="trace-ev" data-fail style="--x:10.333%"></i><span class="trace-note" data-fail style="--x:10.333%"><span class="mk mk-fail" aria-hidden="true"></span>14:03:02 재현 pnpm test reopen 종료 1</span><i class="trace-ev" style="--x:78.667%"></i><span class="trace-note" data-end data-up style="--x:78.667%"><span class="mk mk-done" aria-hidden="true"></span>검사 2건 통과 14:09:52</span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>인계</b><span><time class="num" datetime="2026-12-18T14:10:07+09:00">14:10:07</time></span></div><div class="trace-track"><div class="px-lane"></div><span class="trace-note" data-end data-mid style="--x:79.6%"><span class="sr-only">코덱스-개발에서 클로드-검토로, 변경 파일 2개</span><span aria-hidden="true">코덱스-개발 → 클로드-검토 변경 파일 2개</span></span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>검토 <span class="mono-meta">T-1842-2</span></b><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span>클로드-검토</span></div><div class="trace-track"><div class="px-lane"></div><i class="trace-pin" style="--x:81.167%"></i><span class="trace-note" data-end style="--x:80%"><span class="mk mk-wait" aria-hidden="true"></span>14:10:09부터 검토 대기</span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>병합 승인</b><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span></div><div class="trace-track"><div class="px-lane"></div></div></div>
+            <div class="trace-axis" style="--ticks:20" aria-hidden="true"><span style="--x:0%">14:02</span><span style="--x:20%">14:04</span><span style="--x:40%">14:06</span><span style="--x:60%">14:08</span><span style="--x:80%">14:10</span><span style="--x:100%">14:12</span></div>
+            <div class="trace-over" aria-hidden="true"><i class="trace-link" style="--x:81.167%;--t:72px;--h:54px"></i><i class="trace-now" style="--x:81.5%"><span>지금 14:10:09</span></i></div>
           </div>
+        </figure>
+        <section class="pnl" aria-label="가운데 패널: 변경분">
+          <div class="pnl-hd">
+            <div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-tabs-t10" aria-controls="s-tabs-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-tabs-t11" aria-controls="s-tabs-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-tabs-t12" aria-controls="s-tabs-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-tabs-t13" aria-controls="s-tabs-p1" aria-selected="false" type="button">전달본</button></div>
+            <div class="pnl-end"><details><summary class="btn btn-quiet"><span data-icon="open" data-size="14"></span>창으로 분리</summary>
+              <div class="menu b-detach" role="menu" aria-label="창으로 분리"><div class="menu-list"><div class="pick" role="menuitem" data-hi><span>이 패널만 새 창으로</span><span class="row-meta">대화는 여기 남음</span></div><div class="pick" role="menuitem"><span>작업창 전체를 새 창으로</span><span class="row-meta">탭에 표시</span></div></div></div>
+            </details></div>
+          </div>
+          <div class="pnl-strip"><span class="t-3">검토 계정</span><span class="acct" data-compact><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><code class="inl">h:7f3d2c1</code><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="mono-meta">14:10:09부터</span><button class="btn push" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button></div>
+          <div class="pnl-bd" role="tabpanel" id="s-tabs-p1" aria-labelledby="s-tabs-t10">
+            <ul class="files fl" data-bar aria-label="변경 파일 2개">
+              <li><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">+4 −2</span><span class="dbar" style="--add:16px;--del:24px" aria-hidden="true"></span></li>
+              <li><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span><span class="num">+18 −0</span><span class="dbar" style="--add:72px;--del:72px" aria-hidden="true"></span></li>
+            </ul>
+            <div class="b-diffgrid">
+              <div class="code"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
+                <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div>
+              <aside class="b-cmt" aria-label="검토 의견 칸">
+                <span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span>
+                <p>클로드-검토가 버전 <code class="inl">h:7f3d2c1</code>의 변경분과 검사 기록만 받았습니다. 의견이 오면 해당 줄 옆에 붙습니다.</p>
+              </aside>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>w1</span></p>
+        <div class="b-thread">
+          <article class="say"><p class="hud hud-row"><b>나</b><span>웹에서</span><time datetime="2026-12-18T14:02:11+09:00">14:02:11</time></p><p class="say-q"><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p><p class="say-foot"><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></p></article>
+          <article class="res"><p class="res-hd"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time class="mono-meta" datetime="2026-12-18T14:10:05+09:00">14:10:05</time></p><p class="res-bd">캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남겼습니다. 검사 2건 통과, 병합 보류.</p></article>
+          <p class="hand"><span class="joint" aria-hidden="true"></span><span class="hand-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발</span><span class="arw" aria-hidden="true">→</span><span aria-hidden="true">클로드-검토</span></span><span>변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><time class="mono-meta" datetime="2026-12-18T14:10:07+09:00">14:10:07</time></p>
         </div>
         <div class="b-compose">
           <div class="composer">
@@ -239,273 +284,312 @@
           </div>
         </div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널: 변경분">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-tabs-t10" aria-controls="s-tabs-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-tabs-t11" aria-controls="s-tabs-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-tabs-t12" aria-controls="s-tabs-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-tabs-t13" aria-controls="s-tabs-p1" aria-selected="false" type="button">전달본</button></div>
-          <details class="b-rhead-end"><summary class="btn">창으로 분리</summary>
-            <div class="menu b-detach" role="menu" aria-label="창으로 분리">
-              <div class="menu-list">
-                <div class="pick" role="menuitem" data-hi><span>이 패널만 새 창으로</span><span class="row-meta">대화는 여기 남음</span></div>
-                <div class="pick" role="menuitem"><span>작업창 전체를 새 창으로</span><span class="row-meta">탭에 표시</span></div>
-              </div>
-            </div>
-          </details>
-        </div>
-        <div class="b-strip"><span class="t-3">검토 계정</span><span class="acct" data-compact><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><code class="inl">h:7f3d2c1</code><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="mono-meta">14:10:09부터</span><button class="btn b-end" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button></div>
-        <div class="b-rbody" role="tabpanel" id="s-tabs-p1" aria-labelledby="s-tabs-t10">
-          <ul class="files">
-            <li><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">+4 −2</span></li>
-            <li><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span><span class="num">+18 −0</span></li>
-          </ul>
-          <div class="b-diffgrid">
-            <div class="code"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
-              <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div>
-            <aside class="b-cmt" aria-label="검토 의견 칸">
-              <span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span>
-              <p>클로드-검토가 버전 <code class="inl">h:7f3d2c1</code>의 변경분과 검사 기록만 받았습니다. 의견이 오면 해당 줄 옆에 붙습니다.</p>
-                          </aside>
-          </div>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 4. 좌우 분할 -->
+<!-- 4. 좌우 분할 (14:10:09) -->
 <section class="frame" id="s-split" aria-labelledby="s-split-h">
-  <div class="frame-head"><h2 id="s-split-h">좌우 분할</h2><p>오른쪽 패널 자리에 다른 작업창을 엽니다. 패널 머리에서 ‘검토’와 ‘작업창’ 중 무엇을 둘지 고르고, 두 작업창은 입력 상자와 대상 계정을 따로 가집니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭">
-      <button class="tab" role="tab" id="s-split-t00" aria-controls="s-split-p0" aria-selected="true" type="button"><span class="truncate">메시지 중복 수정</span><span class="tag">왼쪽</span></button>
-      <button class="tab" role="tab" id="s-split-t01" aria-controls="s-split-p0" aria-selected="false" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button>
-      <button class="tab" role="tab" id="s-split-t02" aria-controls="s-split-p0" aria-selected="false" type="button" title="새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트"><span class="truncate">새 작업창</span><span class="tag">오른쪽</span></button>
-    </div>
-    <div class="b-body" role="tabpanel" id="s-split-p0" aria-labelledby="s-split-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b4" id="b4-c" value="conv" checked><label for="b4-c"><b>메시지 중복 수정</b><span>입력 중</span></label><input type="radio" name="b4" id="b4-r" value="rev"><label for="b4-r"><b>새 작업창</b><span>사내-결제-정산-백오피스-모노레포-2026</span></label></div>
-      <section class="b-conv" aria-label="왼쪽 작업창: 메시지 중복 수정">
-        <div class="b-conv-scroll">
-          <div class="thread">
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><time class="mono-meta">14:02:11</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
-            </article>
-            <div class="b-stub"><span class="joint" aria-hidden="true"></span><span><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발 → 클로드-검토</span>, 변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></div>
-          </div>
+  <div class="frame-head"><h2 id="s-split-h">좌우 분할</h2><p>가운데 검토 면 자리에 다른 작업창을 엽니다. 면 머리에서 ‘검토’와 ‘작업창’ 중 무엇을 둘지 고르고, 분할하면 두 자리가 같은 폭이 됩니다. 두 작업창은 입력 상자와 대상 계정을 따로 가집니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭">
+        <button class="tab" role="tab" id="s-split-t00" aria-controls="s-split-p0" aria-selected="true" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="tag">오른쪽</span></button>
+        <button class="tab" role="tab" id="s-split-t01" aria-controls="s-split-p0" aria-selected="false" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button>
+        <button class="tab" role="tab" id="s-split-t02" aria-controls="s-split-p0" aria-selected="false" type="button" title="새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트"><span class="tab-id">w3</span><span class="truncate">새 작업창</span><span class="tag">왼쪽</span></button>
+      </div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T14:10:09+09:00">14:10:09</time></span></div>
+    </header>
+    <div class="ws-body b-body" data-split role="tabpanel" id="s-split-p0" aria-labelledby="s-split-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b4" id="b4-r" value="rev"><label for="b4-r"><b>새 작업창</b><span>사내-결제-정산-백오피스-모노레포-2026</span></label><input type="radio" name="b4" id="b4-c" value="conv" checked><label for="b4-c"><b>메시지 중복 수정</b><span>입력 중</span></label></div>
+      <section class="b-pane" aria-label="왼쪽 작업창: 새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트">
+        <div class="b-split-hd">
+          <div class="tabs" role="tablist" aria-label="왼쪽 자리에 둘 것"><button class="tab" role="tab" id="s-split-t10" aria-controls="s-split-p1" aria-selected="false" type="button">검토</button><button class="tab" role="tab" id="s-split-t11" aria-controls="s-split-p1" aria-selected="true" type="button">작업창</button></div>
+          <div class="pnl-end"><button class="btn btn-quiet" type="button">분할 닫기</button></div>
         </div>
+        <div class="task-hd" role="tabpanel" id="s-split-p1" aria-labelledby="s-split-t11"><p class="hud hud-row"><b>w3</b><span class="truncate" title="사내-결제-정산-백오피스-모노레포-2026">사내-결제-정산-백오피스-모노레포-2026</span></p><div class="task-title"><h3>새 작업창</h3></div></div>
+        <div class="b-pane-empty"><p class="t-body">아직 보낸 지시가 없습니다.</p><p class="t-small t-3">아래 입력 상자의 계정으로 첫 지시를 보내세요.</p></div>
         <div class="b-compose">
-          <div class="composer is-focus">
-            <div class="ce" role="textbox" aria-multiline="true" aria-label="왼쪽 작업창 지시" tabindex="0"><span class="at">@클로드-검토</span> 의견에 줄 번호를 붙여 줘.<span class="caret" aria-hidden="true"></span></div>
-            <div class="composer-bar"><span class="target"><span class="acct-name">@클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
-            <div class="compose-meta"><span class="scope-line t-3">왼쪽 작업창에 보냅니다</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘↩</span></button></div>
-          </div>
-        </div>
-      </section>
-      <section class="b-review" aria-label="오른쪽 작업창: 새 작업창, 사내-결제-정산-백오피스-모노레포-2026 프로젝트">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="오른쪽에 둘 것"><button class="tab" role="tab" id="s-split-t10" aria-controls="s-split-p1" aria-selected="false" type="button">검토</button><button class="tab" role="tab" id="s-split-t11" aria-controls="s-split-p1" aria-selected="true" type="button">작업창</button></div><button class="btn btn-quiet" type="button">분할 닫기</button></div>
-        <div class="b-strip"><span class="t-medium">새 작업창</span><span class="mono-meta truncate" title="사내-결제-정산-백오피스-모노레포-2026">사내-결제-정산-백오피스-모노레포-2026</span></div>
-        <div class="b-rbody b-rbody-fill" role="tabpanel" id="s-split-p1" aria-labelledby="s-split-t11">
-          <p class="t-body t-2">아직 보낸 지시가 없습니다. 아래 입력 상자의 계정으로 첫 지시를 보내세요.</p>
           <div class="composer">
-            <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="오른쪽 작업창 지시" tabindex="0">지시를 쓰세요</div>
-            <div class="composer-bar"><span class="target" title="코덱스-개발-결제모듈-리팩터링-야간작업용"><span class="acct-name">@코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+            <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="왼쪽 작업창 지시" tabindex="0">지시를 쓰세요</div>
+            <div class="composer-bar"><span class="target" title="코덱스-개발-결제모듈-리팩터링-야간작업용"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-name">@코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></div>
             <div class="compose-meta"><span class="scope-line t-3">이 입력 상자에서 ⌘↩를 눌러야 이 작업창에 보냅니다</span><button class="btn" type="button" aria-disabled="true">보내기</button></div>
           </div>
         </div>
       </section>
+      <section class="b-rail" aria-label="오른쪽 작업창: 메시지 중복 수정">
+        <p class="hud hud-row"><b>w1</b><span>메시지 중복 수정</span><span>iaser</span></p>
+        <div class="b-thread">
+          <article class="say"><p class="hud hud-row"><b>나</b><span>웹에서</span><time datetime="2026-12-18T14:02:11+09:00">14:02:11</time></p><p class="say-q"><span class="at">@코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="at">@클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></article>
+          <p class="hand"><span class="joint" aria-hidden="true"></span><span class="hand-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발</span><span class="arw" aria-hidden="true">→</span><span aria-hidden="true">클로드-검토</span></span><span>변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><time class="mono-meta" datetime="2026-12-18T14:10:07+09:00">14:10:07</time></p>
+        </div>
+        <div class="b-compose">
+          <div class="composer is-focus">
+            <div class="ce" role="textbox" aria-multiline="true" aria-label="오른쪽 작업창 지시" tabindex="0"><span class="at">@클로드-검토</span> 의견에 줄 번호를 붙여 줘.<span class="caret" aria-hidden="true"></span></div>
+            <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">@클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></div>
+            <div class="compose-meta"><span class="scope-line t-3">오른쪽 작업창에 보냅니다</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘↩</span></button></div>
+          </div>
+        </div>
+      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 5. 병렬 비교 -->
+<!-- 5. 병렬 비교 (13:59, 작업창 w2. w1에는 아직 작업이 없다: T-1842 접수는 14:02:11) -->
 <section class="frame" id="s-compare" aria-labelledby="s-compare-h">
-  <div class="frame-head"><h2 id="s-compare-h">병렬 비교</h2><p>같은 질문을 두 계정에 보내면 대화에는 질문과 답의 상태만 남고, 두 답은 오른쪽 ‘비교’ 탭에 나란히 열립니다. 이번 질문은 두 계정 모두 읽기 전용으로 실행했습니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-compare-t00" aria-controls="s-compare-p0" aria-selected="false" type="button"><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-compare-t01" aria-controls="s-compare-p0" aria-selected="true" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-compare-p0" aria-labelledby="s-compare-t01">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b5" id="b5-c" value="conv"><label for="b5-c"><b>대화</b><span>읽던 위치: 13:59 질문</span></label><input type="radio" name="b5" id="b5-r" value="rev" checked><label for="b5-r"><b>비교</b><span>답변 2개</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="thread">
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><time class="mono-meta">13:59</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> <span class="at">@클로드-검토</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p></div>
-              <div class="msg-foot"><span>같은 질문, 계정 2개</span><span class="tag tag-read">둘 다 읽기 전용</span></div>
-            </article>
-            <ul aria-label="답변 상태">
-              <li class="b-stub"><span class="mk mk-done" aria-hidden="true"></span><span><b>코덱스-개발</b> 답변 완료</span><span class="mono-meta">13:59</span></li>
-              <li class="b-stub"><span class="mk mk-done" aria-hidden="true"></span><span><b>클로드-검토</b> 답변 완료</span><span class="mono-meta">13:59</span></li>
-            </ul>
-            <p class="t-small t-3">두 답은 오른쪽 ‘비교’ 탭에 열려 있습니다.</p>
+  <div class="frame-head"><h2 id="s-compare-h">병렬 비교</h2><p>13:59, 같은 질문을 두 계정에 보냈습니다. 대화에는 질문과 답의 상태만 남고, 두 답은 가운데 ‘비교’ 탭에 나란히 열립니다. 두 답이 가리킨 줄을 아래에 함께 엽니다. 이번 질문은 두 계정 모두 읽기 전용으로 실행했습니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-compare-t00" aria-controls="s-compare-p0" aria-selected="false" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-compare-t01" aria-controls="s-compare-p0" aria-selected="true" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T13:59+09:00">13:59</time></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-compare-p0" aria-labelledby="s-compare-t01">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b5" id="b5-r" value="rev" checked><label for="b5-r"><b>비교</b><span>답변 2개</span></label><input type="radio" name="b5" id="b5-c" value="conv"><label for="b5-c"><b>대화</b><span>읽던 위치: 13:59 질문</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><p class="hud hud-row"><b>작업창 w2</b><span>같은 질문</span><span>계정 2개</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><div class="task-title"><h3>원인 비교</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div></div>
+        <section class="pnl" aria-label="가운데 패널: 비교">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-compare-t10" aria-controls="s-compare-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-compare-t11" aria-controls="s-compare-p1" aria-selected="false" type="button">계정과 파일</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button"><span data-icon="open" data-size="14"></span>창으로 분리</button></div></div>
+          <div class="pnl-strip"><span class="t-2">같은 질문, 13:59</span><span class="tag tag-read">둘 다 읽기 전용</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div>
+          <div class="pnl-bd" role="tabpanel" id="s-compare-p1" aria-labelledby="s-compare-t10">
+            <div class="cmp" role="group" aria-label="두 계정의 답변">
+              <article class="ans res">
+                <p class="res-hd"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></p>
+                <div class="res-bd"><p><code class="inl">restoreMessages.ts</code> 13~14행이 캐시와 서버 응답을 그대로 이어 붙인 뒤 순번으로 정렬합니다. 다시 열면 캐시의 마지막 메시지가 서버 응답에도 들어 있어 같은 순번이 두 번 남습니다.</p><p>합칠 때 순번마다 한 번만 남기면 됩니다.</p></div>
+                <div class="actions"><button class="btn" type="button">이 답 고르기</button><button class="btn btn-quiet" type="button"><span data-icon="copy" data-size="14"></span>복사</button></div>
+              </article>
+              <article class="ans res">
+                <p class="res-hd"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></p>
+                <div class="res-bd"><p>원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 <code class="inl">restoreMessages.ts</code> 13~14행입니다. 고치는 방법은 두 가지입니다.</p><ol><li>합칠 때 순번 기준으로 중복을 없앤다.</li><li>서버에 캐시의 마지막 순번 다음부터 요청한다. 요청 코드도 바뀐다.</li></ol></div>
+                <div class="actions"><button class="btn" type="button">이 답 고르기</button><button class="btn btn-quiet" type="button"><span data-icon="copy" data-size="14"></span>복사</button></div>
+              </article>
+            </div>
+            <figure class="b-cite">
+              <figcaption class="hud hud-row"><b>두 답이 가리킨 줄</b><span>restoreMessages.ts 13~14행</span><span>기준 main a41c9e2</span></figcaption>
+              <div class="code"><div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code><span></span></div><div class="ln" data-ref><span class="ln-no">13</span><span class="ln-sign"></span><code>  const merged = [...cached, ...fetched];</code><span class="ref-who"><span class="sr-only">코덱스-개발과 클로드-검토가 가리킴</span><span class="acct-tile" data-mode="read" aria-hidden="true">코</span><span class="acct-tile" data-mode="read" aria-hidden="true">클</span></span></div><div class="ln" data-ref><span class="ln-no">14</span><span class="ln-sign"></span><code>  return merged.sort((a, b) => a.seq - b.seq);</code><span class="ref-who"><span class="sr-only">코덱스-개발과 클로드-검토가 가리킴</span><span class="acct-tile" data-mode="read" aria-hidden="true">코</span><span class="acct-tile" data-mode="read" aria-hidden="true">클</span></span></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-sign"></span><code>}</code><span></span></div></div></div>
+            </figure>
           </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>w2</span></p>
+        <div class="b-thread">
+          <article class="say"><p class="hud hud-row"><b>나</b><span>웹에서</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><p class="say-q"><span class="at">@코덱스-개발</span> <span class="at">@클로드-검토</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p><p class="say-foot"><span>같은 질문, 계정 2개</span><span class="tag tag-read">둘 다 읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></p></article>
+          <ul class="b-stat" aria-label="답변 상태">
+            <li><span class="mk mk-done" aria-hidden="true"></span><span><b>코덱스-개발</b> 답변 완료</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
+            <li><span class="mk mk-done" aria-hidden="true"></span><span><b>클로드-검토</b> 답변 완료</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
+          </ul>
+          <p class="note">두 답은 가운데 ‘비교’ 탭에 열려 있습니다.</p>
         </div>
         <div class="b-compose">
           <div class="composer">
             <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">@계정 이름 다음에 이어서 물으세요</div>
-            <div class="compose-meta"><span class="scope-line t-3">오른쪽에서 답을 고르면 그 답만 넘깁니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
-          </div>
-        </div>
-      </section>
-      <section class="b-review" aria-label="오른쪽 패널: 비교">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-compare-t10" aria-controls="s-compare-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-compare-t11" aria-controls="s-compare-p1" aria-selected="false" type="button">계정과 파일</button></div><button class="btn btn-quiet" type="button">창으로 분리</button></div>
-        <div class="b-strip"><span class="t-2">같은 질문, 13:59</span><span class="tag tag-read">둘 다 읽기 전용</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div>
-        <div class="b-rbody" role="tabpanel" id="s-compare-p1" aria-labelledby="s-compare-t10">
-          <div class="b-cols" role="group" aria-label="두 계정의 답변">
-            <article class="b-ans">
-              <div class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><time class="mono-meta">13:59</time></div>
-              <div class="msg-body"><p><code class="inl">restoreMessages.ts</code> 13~14행이 캐시와 서버 응답을 그대로 이어 붙인 뒤 순번으로 정렬합니다. 다시 열면 캐시의 마지막 메시지가 서버 응답에도 들어 있어 같은 순번이 두 번 남습니다.</p><p>합칠 때 순번마다 한 번만 남기면 됩니다.</p></div>
-              <div class="actions"><button class="btn" type="button">이 답 고르기</button><button class="btn btn-quiet" type="button">복사</button></div>
-            </article>
-            <article class="b-ans">
-              <div class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time class="mono-meta">13:59</time></div>
-              <div class="msg-body"><p>원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 <code class="inl">restoreMessages.ts</code> 13~14행입니다. 고치는 방법은 두 가지입니다.</p><ol><li>합칠 때 순번 기준으로 중복을 없앤다.</li><li>서버에 캐시의 마지막 순번 다음부터 요청한다. 요청 코드도 바뀐다.</li></ol></div>
-              <div class="actions"><button class="btn" type="button">이 답 고르기</button><button class="btn btn-quiet" type="button">복사</button></div>
-            </article>
+            <div class="compose-meta"><span class="scope-line t-3">가운데에서 답을 고르면 그 답만 넘깁니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
           </div>
         </div>
       </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 6. 선택 답변 재질문 -->
+<!-- 6. 선택 답변 재질문 (13:59, 작업창 w2) -->
 <section class="frame" id="s-ask" aria-labelledby="s-ask-h">
-  <div class="frame-head"><h2 id="s-ask-h">선택 답변 재질문</h2><p>오른쪽에서 클로드-검토의 답을 고르면 왼쪽 입력 상자에 인용으로 붙습니다. 대상 계정과 넘기는 범위는 입력 상자 아래에서 확인합니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-ask-t00" aria-controls="s-ask-p0" aria-selected="false" type="button"><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-ask-t01" aria-controls="s-ask-p0" aria-selected="true" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-ask-p0" aria-labelledby="s-ask-t01">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b6" id="b6-c" value="conv" checked><label for="b6-c"><b>대화</b><span>입력 중: @코덱스-개발에 다시 묻기</span></label><input type="radio" name="b6" id="b6-r" value="rev"><label for="b6-r"><b>비교</b><span>고른 답: 클로드-검토</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="thread">
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><time class="mono-meta">13:59</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> <span class="at">@클로드-검토</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p></div>
-            </article>
-            <ul aria-label="답변 상태">
-              <li class="b-stub"><span class="mk mk-done" aria-hidden="true"></span><span><b>코덱스-개발</b> 답변 완료</span><span class="mono-meta">13:59</span></li>
-              <li class="b-stub"><span class="mk mk-done" aria-hidden="true"></span><span><b>클로드-검토</b> 답변 완료, 고름</span><span class="mono-meta">13:59</span></li>
-            </ul>
+  <div class="frame-head"><h2 id="s-ask-h">선택 답변 재질문</h2><p>13:59, 가운데에서 클로드-검토의 답을 고르면 오른쪽 입력 상자에 인용으로 붙습니다. 대상 계정과 넘기는 범위는 입력 상자 아래에서 확인합니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-ask-t00" aria-controls="s-ask-p0" aria-selected="false" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-ask-t01" aria-controls="s-ask-p0" aria-selected="true" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T13:59+09:00">13:59</time></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-ask-p0" aria-labelledby="s-ask-t01">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b6" id="b6-r" value="rev"><label for="b6-r"><b>비교</b><span>고른 답: 클로드-검토</span></label><input type="radio" name="b6" id="b6-c" value="conv" checked><label for="b6-c"><b>대화</b><span>입력 중: @코덱스-개발에 다시 묻기</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><p class="hud hud-row"><b>작업창 w2</b><span>같은 질문</span><span>계정 2개</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><div class="task-title"><h3>원인 비교</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div></div>
+        <section class="pnl" aria-label="가운데 패널: 비교">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-ask-t10" aria-controls="s-ask-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-ask-t11" aria-controls="s-ask-p1" aria-selected="false" type="button">계정과 파일</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button">고르기 취소 <span class="kbd">Esc</span></button></div></div>
+          <div class="pnl-strip"><span class="t-2">답변 2개 중 1개 고름</span></div>
+          <div class="pnl-bd" role="tabpanel" id="s-ask-p1" aria-labelledby="s-ask-t10">
+            <div class="cmp" role="group" aria-label="두 계정의 답변">
+              <article class="ans res" data-dim>
+                <p class="res-hd"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></p>
+                <div class="res-bd"><p><code class="inl">restoreMessages.ts</code> 13~14행이 캐시와 서버 응답을 그대로 이어 붙인 뒤 순번으로 정렬합니다. 다시 열면 캐시의 마지막 메시지가 서버 응답에도 들어 있어 같은 순번이 두 번 남습니다.</p></div>
+                <div class="actions"><button class="btn" type="button">이 답 고르기</button></div>
+              </article>
+              <article class="ans res" aria-current="true">
+                <p class="res-hd"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="tag">고른 답</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></p>
+                <div class="res-bd"><p>원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 <code class="inl">restoreMessages.ts</code> 13~14행입니다. 고치는 방법은 두 가지입니다.</p><ol><li>합칠 때 순번 기준으로 중복을 없앤다.</li><li>서버에 캐시의 마지막 순번 다음부터 요청한다. 요청 코드도 바뀐다.</li></ol></div>
+                <div class="actions"><button class="btn" type="button" aria-pressed="true"><span data-icon="check" data-size="14"></span>고른 답</button></div>
+              </article>
+            </div>
           </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>w2</span></p>
+        <div class="b-thread">
+          <article class="say"><p class="hud hud-row"><b>나</b><span>웹에서</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><p class="say-q"><span class="at">@코덱스-개발</span> <span class="at">@클로드-검토</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 원인을 찾아 줘. 파일은 고치지 마.</p></article>
+          <ul class="b-stat" aria-label="답변 상태">
+            <li><span class="mk mk-done" aria-hidden="true"></span><span><b>코덱스-개발</b> 답변 완료</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
+            <li><span class="mk mk-done" aria-hidden="true"></span><span><b>클로드-검토</b> 답변 완료, 고름</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
+          </ul>
         </div>
         <div class="b-compose">
           <div class="composer is-focus">
             <div class="quote"><span class="t-meta t-3">인용: 클로드-검토 답변, 13:59</span><span class="quote-text">원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 restoreMessages.ts 13~14행입니다. 고치는 방법은 두 가지입니다.</span></div>
             <div class="ce" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0"><span class="at">@코덱스-개발</span> 이 답의 두 방법 중 기존 테스트를 덜 바꾸는 쪽을 골라 이유를 알려 줘.<span class="caret" aria-hidden="true"></span></div>
-            <div class="composer-bar"><span class="target"><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span></div>
+            <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">코</span><span class="acct-name">@코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></div>
             <div class="compose-meta"><span class="scope-line">넘기는 것: 고른 답 1개. 나머지 대화는 넘기지 않습니다.</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘↩</span></button></div>
           </div>
         </div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널: 비교">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-ask-t10" aria-controls="s-ask-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-ask-t11" aria-controls="s-ask-p1" aria-selected="false" type="button">계정과 파일</button></div><button class="btn btn-quiet" type="button">고르기 취소 <span class="kbd">Esc</span></button></div>
-        <div class="b-strip"><span class="t-2">답변 2개 중 1개 고름</span></div>
-        <div class="b-rbody" role="tabpanel" id="s-ask-p1" aria-labelledby="s-ask-t10">
-          <div class="b-cols" role="group" aria-label="두 계정의 답변">
-            <article class="b-ans">
-              <div class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-read">읽기 전용(이번 단계)</span></span><time class="mono-meta">13:59</time></div>
-              <div class="msg-body t-2"><p><code class="inl">restoreMessages.ts</code> 13~14행이 캐시와 서버 응답을 그대로 이어 붙인 뒤 순번으로 정렬합니다. 다시 열면 캐시의 마지막 메시지가 서버 응답에도 들어 있어 같은 순번이 두 번 남습니다.</p></div>
-              <div class="actions"><button class="btn" type="button">이 답 고르기</button></div>
-            </article>
-            <article class="b-ans" aria-current="true">
-              <div class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time class="mono-meta">13:59</time><span class="tag">고른 답</span></div>
-              <div class="msg-body"><p>원인은 복원할 때 캐시와 서버 응답이 겹치는 데 있습니다. 겹치는 곳은 <code class="inl">restoreMessages.ts</code> 13~14행입니다. 고치는 방법은 두 가지입니다.</p><ol><li>합칠 때 순번 기준으로 중복을 없앤다.</li><li>서버에 캐시의 마지막 순번 다음부터 요청한다. 요청 코드도 바뀐다.</li></ol></div>
-              <div class="actions"><button class="btn" type="button" aria-pressed="true">고른 답</button></div>
-            </article>
-          </div>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 7. 1024에서 접힘 -->
+<!-- 7. 1024에서 접힘 (14:10:09) -->
 <section class="frame" id="s-narrow" aria-labelledby="s-narrow-h">
-  <div class="frame-head"><h2 id="s-narrow-h">1024에서 접힘</h2><p>폭이 1100px보다 좁으면 대화와 패널을 한 번에 하나씩 봅니다. 위 두 칸으로 바꾸고, 칸마다 그 영역에서 읽던 위치가 적혀 있어 돌아가면 같은 자리에서 이어 읽습니다. 이 틀은 1440 화면에서도 1024 폭으로 그립니다.</p></div>
-  <div class="app b-app" data-w="1024">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-narrow-t00" aria-controls="s-narrow-p0" aria-selected="true" type="button"><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-narrow-t01" aria-controls="s-narrow-p0" aria-selected="false" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-narrow-p0" aria-labelledby="s-narrow-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b7" id="b7-c" value="conv"><label for="b7-c"><b>대화</b><span>읽던 위치: 14:10 인계 기록</span></label><input type="radio" name="b7" id="b7-r" value="rev" checked><label for="b7-r"><b>변경분</b><span>읽던 위치: restoreMessages.ts 15행</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll"><div class="thread"><div class="b-stub"><span class="joint" aria-hidden="true"></span><span><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발 → 클로드-검토</span>, 변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></div></div></div>
+  <div class="frame-head"><h2 id="s-narrow-h">1024에서 접힘</h2><p>폭이 1100px보다 좁으면 검토 면과 대화를 한 번에 하나씩 봅니다. 위 두 칸으로 바꾸고, 칸마다 그 자리에서 읽던 위치가 적혀 있어 돌아가면 같은 자리에서 이어 읽습니다. 읽던 줄(15행)은 왼쪽 신호선으로 남습니다. 이 틀은 1440 화면에서도 1024 폭으로 그립니다.</p></div>
+  <div class="ws" data-w="1024">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-narrow-t00" aria-controls="s-narrow-p0" aria-selected="true" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-narrow-t01" aria-controls="s-narrow-p0" aria-selected="false" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="link" data-size="14"></span>이 Mac 로컬 세션<span class="ws-sess-more">원문과 병합 승인 가능</span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T14:10:09+09:00">14:10:09</time></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-narrow-p0" aria-labelledby="s-narrow-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b7" id="b7-r" value="rev" checked><label for="b7-r"><b>변경분</b><span>읽던 위치: restoreMessages.ts 15행</span></label><input type="radio" name="b7" id="b7-c" value="conv"><label for="b7-c"><b>대화</b><span>읽던 위치: 14:10 인계 기록</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><p class="hud hud-row"><b>T-1842</b><span>작업창 w1</span><span>입력 버전 1</span></p><div class="task-title"><h3>메시지 중복 수정</h3><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></div></div>
+        <section class="pnl" aria-label="가운데 패널: 변경분">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-narrow-t10" aria-controls="s-narrow-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-narrow-t11" aria-controls="s-narrow-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-narrow-t12" aria-controls="s-narrow-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-narrow-t13" aria-controls="s-narrow-p1" aria-selected="false" type="button">전달본</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button"><span data-icon="open" data-size="14"></span>창으로 분리</button></div></div>
+          <div class="pnl-strip"><span class="t-3">검토 계정</span><span class="acct" data-compact><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><code class="inl">h:7f3d2c1</code><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><button class="btn push" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button></div>
+          <div class="pnl-bd" role="tabpanel" id="s-narrow-p1" aria-labelledby="s-narrow-t10">
+            <ul class="files fl" data-bar aria-label="변경 파일 2개">
+              <li><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="num">+4 −2</span><span class="dbar" style="--add:16px;--del:24px" aria-hidden="true"></span></li>
+              <li><span data-icon="file" data-size="16"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span><span class="num">+18 −0</span><span class="dbar" style="--add:72px;--del:72px" aria-hidden="true"></span></li>
+            </ul>
+            <div class="code b-mark"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
+              <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add" data-ref><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code><span class="ref-who hud">읽던 위치</span></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div>
+          </div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>w1</span></p>
+        <div class="b-thread"><p class="hand"><span class="joint" aria-hidden="true"></span><span class="hand-route"><span class="sr-only">코덱스-개발에서 클로드-검토로</span><span aria-hidden="true">코덱스-개발</span><span class="arw" aria-hidden="true">→</span><span aria-hidden="true">클로드-검토</span></span><span>변경 파일 2개</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><time class="mono-meta" datetime="2026-12-18T14:10:07+09:00">14:10:07</time></p></div>
         <div class="b-compose"><div class="composer"><div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">@계정 이름 다음에 이어서 지시하세요</div></div></div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널: 변경분">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-narrow-t10" aria-controls="s-narrow-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-narrow-t11" aria-controls="s-narrow-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-narrow-t12" aria-controls="s-narrow-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-narrow-t13" aria-controls="s-narrow-p1" aria-selected="false" type="button">전달본</button></div><button class="btn btn-quiet" type="button">창으로 분리</button></div>
-        <div class="b-strip"><span class="t-3">검토 계정</span><span class="acct" data-compact><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><code class="inl">h:7f3d2c1</code><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><button class="btn b-end" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button></div>
-        <div class="b-rbody" role="tabpanel" id="s-narrow-p1" aria-labelledby="s-narrow-t10">
-          <div class="code"><div class="code-head"><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span><span class="t-small num">+4 −2</span></div>
-            <div class="code-body" data-scroll><div class="ln" data-k="ctx"><span class="ln-no">12</span><span class="ln-no">12</span><span class="ln-sign"></span><code>export function restoreMessages(cached: Message[], fetched: Message[]): Message[] {</code></div><div class="ln" data-k="del"><span class="ln-no">13</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  const merged = [...cached, ...fetched];</code></div><div class="ln" data-k="del"><span class="ln-no">14</span><span class="ln-no"></span><span class="ln-sign">−</span><code>  return merged.sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">13</span><span class="ln-sign">+</span><code>  // 다시 열 때 캐시의 마지막 메시지와 서버 응답이 겹친다. 순번마다 한 번만 남긴다.</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">14</span><span class="ln-sign">+</span><code>  const bySeq = new Map&lt;number, Message>();</code></div><div class="ln" data-k="add" data-hit><span class="ln-no"></span><span class="ln-no">15</span><span class="ln-sign">+</span><code>  for (const m of [...cached, ...fetched]) bySeq.set(m.seq, m);</code></div><div class="ln" data-k="add"><span class="ln-no"></span><span class="ln-no">16</span><span class="ln-sign">+</span><code>  return [...bySeq.values()].sort((a, b) => a.seq - b.seq);</code></div><div class="ln" data-k="ctx"><span class="ln-no">15</span><span class="ln-no">17</span><span class="ln-sign"></span><code>}</code></div></div></div>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>이 Mac</b><span class="sb-dim">실행기 <span class="num">0.1.0</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><b>코덱스-개발</b><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="sb-wire" aria-hidden="true"></span>
+      <span class="sb"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><b>클로드-검토</b><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="sb-dim">이 Mac</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
-<!-- 8. 대기 취소 직후 -->
+<!-- 8. 대기 취소 직후 (19:16:20, 웹에서 취소) -->
 <section class="frame" id="s-cancel" aria-labelledby="s-cancel-h">
-  <div class="frame-head"><h2 id="s-cancel-h">대기 취소 직후</h2><p>19:16:20, Mac 연결이 끊긴 동안 휴대폰에서 보낸 T-1851을 웹에서 ‘대기 취소’ 한 번으로 취소한 직후입니다. 확인 창은 없고, 알림이 8초 동안 ‘같은 지시로 다시 요청’을 보여 줍니다. 다시 요청하면 새 작업으로 접수되고 취소된 T-1851은 되살리지 않습니다.</p></div>
-  <div class="app b-app">
-    <div class="top">
-      <span class="logo" data-logo="symbol" data-size="20"></span>
-      <div class="top-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="mono-meta">main a41c9e2</span></div>
-      <div class="top-end"><span class="device">작업용 Mac <span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span><span class="mono-meta">마지막 확인 <time datetime="2026-12-18T19:04:52+09:00" title="19:04:52">19:04</time></span></span><button class="btn btn-quiet" type="button">계정 검색 <span class="kbd">⌘K</span></button></div>
-    </div>
-    <div class="tabs b-wtabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-cancel-t00" aria-controls="s-cancel-p0" aria-selected="true" type="button"><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-cancel-t01" aria-controls="s-cancel-p0" aria-selected="false" type="button"><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
-    <div class="b-body" role="tabpanel" id="s-cancel-p0" aria-labelledby="s-cancel-t00">
-      <div class="b-seg" role="radiogroup" aria-label="보는 영역"><input type="radio" name="b8" id="b8-c" value="conv" checked><label for="b8-c"><b>대화</b><span>읽던 위치: 19:13 지시</span></label><input type="radio" name="b8" id="b8-r" value="rev"><label for="b8-r"><b>T-1851</b><span>취소됨</span></label></div>
-      <section class="b-conv" aria-label="대화">
-        <div class="b-conv-scroll">
-          <div class="thread">
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><span class="t-small t-3">휴대폰에서</span><time class="mono-meta" datetime="2026-12-18T19:12:40+09:00" title="19:12:40">19:12</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p></div>
-              <div class="msg-foot"><span class="mono-meta">T-1850</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></div>
-            </article>
-            <article class="msg msg-user">
-              <div class="msg-head"><span class="msg-who">나</span><span class="t-small t-3">휴대폰에서</span><time class="mono-meta" datetime="2026-12-18T19:13:55+09:00" title="19:13:55">19:13</time></div>
-              <div class="msg-body"><p><span class="at">@코덱스-개발</span> 작업창 복원 로그를 정리해 줘.</p></div>
-              <div class="msg-foot"><span class="mono-meta">T-1851</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><time class="mono-meta" datetime="2026-12-18T19:16:20+09:00" title="19:16:20">19:16</time></div>
-            </article>
+  <div class="frame-head"><h2 id="s-cancel-h">대기 취소 직후</h2><p>19:16:20, Mac 연결이 끊긴 동안 휴대폰에서 보낸 T-1851을 웹에서 ‘대기 취소’ 한 번으로 취소한 직후입니다. 확인 창은 없고, 알림이 8초 동안 ‘같은 지시로 다시 요청’을 보여 줍니다. 다시 요청하면 새 작업으로 접수되고 취소된 T-1851은 되살리지 않습니다. 실행 추적에는 끊긴 구간과 두 작업의 대기 구간이 함께 보입니다.</p></div>
+  <div class="ws">
+    <header class="ws-top">
+      <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
+      <div class="ws-proj"><b>iaser</b><span class="mono-meta">~/work/iaser</span><span class="ws-branch"><span data-icon="branch" data-size="14"></span>main <span class="t-3">a41c9e2</span></span></div>
+      <div class="tabs ws-tabs" role="tablist" aria-label="작업창 탭"><button class="tab" role="tab" id="s-cancel-t00" aria-controls="s-cancel-p0" aria-selected="true" type="button"><span class="tab-id">w1</span><span class="truncate">메시지 중복 수정</span><span class="kbd">⌘1</span></button><button class="tab" role="tab" id="s-cancel-t01" aria-controls="s-cancel-p0" aria-selected="false" type="button"><span class="tab-id">w2</span><span class="truncate">원인 비교</span><span class="kbd">⌘2</span></button></div>
+      <div class="ws-end"><span class="ws-sess"><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span><span class="ws-sess-more">마지막 확인 <time datetime="2026-12-18T19:04:52+09:00" title="19:04:52">19:04</time></span></span><span class="ws-clock"><span class="hud">12.18 KST</span><time datetime="2026-12-18T19:16:20+09:00">19:16:20</time></span></div>
+    </header>
+    <div class="ws-body b-body" role="tabpanel" id="s-cancel-p0" aria-labelledby="s-cancel-t00">
+      <div class="b-seg" role="radiogroup" aria-label="보는 자리"><input type="radio" name="b8" id="b8-r" value="rev"><label for="b8-r"><b>T-1851</b><span>취소됨</span></label><input type="radio" name="b8" id="b8-c" value="conv" checked><label for="b8-c"><b>대화</b><span>읽던 위치: 19:13 지시</span></label></div>
+      <div class="b-main">
+        <div class="task-hd"><p class="hud hud-row"><b>작업창 w1</b><span>휴대폰에서 접수 2건</span></p><div class="task-title"><h3>메시지 중복 수정</h3><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div><p class="task-sub t-small">Mac에서 실행기가 켜져 있는지 확인하세요. 다시 연결되면 대기 중인 작업을 재검사합니다.</p></div>
+        <figure class="trace" aria-labelledby="s-cancel-tr">
+          <figcaption class="trace-head">
+            <p class="hud hud-row" id="s-cancel-tr"><b>실행 추적</b><span>작업용 Mac과 대기 작업</span><span>19:04~19:18</span></p>
+            <dl class="readouts">
+              <div class="readout"><dt class="hud">연결 끊김 <b>작업용 Mac</b></dt><dd class="num-xl">11<small>분</small>20<small>초</small></dd><dd class="mono-meta">19:05:00~19:16:20</dd></div>
+              <div class="readout"><dt class="hud">Mac 연결 대기 <b>T-1850</b></dt><dd class="num-xl">3<small>분</small>40<small>초</small></dd><dd class="mono-meta">19:12:40~19:16:20</dd></div>
+              <div class="readout"><dt class="hud">대기 후 취소 <b>T-1851</b></dt><dd class="num-xl">2<small>분</small>25<small>초</small></dd><dd class="mono-meta">19:13:55~19:16:20</dd></div>
+            </dl>
+          </figcaption>
+          <!-- 시간축 19:04:00~19:18:00(840초). 위치(%) = (시각 − 19:04:00) / 840초 -->
+          <div class="trace-screen">
+            <div class="trace-row"><div class="trace-lab"><b>작업용 Mac</b><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span></div><div class="trace-track"><div class="px-lane"><i class="px-bar" style="--a:0%;--b:7.143%"></i></div><i class="trace-ev" style="--x:7.143%"></i><span class="trace-note" style="--x:7.143%">19:05:00 연결 끊김, 마지막 확인 19:04:52</span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>T-1850 <span class="mono-meta">입력 버전 2</span></b><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span>코덱스-개발</span></div><div class="trace-track"><div class="px-lane"><i class="px-queue" style="--a:61.905%;--b:88.095%"></i></div><i class="trace-pin" style="--x:61.905%"></i><span class="trace-note" style="--x:61.905%">19:12:40 휴대폰 접수</span><i class="trace-ev" style="--x:78.810%"></i><span class="trace-note" data-up data-end style="--x:78.810%">입력 버전 2 19:15:02</span></div></div>
+            <div class="trace-row"><div class="trace-lab"><b>T-1851 <span class="mono-meta">입력 버전 1</span></b><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span>코덱스-개발</span></div><div class="trace-track"><div class="px-lane"><i class="px-queue" style="--a:70.833%;--b:88.095%"></i></div><i class="trace-pin" style="--x:70.833%"></i><i class="trace-stop" style="--x:88.095%"></i><span class="trace-note" data-end style="--x:88.095%">휴대폰 접수 19:13:55, 웹에서 대기 취소 19:16:20</span></div></div>
+            <div class="trace-axis" style="--ticks:28" aria-hidden="true"><span style="--x:0%">19:04</span><span style="--x:14.286%">19:06</span><span style="--x:28.571%">19:08</span><span style="--x:42.857%">19:10</span><span style="--x:57.143%">19:12</span><span style="--x:71.429%">19:14</span><span style="--x:85.714%">19:16</span><span style="--x:100%">19:18</span></div>
+            <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:88.095%"><span>지금 19:16:20</span></i></div>
           </div>
+        </figure>
+        <section class="pnl" aria-label="가운데 패널: T-1851">
+          <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-cancel-t10" aria-controls="s-cancel-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-cancel-t11" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button><button class="tab" role="tab" id="s-cancel-t12" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검사 기록</button><button class="tab" role="tab" id="s-cancel-t13" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">전달본</button></div></div>
+          <div class="pnl-strip"><span class="t-3">수정 계정</span><span class="acct" data-compact><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="mono-meta">T-1851</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><time class="mono-meta" datetime="2026-12-18T19:16:20+09:00" title="19:16:20">19:16</time></div>
+          <div class="pnl-bd" role="tabpanel" id="s-cancel-p1" aria-labelledby="s-cancel-t10"><p class="note">실행하기 전에 취소해 변경분과 검사 기록이 없습니다.</p></div>
+        </section>
+      </div>
+      <section class="b-rail" aria-label="대화">
+        <p class="hud hud-row"><b>대화</b><span>w1</span></p>
+        <div class="b-thread">
+          <article class="say"><p class="hud hud-row"><b>나</b><span>휴대폰에서</span><time datetime="2026-12-18T19:12:40+09:00" title="19:12:40">19:12</time></p><p class="say-q"><span class="at">@코덱스-개발</span> 메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p><p class="say-foot"><span class="mono-meta">T-1850</span><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></p></article>
+          <article class="say"><p class="hud hud-row"><b>나</b><span>휴대폰에서</span><time datetime="2026-12-18T19:13:55+09:00" title="19:13:55">19:13</time></p><p class="say-q"><span class="at">@코덱스-개발</span> 작업창 복원 로그를 정리해 줘.</p><p class="say-foot"><span class="mono-meta">T-1851</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><time class="mono-meta" datetime="2026-12-18T19:16:20+09:00" title="19:16:20">19:16</time></p></article>
         </div>
         <div class="b-compose">
-          <div class="toast" role="status"><span>T-1851 대기를 취소했습니다.</span><button class="btn" type="button">같은 지시로 다시 요청</button></div>
+          <div class="toast-slot"><div class="toast" role="status"><span>T-1851 대기를 취소했습니다.</span><button class="btn" type="button">같은 지시로 다시 요청</button></div></div>
           <div class="composer">
             <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">@계정 이름 다음에 이어서 지시하세요</div>
             <div class="compose-meta"><span class="scope-line t-3">다시 연결되면 대기 중인 작업을 재검사합니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
           </div>
         </div>
       </section>
-      <section class="b-review" aria-label="오른쪽 패널: T-1851">
-        <div class="b-rhead"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-cancel-t10" aria-controls="s-cancel-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-cancel-t11" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button><button class="tab" role="tab" id="s-cancel-t12" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검사 기록</button><button class="tab" role="tab" id="s-cancel-t13" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">전달본</button></div></div>
-        <div class="b-strip"><span class="t-3">수정 계정</span><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="mono-meta">T-1851</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><time class="mono-meta" datetime="2026-12-18T19:16:20+09:00" title="19:16:20">19:16</time></div>
-        <div class="b-rbody" role="tabpanel" id="s-cancel-p1" aria-labelledby="s-cancel-t10">
-          <p class="b-note">실행하기 전에 취소해 변경분과 검사 기록이 없습니다.</p>
-        </div>
-      </section>
     </div>
+    <footer class="ws-bot" aria-label="연결 사슬">
+      <span class="sb"><span data-icon="mac" data-size="14"></span><b>작업용 Mac</b><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>연결 끊김</span><span class="sb-dim">마지막 확인 <time datetime="2026-12-18T19:04:52+09:00" title="19:04:52">19:04</time></span></span><span class="sb-wire" data-cut aria-hidden="true"></span>
+      <span class="sb t-3">계정 연결은 Mac이 다시 연결되면 확인합니다</span>
+      <span class="sb-gap" aria-hidden="true"></span>
+      <span class="sb"><span data-icon="phone" data-size="14"></span><b>휴대폰(PWA)</b><span class="sb-dim">서버 요약만 봄</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span>
+    </footer>
   </div>
 </section>
 
 </main>
+<script src="../../system/icons.js"></script>
 <script src="../../system/logo.js"></script>
+<script>
+  // 같은 범위의 다른 안으로 갈 때 테마를 유지하고, 지금 테마 단추를 표시한다
+  document.querySelectorAll('.opt-switch a').forEach((a) => { a.search = location.search; });
+  const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  document.querySelectorAll('.opt-theme a').forEach((a) => a.setAttribute('aria-current', String(a.dataset.t === theme)));
+</script>
 </body>
 </html>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S08 CLI B안 분할 검토</title>
 <meta name="description" content="iaser D02 S08 CLI B안 분할 검토. 같은 예시 자료로 상태, 도움말, 계정·작업 조회, 승인·거절, 결과·오류, 대기 취소, 기계 판독 출력을 40·80·120열 터미널에 그린다.">
+<script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
@@ -14,66 +15,78 @@
   <div class="opt-row">
     <div class="opt-title"><span class="logo" data-logo="horizontal" data-size="20"></span><h1>S08 CLI</h1><span class="t-2">B안 분할 검토</span></div>
     <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html">A안</a><a href="B.html" aria-current="page">B안</a><a href="C.html">C안</a></nav>
+    <nav class="opt-switch theme-switch" aria-label="페이지 테마"><a href="?theme=dark" data-t="dark">어두운</a><a href="?theme=light" data-t="light">라이트</a></nav>
   </div>
-  <p class="opt-sum">첫 줄에 가로형 로고(심볼, 워드마크, 버전)만 두고, 그 아래를 열을 맞춘 표로 씁니다. 80열보다 좁거나 별칭이 13열보다 길면 표를 항목 묶음으로 바꾸고 별칭은 줄이지 않습니다. 승인과 거절은 명령이 따로 있고 터미널에서 [y/N]으로 한 번 더 묻습니다.</p>
-  <div class="opt-row">
-    <fieldset class="tt-switch"><legend>터미널 바탕</legend>
-      <label><input type="radio" name="tt" id="tt-auto" checked>페이지 따라</label>
-      <label><input type="radio" name="tt" id="tt-light">밝은</label>
-      <label><input type="radio" name="tt" id="tt-dark">어두운</label>
-      <label><input type="radio" name="tt" id="tt-plain">무색</label>
-    </fieldset>
-    <p class="opt-legend">줄 왼쪽 <span class="gut">err</span>는 표준 오류, <span class="gut">tty</span>는 터미널 장치(/dev/tty)에 직접 쓰고 받는 승인 블록과 질문, 표시 없는 줄은 표준 출력입니다. 밑줄은 사용자가 친 글자, 막대는 커서입니다. 한 열은 1ch, 한글은 2열입니다.</p>
+  <div class="opt-cols">
+    <div class="opt-intro">
+      <p class="opt-sum">가로형 로고 줄 아래에 프로젝트와 Mac, 작업 표, 계정 표를 열로 맞춥니다. 작업 표에 승인 ID 열이 있습니다. 작업 조회는 걸린 시간 판독, 시각에 맞춘 실행 추적, 단계 표, 파일·검사·의견을 위아래로 쌓습니다. 120열도 나란히 두지 않고 추적만 넓힙니다. 승인과 거절은 따로 된 명령이고 [y/N]으로 한 번 더 묻습니다.</p>
+      <fieldset class="tt-switch"><legend>터미널 바탕</legend>
+        <label><input type="radio" name="tt" id="tt-auto" checked>테마 따라</label>
+        <label><input type="radio" name="tt" id="tt-dark">어두운</label>
+        <label><input type="radio" name="tt" id="tt-light">밝은</label>
+        <label><input type="radio" name="tt" id="tt-plain">무색</label>
+      </fieldset>
+    </div>
+    <dl class="legend inst" aria-label="읽는 법">
+      <div><dt><span class="gut">err</span></dt><dd>표준 오류(실선)</dd></div>
+      <div><dt><span class="gut">tty</span></dt><dd>/dev/tty에 쓰고 받는 승인 블록과 질문(점선)</dd></div>
+      <div><dt><span class="lg-in">y</span></dt><dd>사용자가 친 글자, 막대는 커서</dd></div>
+      <div><dt><span class="lg-px" aria-hidden="true">▮▮▮</span></dt><dd>쓰기 계정이 실행한 구간</dd></div>
+      <div><dt><span class="lg-px" aria-hidden="true">▯▯▯</span></dt><dd>읽기 전용 계정이 실행한 구간</dd></div>
+      <div><dt><span class="lg-px c" aria-hidden="true">⋅▚▚</span></dt><dd>승인 대기(시트론, 어두운 터미널만). 추적에서는 기다린 구간, 그 밖에서는 남은 시간</dd></div>
+      <div><dt><span class="lg-px" aria-hidden="true">▹ ▸ ✕</span></dt><dd>접수, 인계, 실패한 검사</dd></div>
+      <div><dt><span class="lg-px" aria-hidden="true">▖▖▖</span></dt><dd>검사 건수. 한 칸에 1건, 실패한 건은 ✕로 바꿔 씀</dd></div>
+    </dl>
   </div>
-  <p class="opt-legend">장면 시각(2026-12-18 한국 시각): 검사 실패 11:27, 작업 조회 14:14, 인증 만료 14:48, 긴 이름 15:13, 승인 만료 15:50, 대기 취소 19:16:20, 나머지 15:21.</p>
-  <nav class="opt-states" aria-label="장면으로 이동"><a href="#s1">첫 실행과 상태</a><a href="#s2">도움말</a><a href="#s3">계정 조회</a><a href="#s4">작업 조회 T-1842</a><a href="#s5a">승인 ap-1846-c</a><a href="#s5b">거절 ap-1846-c</a><a href="#s5c">승인: 터미널 없음</a><a href="#s5d">승인: 답하는 사이 만료</a><a href="#s6a">결과: 검사 실패</a><a href="#s6b">오류: 인증 만료</a><a href="#s7">대기 취소 T-1851</a><a href="#s8a">기계 판독: --json</a><a href="#s8b">기계 판독: 파이프</a><a href="#s9a">긴 이름: 상태</a><a href="#s9b">긴 이름: 작업 조회 T-1849</a><a href="#s9c">긴 이름: 승인 블록</a><a href="#s9d">긴 프로젝트 이름</a><a href="#s10">세 바탕 대조</a><a href="#s11">모호 폭 2칸 터미널</a><a href="#s12">여러 줄 로고 시험</a></nav>
 </header>
-<main class="frames">
-<section class="frame" id="s1" aria-labelledby="s1-h"><div class="frame-head"><h2 id="s1-h">첫 실행과 상태</h2><p>로고 줄 아래에 프로젝트·Mac, 작업 표, 계정 표를 차례로 둡니다. 작업 표에 승인 ID 열이 있고, 폐기된 병합 승인은 표 아래 두 줄로 밝힙니다. 마지막 두 줄은 바로 칠 명령이라 표준 오류로 보냅니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<div class="s8">
+  <nav class="s8-index" aria-label="장면으로 이동"><p class="hud"><span>장면</span><span>종료 코드</span></p><ol><li><a href="#s1"><span>상태</span><span class="hud">0</span></a></li><li><a href="#s2"><span>도움말</span><span class="hud">0</span></a></li><li><a href="#s3"><span>계정 조회</span><span class="hud">0</span></a></li><li><a href="#s4"><span>작업 조회 T-1842</span><span class="hud">0</span></a></li><li><a href="#s5a"><span>승인</span><span class="hud">0</span></a></li><li><a href="#s5b"><span>거절</span><span class="hud">0</span></a></li><li><a href="#s5c"><span>승인: 터미널 없음</span><span class="hud">3</span></a></li><li><a href="#s5d"><span>승인: 답하는 사이 만료</span><span class="hud">1</span></a></li><li><a href="#s6a"><span>결과: 검사 실패</span><span class="hud">0</span></a></li><li><a href="#s6b"><span>오류: 인증 만료</span><span class="hud">3</span></a></li><li><a href="#s7"><span>대기 취소 T-1851</span><span class="hud">0</span></a></li><li><a href="#s8a"><span>--json</span><span class="hud">0, 3</span></a></li><li><a href="#s8b"><span>파이프</span><span class="hud">0</span></a></li><li><a href="#s9a"><span>긴 이름: 상태</span><span class="hud">0</span></a></li><li><a href="#s9b"><span>긴 이름: 조회 T-1849</span><span class="hud">0</span></a></li><li><a href="#s9c"><span>긴 이름: 승인 판</span><span class="hud"></span></a></li><li><a href="#s9d"><span>긴 프로젝트 이름</span><span class="hud">0</span></a></li><li><a href="#s10"><span>세 바탕 대조</span><span class="hud">0</span></a></li><li><a href="#s11"><span>--ascii</span><span class="hud">0</span></a></li><li><a href="#s12"><span>여러 줄 로고 시험</span><span class="hud"></span></a></li></ol></nav>
+  <main class="frames">
+<section class="frame" id="s1" aria-labelledby="s1-h"><div class="frame-head"><h2 id="s1-h">첫 실행과 상태</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">가로형 로고 줄 아래에 프로젝트·Mac, 작업 표, 계정 표를 차례로 둡니다. 작업 표에 승인 ID 열이 있고, 폐기된 병합 승인은 표 아래 두 줄로 밝힙니다. 마지막 두 줄은 바로 칠 명령이라 표준 오류로 보냅니다. 승인 대기 줄에는 남은 시간을 화소 줄과 낱말로 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  작업    단계  계정         공급자  모드    승인       상태</span>
-<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  <span class="d">작업</span>    <span class="d">단계</span>  <span class="d">계정</span>         <span class="d">공급자</span>  <span class="d">모드</span>    <span class="d">승인</span>       <span class="d">상태</span></span>
+<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">  T-1842  병합  코덱스-개발  Codex   [쓰기]  -          ‖ 병합 보류</span>
 <span class="l">  T-1845  수정  코덱스-개발  Codex   [쓰기]  -          ■ 결과 미확인 종료</span>
 <span class="l">  T-1842  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
 <span class="l">          15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토</span>
 <span class="l">          기록이 없어 병합 승인을 요청할 수 없습니다.</span>
 <span class="l"></span>
-<span class="l">  계정         공급자       모드         위치    과금       인계            상태</span>
+<span class="l">  <span class="d">계정</span>         <span class="d">공급자</span>       <span class="d">모드</span>         <span class="d">위치</span>    <span class="d">과금</span>       <span class="d">인계</span>            <span class="d">상태</span></span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  자동 인계 가능  ✓ 연결됨</span>
 <span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  자동 인계 가능  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료</span>
-<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  작업    단계  계정         공급자  모드    승인       상태</span>
-<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  <span class="d">작업</span>    <span class="d">단계</span>  <span class="d">계정</span>         <span class="d">공급자</span>  <span class="d">모드</span>    <span class="d">승인</span>       <span class="d">상태</span></span>
+<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">  T-1842  병합  코덱스-개발  Codex   [쓰기]  -          ‖ 병합 보류</span>
 <span class="l">  T-1845  수정  코덱스-개발  Codex   [쓰기]  -          ■ 결과 미확인 종료</span>
 <span class="l">  T-1842  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
 <span class="l">          15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토</span>
 <span class="l">          기록이 없어 병합 승인을 요청할 수 없습니다.</span>
 <span class="l"></span>
-<span class="l">  계정         공급자       모드         위치    과금       상태</span>
+<span class="l">  <span class="d">계정</span>         <span class="d">공급자</span>       <span class="d">모드</span>         <span class="d">위치</span>    <span class="d">과금</span>       <span class="d">상태</span></span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  ✓ 연결됨</span>
 <span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료</span>
-<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1846  수정  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1846  수정  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    ap-1846-c  15:50 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -92,17 +105,17 @@
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:50 만료</span>
+<span class="l e e1">  승인 대기 15:50 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1846-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s2" aria-labelledby="s2-h"><div class="frame-head"><h2 id="s2-h">도움말</h2><p>명령, 인수, 하는 일을 열로 맞춥니다. 승인 규칙과 표가 항목 묶음으로 바뀌는 조건을 적습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser --help</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s2" aria-labelledby="s2-h"><div class="frame-head"><h2 id="s2-h">도움말</h2><p class="frame-meta hud"><span>종료 코드 <b>0</b></span></p><p class="frame-desc">명령, 인수, 하는 일을 열로 맞춥니다. 승인 규칙, 표가 항목 묶음으로 바뀌는 조건, 실행 추적 읽는 법을 적습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser --help</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l">  사용법  iaser [명령] [ID] [옵션]</span>
 <span class="l"></span>
-<span class="l">  명령      인수              하는 일</span>
+<span class="l">  <span class="d">명령</span>      <span class="d">인수</span>              <span class="d">하는 일</span></span>
 <span class="l">  (없음)                      작업 표와 계정 표</span>
-<span class="l">  show      &lt;작업 ID&gt;         단계 표, 변경 파일, 검사, 검토 의견</span>
+<span class="l">  show      &lt;작업 ID&gt;         실행 추적, 단계 표, 변경 파일, 검사, 검토 의견</span>
 <span class="l">  show      &lt;단계 ID&gt;         그 단계만</span>
 <span class="l">  accounts                    계정 표</span>
 <span class="l">  accounts  test &lt;별칭&gt;       로그인 상태 확인</span>
@@ -113,10 +126,10 @@
 <span class="l">  new                         새 지시 쓰기</span>
 <span class="l">  new       --from &lt;작업 ID&gt;  취소한 작업의 지시로 다시 요청</span>
 <span class="l"></span>
-<span class="l">  옵션           하는 일</span>
+<span class="l">  <span class="d">옵션</span>           <span class="d">하는 일</span></span>
 <span class="l">  --json         조회 결과를 JSON으로 씁니다. 로고와 색이 없습니다</span>
 <span class="l">  --color=never  색을 끕니다. NO_COLOR도 같습니다</span>
-<span class="l">  --ascii        폭이 모호한 표식을 ASCII로 바꿉니다</span>
+<span class="l">  --ascii        폭이 모호한 표식을 ASCII로 바꾸고 화소 줄을 뺍니다</span>
 <span class="l">  -h, --help     이 도움말</span>
 <span class="l"></span>
 <span class="l">  승인과 거절은 터미널(/dev/tty)에서 직접 답할 때만 합니다. 터미널이 없거나</span>
@@ -126,13 +139,17 @@
 <span class="l">  80열보다 좁거나 별칭이 13열보다 길면 표 대신 항목별로 묶습니다. 별칭은 줄이지</span>
 <span class="l">  않습니다.</span>
 <span class="l"></span>
-<span class="l">  종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser --help</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">  실행 추적의 한 칸은 창 시간을 칸 수로 나눈 길이입니다. ▮ 쓰기 계정, ▯ 읽기</span>
+<span class="l">  전용 계정, ▚ 승인 대기, ✕ 실패한 검사, ▹ 접수, ▸ 인계. --ascii에서는 추적을</span>
+<span class="l">  빼고 단계 표만 씁니다.</span>
+<span class="l"></span>
+<span class="l">  종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser --help</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l">  사용법  iaser [명령] [ID] [옵션]</span>
 <span class="l"></span>
-<span class="l">  명령      인수              하는 일</span>
+<span class="l">  <span class="d">명령</span>      <span class="d">인수</span>              <span class="d">하는 일</span></span>
 <span class="l">  (없음)                      작업 표와 계정 표</span>
-<span class="l">  show      &lt;작업 ID&gt;         단계 표, 변경 파일, 검사, 검토 의견</span>
+<span class="l">  show      &lt;작업 ID&gt;         실행 추적, 단계 표, 변경 파일, 검사, 검토 의견</span>
 <span class="l">  show      &lt;단계 ID&gt;         그 단계만</span>
 <span class="l">  accounts                    계정 표</span>
 <span class="l">  accounts  test &lt;별칭&gt;       로그인 상태 확인</span>
@@ -143,10 +160,10 @@
 <span class="l">  new                         새 지시 쓰기</span>
 <span class="l">  new       --from &lt;작업 ID&gt;  취소한 작업의 지시로 다시 요청</span>
 <span class="l"></span>
-<span class="l">  옵션           하는 일</span>
+<span class="l">  <span class="d">옵션</span>           <span class="d">하는 일</span></span>
 <span class="l">  --json         조회 결과를 JSON으로 씁니다. 로고와 색이 없습니다</span>
 <span class="l">  --color=never  색을 끕니다. NO_COLOR도 같습니다</span>
-<span class="l">  --ascii        폭이 모호한 표식을 ASCII로 바꿉니다</span>
+<span class="l">  --ascii        폭이 모호한 표식을 ASCII로 바꾸고 화소 줄을 뺍니다</span>
 <span class="l">  -h, --help     이 도움말</span>
 <span class="l"></span>
 <span class="l">  승인과 거절은 터미널(/dev/tty)에서 직접 답할 때만 합니다. 터미널이 없거나</span>
@@ -156,15 +173,20 @@
 <span class="l">  80열보다 좁거나 별칭이 13열보다 길면 표 대신 항목별로 묶습니다. 별칭은 줄이지</span>
 <span class="l">  않습니다.</span>
 <span class="l"></span>
-<span class="l">  종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser --help</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">  실행 추적의 한 칸은 창 시간을 칸 수로 나눈 길이입니다. ▮ 쓰기 계정, ▯ 읽기</span>
+<span class="l">  전용 계정, ▚ 승인 대기, ✕ 실패한 검사, ▹ 접수, ▸ 인계. --ascii에서는 추적을</span>
+<span class="l">  빼고 단계 표만 씁니다.</span>
+<span class="l"></span>
+<span class="l">  종료 코드  0 성공, 1 요청 실패, 2 사용법 오류, 3 조치 필요, 4 연결 오류</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser --help</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l">  사용법  iaser [명령] [ID] [옵션]</span>
 <span class="l"></span>
+<span class="l">  <span class="d">명령</span></span>
 <span class="l">  (없음)</span>
 <span class="l">      작업 표와 계정 표</span>
 <span class="l">  show &lt;작업 ID&gt;</span>
-<span class="l">      단계 표, 변경 파일, 검사, 검토</span>
-<span class="l">      의견</span>
+<span class="l">      실행 추적, 단계 표, 변경 파일,</span>
+<span class="l">      검사, 검토 의견</span>
 <span class="l">  show &lt;단계 ID&gt;</span>
 <span class="l">      그 단계만</span>
 <span class="l">  accounts</span>
@@ -184,14 +206,15 @@
 <span class="l">  new --from &lt;작업 ID&gt;</span>
 <span class="l">      취소한 작업의 지시로 다시 요청</span>
 <span class="l"></span>
+<span class="l">  <span class="d">옵션</span></span>
 <span class="l">  --json</span>
 <span class="l">      조회 결과를 JSON으로 씁니다.</span>
 <span class="l">      로고와 색이 없습니다</span>
 <span class="l">  --color=never</span>
 <span class="l">      색을 끕니다. NO_COLOR도 같습니다</span>
 <span class="l">  --ascii</span>
-<span class="l">      폭이 모호한 표식을 ASCII로</span>
-<span class="l">      바꿉니다</span>
+<span class="l">      폭이 모호한 표식을 ASCII로 바꾸고</span>
+<span class="l">      화소 줄을 뺍니다</span>
 <span class="l">  -h, --help</span>
 <span class="l">      이 도움말</span>
 <span class="l"></span>
@@ -205,78 +228,128 @@
 <span class="l">  표 대신 항목별로 묶습니다. 별칭은</span>
 <span class="l">  줄이지 않습니다.</span>
 <span class="l"></span>
+<span class="l">  실행 추적의 한 칸은 창 시간을 칸 수로</span>
+<span class="l">  나눈 길이입니다. ▮ 쓰기 계정, ▯ 읽기</span>
+<span class="l">  전용 계정, ▚ 승인 대기, ✕ 실패한 검사,</span>
+<span class="l">  ▹ 접수, ▸ 인계. --ascii에서는 추적을</span>
+<span class="l">  빼고 단계 표만 씁니다.</span>
+<span class="l"></span>
 <span class="l">  종료 코드  0 성공, 1 요청 실패, 2</span>
-<span class="l">  사용법 오류, 3 조치 필요, 4 연결 오류</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s3" aria-labelledby="s3-h"><div class="frame-head"><h2 id="s3-h">계정 조회</h2><p>계정 표. 120열에서는 인계 열이 붙습니다. 로그인 식별자는 accounts test와 login에서만 보입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser accounts</span>
-<span class="l">  계정         공급자       모드         위치    과금       인계            상태</span>
+<span class="l">             사용법 오류, 3 조치 필요, 4</span>
+<span class="l">             연결 오류</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s3" aria-labelledby="s3-h"><div class="frame-head"><h2 id="s3-h">계정 조회</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">계정 표. 120열에서는 인계 열이 붙습니다. 로그인 식별자는 accounts test와 login에서만 보입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser accounts</span>
+<span class="l">  <span class="d">계정</span>         <span class="d">공급자</span>       <span class="d">모드</span>         <span class="d">위치</span>    <span class="d">과금</span>       <span class="d">인계</span>            <span class="d">상태</span></span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  자동 인계 가능  ✓ 연결됨</span>
 <span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  자동 인계 가능  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  클로드-검토 14:47:20 인증 만료. 다시 로그인: iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser accounts</span>
-<span class="l">  계정         공급자       모드         위치    과금       상태</span>
+<span class="l e e1">  클로드-검토 14:47:20 인증 만료. 다시 로그인: iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser accounts</span>
+<span class="l">  <span class="d">계정</span>         <span class="d">공급자</span>       <span class="d">모드</span>         <span class="d">위치</span>    <span class="d">과금</span>       <span class="d">상태</span></span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  ✓ 연결됨</span>
 <span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  클로드-검토 14:47:20 인증 만료. 다시 로그인: iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser accounts</span>
+<span class="l e e1">  클로드-검토 14:47:20 인증 만료. 다시 로그인: iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser accounts</span>
 <span class="l">  코덱스-개발 Codex [쓰기]</span>
 <span class="l">    이 Mac  구독 포함  ✓ 연결됨</span>
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
 <span class="l e e1">  14:47:20 인증 만료. 다시 로그인:</span>
-<span class="l e">  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s4" aria-labelledby="s4-h"><div class="frame-head"><h2 id="s4-h">작업 조회 T-1842</h2><p>단계 표 아래에 변경 파일, 검사, 검토 의견을 위아래로 씁니다. 120열도 80열과 같은 꼴입니다. 파일 경로는 줄이지 않고, 40열에서는 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l e">  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s4" aria-labelledby="s4-h"><div class="frame-head"><h2 id="s4-h">작업 조회 T-1842</h2><p class="frame-meta hud"><span>장면 시각 <b>14:14</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">맨 위에 걸린 시간 셋을 판독값으로 두고, 그 아래 실행 추적은 단계마다 한 줄씩 14:02~14:16을 같은 칸 폭으로 나눠 그립니다(80열 62칸, 한 칸 약 14초. 120열 100칸, 8.4초). 지금(14:14) 이후는 비워 둡니다. 그 아래로 단계 표, 변경 파일, 검사, 검토 의견을 위아래로 씁니다. 파일 경로는 줄이지 않고, 40열에서는 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser show T-1842</span>
 <span class="l">  T-1842 메시지 중복 수정  작업창 w1  ‖ 병합 보류</span>
 <span class="l">  버전 h:7f3d2c1  <span class="d">14:02:11 웹에서 접수</span></span>
 <span class="l"></span>
-<span class="l">  단계  ID         계정                                 시각        상태</span>
+<span class="l">  <span class="d">접수~검토 완료</span>                <span class="d">수정 코덱스-개발</span>              <span class="d">검토 클로드-검토</span></span>
+<span class="l">  <b class="b">11분 29초</b>                     <b class="b">7분 50초</b>                      <b class="b">3분 31초</b></span>
+<span class="l">  <span class="d">14:02:11~14:13:40</span>             <span class="d">14:02:15~14:10:05</span>             <span class="d">14:10:09~14:13:40</span></span>
+<span class="l"></span>
+<span class="l">                  <span class="d">14:02                14:05                14:08                 14:11                14:14</span></span>
+<span class="l">  접수            <span class="px d" aria-hidden="true">⋅</span><span class="px" aria-hidden="true">▹</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  수정  T-1842-1  <span class="px d" aria-hidden="true">⋅</span><span class="px" aria-hidden="true">▮▮▮▮▮▮</span><b class="b">✕</b><span class="px" aria-hidden="true">▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  인계            <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▸</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  검토  T-1842-2  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯</span><span class="px d" aria-hidden="true">⋅⋅</span></span>
+<span class="l">  병합  ap-1842-m <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚▚▚</span> <span class="d">15:10 만료</span></span>
+<span class="l">                                                                                                       <b class="b">▴</b> 지금</span>
+<span class="l">  <span class="d">✕ 14:03:02 재현 pnpm test reopen 종료 1(고치기 전 확인)</span></span>
+<span class="l"></span>
+<span class="l">  <span class="d">단계</span>  <span class="d">ID</span>         <span class="d">계정</span>                                 <span class="d">시각</span>        <span class="d">상태</span></span>
 <span class="l">  수정  T-1842-1   코덱스-개발 Codex [쓰기]             14:10:05    ✓ 완료</span>
 <span class="l">  검사  T-1842-1   코덱스-개발 Codex [쓰기]             14:09:52    ✓ 2건 통과</span>
 <span class="l">  인계  -          코덱스-개발 -&gt; 클로드-검토           14:10:07    ✓ 완료</span>
 <span class="l">  검토  T-1842-2   클로드-검토 Claude Code [읽기 전용]  14:13:40    ✓ 검토 완료</span>
-<span class="l">  병합  ap-1842-m  코덱스-개발 Codex [쓰기]             15:10 만료  <b class="b">◆ 승인 필요</b></span>
+<span class="l">  병합  ap-1842-m  코덱스-개발 Codex [쓰기]             15:10 만료  <b class="b c">◆ 승인 필요</b></span>
 <span class="l"></span>
-<span class="l">  변경 파일 2개, +22 -2</span>
+<span class="l">  <b class="b">변경 파일</b> 2개, +22 -2</span>
 <span class="l">  apps/web/src/features/conversation/restoreMessages.ts       +4 -2</span>
 <span class="l">  apps/web/src/features/conversation/restoreMessages.test.ts  +18 -0</span>
 <span class="l"></span>
-<span class="l">  검사 2건 통과, h:7f3d2c1, <span class="d">14:09:52</span></span>
-<span class="l">  pnpm test reopen    종료 0  12건 통과  3.84초</span>
+<span class="l">  <b class="b">검사</b> 2건 통과, h:7f3d2c1, <span class="d">14:09:52</span></span>
+<span class="l">  pnpm test reopen    종료 0  12건 통과  3.84초  <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖▖</span></span>
 <span class="l">  pnpm run typecheck  종료 0             6.21초</span>
 <span class="l"></span>
-<span class="l">  검토 의견 2건, 차단 0건, 미해결 2건</span>
+<span class="l">  <b class="b">검토 의견</b> 2건, 차단 0건, 미해결 2건</span>
 <span class="l">  restoreMessages.ts 15행</span>
-<span class="l">    같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에</span>
-<span class="l">    적어 두면 좋겠습니다.</span>
+<span class="l">    같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어</span>
+<span class="l">    두면 좋겠습니다.</span>
 <span class="l">  restoreMessages.test.ts 21행</span>
-<span class="l">    순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l">    순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser show T-1842</span>
 <span class="l">  T-1842 메시지 중복 수정  작업창 w1  ‖ 병합 보류</span>
 <span class="l">  버전 h:7f3d2c1  <span class="d">14:02:11 웹에서 접수</span></span>
 <span class="l"></span>
-<span class="l">  단계  ID         계정                                 시각        상태</span>
+<span class="l">  <span class="d">접수~검토 완료</span>            <span class="d">수정 코덱스-개발</span>          <span class="d">검토 클로드-검토</span></span>
+<span class="l">  <b class="b">11분 29초</b>                 <b class="b">7분 50초</b>                  <b class="b">3분 31초</b></span>
+<span class="l">  <span class="d">14:02:11~14:13:40</span>         <span class="d">14:02:15~14:10:05</span>         <span class="d">14:10:09~14:13:40</span></span>
+<span class="l"></span>
+<span class="l">        <span class="d">14:02        14:05        14:08        14:11         14:14</span></span>
+<span class="l">  접수  <span class="px" aria-hidden="true">▹</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  수정  <span class="px d" aria-hidden="true">⋅</span><span class="px" aria-hidden="true">▮▮▮</span><b class="b">✕</b><span class="px" aria-hidden="true">▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  인계  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▸</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  검토  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯▯</span><span class="px d" aria-hidden="true">⋅⋅</span></span>
+<span class="l">  병합  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚▚▚</span> <span class="d">15:10 만료</span></span>
+<span class="l">                                                             <b class="b">▴</b> 지금</span>
+<span class="l">  <span class="d">✕ 14:03:02 재현 pnpm test reopen 종료 1(고치기 전 확인)</span></span>
+<span class="l"></span>
+<span class="l">  <span class="d">단계</span>  <span class="d">ID</span>         <span class="d">계정</span>                                 <span class="d">시각</span>        <span class="d">상태</span></span>
 <span class="l">  수정  T-1842-1   코덱스-개발 Codex [쓰기]             14:10:05    ✓ 완료</span>
 <span class="l">  검사  T-1842-1   코덱스-개발 Codex [쓰기]             14:09:52    ✓ 2건 통과</span>
 <span class="l">  인계  -          코덱스-개발 -&gt; 클로드-검토           14:10:07    ✓ 완료</span>
 <span class="l">  검토  T-1842-2   클로드-검토 Claude Code [읽기 전용]  14:13:40    ✓ 검토 완료</span>
-<span class="l">  병합  ap-1842-m  코덱스-개발 Codex [쓰기]             15:10 만료  <b class="b">◆ 승인 필요</b></span>
+<span class="l">  병합  ap-1842-m  코덱스-개발 Codex [쓰기]             15:10 만료  <b class="b c">◆ 승인 필요</b></span>
 <span class="l"></span>
-<span class="l">  변경 파일 2개, +22 -2</span>
+<span class="l">  <b class="b">변경 파일</b> 2개, +22 -2</span>
 <span class="l">  apps/web/src/features/conversation/restoreMessages.ts       +4 -2</span>
 <span class="l">  apps/web/src/features/conversation/restoreMessages.test.ts  +18 -0</span>
 <span class="l"></span>
-<span class="l">  검사 2건 통과, h:7f3d2c1, <span class="d">14:09:52</span></span>
-<span class="l">  pnpm test reopen    종료 0  12건 통과  3.84초</span>
+<span class="l">  <b class="b">검사</b> 2건 통과, h:7f3d2c1, <span class="d">14:09:52</span></span>
+<span class="l">  pnpm test reopen    종료 0  12건 통과  3.84초  <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖▖</span></span>
 <span class="l">  pnpm run typecheck  종료 0             6.21초</span>
 <span class="l"></span>
-<span class="l">  검토 의견 2건, 차단 0건, 미해결 2건</span>
+<span class="l">  <b class="b">검토 의견</b> 2건, 차단 0건, 미해결 2건</span>
 <span class="l">  restoreMessages.ts 15행</span>
-<span class="l">    같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에</span>
-<span class="l">    적어 두면 좋겠습니다.</span>
+<span class="l">    같은 순번에 내용이 다른 메시지가 오면 서버 응답이 남는다는 점을 주석에 적어</span>
+<span class="l">    두면 좋겠습니다.</span>
 <span class="l">  restoreMessages.test.ts 21행</span>
-<span class="l">    순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1842</span>
+<span class="l">    순번이 비어 있는 경우(40 다음 42)도 시험에 넣어 주세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser show T-1842</span>
 <span class="l">  T-1842 메시지 중복 수정</span>
 <span class="l">  ‖ 병합 보류</span>
 <span class="l">  작업창 w1  h:7f3d2c1</span>
+<span class="l"></span>
+<span class="l">  <span class="d">접수~검토 완료</span></span>
+<span class="l">  <b class="b">11분 29초</b>  <span class="d">14:02:11~14:13:40</span></span>
+<span class="l">  <span class="d">수정 코덱스-개발</span></span>
+<span class="l">  <b class="b">7분 50초</b>  <span class="d">14:02:15~14:10:05</span></span>
+<span class="l">  <span class="d">검토 클로드-검토</span></span>
+<span class="l">  <b class="b">3분 31초</b>  <span class="d">14:10:09~14:13:40</span></span>
+<span class="l"></span>
+<span class="l">       <span class="d">14:02  14:05  14:08  14:11  14:14</span></span>
+<span class="l">  접수 <span class="px" aria-hidden="true">▹</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  수정 <span class="px" aria-hidden="true">▮▮</span><b class="b">✕</b><span class="px" aria-hidden="true">▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮▮</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  인계 <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▸</span><span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅</span></span>
+<span class="l">  검토 <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px" aria-hidden="true">▯▯▯▯▯▯▯▯▯</span><span class="px d" aria-hidden="true">⋅</span></span>
+<span class="l">  병합 <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚▚</span></span>
+<span class="l">                              지금 <b class="b">▴</b></span>
+<span class="l">  <span class="d">✕ 14:03:02 재현 pnpm test reopen 종료</span></span>
+<span class="l">  <span class="d">1(고치기 전 확인)</span></span>
 <span class="l"></span>
 <span class="l">  수정  T-1842-1  ✓ 완료</span>
 <span class="l">        코덱스-개발 Codex [쓰기]</span>
@@ -289,11 +362,11 @@
 <span class="l">  검토  T-1842-2  ✓ 검토 완료</span>
 <span class="l">        클로드-검토 Claude Code</span>
 <span class="l">        [읽기 전용]  <span class="d">14:13:40</span></span>
-<span class="l">  병합  ap-1842-m <b class="b">◆ 승인 필요</b></span>
+<span class="l">  병합  ap-1842-m <b class="b c">◆ 승인 필요</b></span>
 <span class="l">        코덱스-개발 Codex [쓰기]</span>
 <span class="l">        <span class="d">15:10 만료</span></span>
 <span class="l"></span>
-<span class="l">  변경 파일 2개, +22 -2</span>
+<span class="l">  <b class="b">변경 파일</b> 2개, +22 -2</span>
 <span class="l">  apps/web/src/features/conversation/res</span>
 <span class="l">toreMessages.ts</span>
 <span class="l">    +4 -2</span>
@@ -301,326 +374,326 @@
 <span class="l">toreMessages.test.ts</span>
 <span class="l">    +18 -0</span>
 <span class="l"></span>
-<span class="l">  검사 2건 통과  <span class="d">14:09:52</span></span>
+<span class="l">  <b class="b">검사</b> 2건 통과  <span class="d">14:09:52</span></span>
 <span class="l">  pnpm test reopen    종료 0</span>
-<span class="l">    12건 통과  3.84초</span>
+<span class="l">    12건 통과  3.84초  <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖▖</span></span>
 <span class="l">  pnpm run typecheck  종료 0</span>
 <span class="l">    6.21초</span>
 <span class="l"></span>
-<span class="l">  검토 의견 2건, 차단 0건, 미해결 2건</span>
+<span class="l">  <b class="b">검토 의견</b> 2건, 차단 0건, 미해결 2건</span>
 <span class="l">  restoreMessages.ts 15행</span>
 <span class="l">    같은 순번에 내용이 다른 메시지가</span>
 <span class="l">    오면 서버 응답이 남는다는 점을</span>
 <span class="l">    주석에 적어 두면 좋겠습니다.</span>
 <span class="l">  restoreMessages.test.ts 21행</span>
-<span class="l">    순번이 비어 있는 경우(40 다음</span>
-<span class="l">    42)도 시험에 넣어 주세요.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s5a" aria-labelledby="s5a-h"><div class="frame-head"><h2 id="s5a-h">승인 ap-1846-c</h2><p>approve 명령은 승인만 묻습니다. 블록과 질문은 터미널 장치(/dev/tty)에, 결과는 표준 출력에 씁니다. 기본값은 N(결정하지 않음)입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">    순번이 비어 있는 경우(40 다음 42)도</span>
+<span class="l">    시험에 넣어 주세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s5a" aria-labelledby="s5a-h"><div class="frame-head"><h2 id="s5a-h">승인 ap-1846-c</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">approve 명령은 승인만 묻습니다. 판과 질문은 터미널 장치(/dev/tty)에, 결과는 표준 출력에 씁니다. 남은 시간은 만료 행 안에 화소 줄로 둡니다. 기본값은 N(결정하지 않음)입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅</span><span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  승인하면    실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
 <span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ✓ 승인됨</span>
-<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅</span><span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  승인하면    실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
 <span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ✓ 승인됨</span>
-<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">  코덱스-개발 Codex [쓰기] 이 Mac. T-1846-1을 다시 대기열에 넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번</span>
-<span class="l t">            씁니다. 추가 과금이 생길 수</span>
-<span class="l t">            있습니다.</span>
-<span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하려면 iaser reject ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
-<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
-<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
-<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s5b" aria-labelledby="s5b-h"><div class="frame-head"><h2 id="s5b-h">거절 ap-1846-c</h2><p>reject 명령으로 거절하고 [y/N]으로 한 번 더 묻습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser reject ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기] 이</span>
+<span class="l">  Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s5b" aria-labelledby="s5b-h"><div class="frame-head"><h2 id="s5b-h">거절 ap-1846-c</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">reject 명령으로 거절하고 [y/N]으로 한 번 더 묻습니다. 거절 질문에는 시트론을 쓰지 않습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser reject ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  거절하면  호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅</span><span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  거절하면    호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
 <span class="l t">  승인하려면  iaser approve ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">거절할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b">거절</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 거절됨</span>
-<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser reject ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser reject ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  거절하면  호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅</span><span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  거절하면    호출 없이 종료합니다. 작업 사본은 그대로 둡니다.</span>
 <span class="l t">  승인하려면  iaser approve ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">거절할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b">거절</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 거절됨</span>
-<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser reject ap-1846-c</span>
+<span class="l">  T-1846-1을 호출 없이 종료했습니다. 작업 사본은 그대로입니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser reject ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  거절하면  호출 없이 종료합니다. 작업</span>
-<span class="l t">            사본은 그대로 둡니다.</span>
-<span class="l t">  승인하려면  iaser approve ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">거절할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">거절하면 호출 없이 종료합니다. 작업</span>
+<span class="l t">사본은 그대로 둡니다.</span>
+<span class="l t">승인하려면 iaser approve ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b">거절</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ■ 거절됨</span>
 <span class="l">  h:c52e8a9. T-1846-1을 호출 없이</span>
 <span class="l">  종료했습니다. 작업 사본은</span>
-<span class="l">  그대로입니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s5c" aria-labelledby="s5c-h"><div class="frame-head"><h2 id="s5c-h">승인: 터미널 없음</h2><p>세 안 공통 규칙. 에이전트나 스크립트처럼 제어 터미널이 없는 곳에서 실행하면 블록도 질문도 띄우지 않고, 결정하지 않은 채 종료 코드 3으로 끝냅니다. 표준 출력에는 승인 ID와 지금 상태만 씁니다. 질문을 건너뛰는 옵션은 없습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  그대로입니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s5c" aria-labelledby="s5c-h"><div class="frame-head"><h2 id="s5c-h">승인: 터미널 없음</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>3</b></span></p><p class="frame-desc">세 안 공통 규칙. 에이전트나 스크립트처럼 제어 터미널이 없는 곳에서 실행하면 판도 질문도 띄우지 않고, 결정하지 않은 채 종료 코드 3으로 끝냅니다. 표준 출력은 파이프라 굵기와 색이 없고 승인 ID와 지금 상태만 씁니다. 질문을 건너뛰는 옵션은 없습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">터미널 없음(에이전트 셸)</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ◆ 비용 확인 필요</span>
 <span class="l">  15:50에 만료됩니다.</span>
 <span class="l e e1">결정하지 않았습니다. 승인과 거절은 터미널에서 사람이 직접 답할 때만 합니다.</span>
-<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">터미널 없음(에이전트 셸)</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ◆ 비용 확인 필요</span>
 <span class="l">  15:50에 만료됩니다.</span>
 <span class="l e e1">결정하지 않았습니다. 승인과 거절은 터미널에서 사람이 직접 답할 때만 합니다.</span>
-<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>터미널 없음(에이전트 셸)</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l">ap-1846-c  T-1846-1  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">터미널 없음(에이전트 셸)</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l">ap-1846-c  T-1846-1  ◆ 비용 확인 필요</span>
 <span class="l">  h:c52e8a9. 15:50에 만료됩니다.</span>
 <span class="l e e1">결정하지 않았습니다. 승인과 거절은</span>
 <span class="l e">터미널에서 사람이 직접 답할 때만 합니다.</span>
-<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure></div></div></section>
-<section class="frame" id="s5d" aria-labelledby="s5d-h"><div class="frame-head"><h2 id="s5d-h">승인: 답하는 사이 만료</h2><p>세 안 공통 규칙. 15:49:40에 블록을 띄우고 15:50:05에 y를 친 경우입니다(예시 자료에서 ap-1846-c는 승인되지 않고 15:50에 만료). 화면에 보인 승인 ID·대상 버전·만료가 지금과 다르면 결정하지 않고 종료 코드 1로 끝냅니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l e">작업용 Mac의 터미널에서 다시 실행하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure></div></div></section>
+<section class="frame" id="s5d" aria-labelledby="s5d-h"><div class="frame-head"><h2 id="s5d-h">승인: 답하는 사이 만료</h2><p class="frame-meta hud"><span>판을 띄운 시각 <b>15:49:40</b></span><span>답한 시각 <b>15:50:05</b></span><span>종료 코드 <b>1</b></span></p><p class="frame-desc">세 안 공통 규칙. 15:49:40에 판을 띄우고 15:50:05에 y를 친 경우입니다(예시 자료에서 ap-1846-c는 승인되지 않고 15:50에 만료). 만료 행의 화소 줄이 한 칸만 남았습니다. 화면에 보인 승인 ID·대상 버전·만료가 지금과 다르면 결정하지 않고 종료 코드 1로 끝냅니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span><span class="term-note">15:49:40 판, 15:50:05 y</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚</span> <b class="b">20초</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  승인하면    실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
 <span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 만료됨</span>
 <span class="l">  결정 없이 만료됐습니다.</span>
 <span class="l e e1">15:50에 만료돼 결정하지 않았습니다. 화면에 보인 승인 ID, 대상 버전, 만료가</span>
-<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1846-c</span>
-<span class="l t t1">  비용 승인  ap-1846-c  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">1</b> 요청 실패</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span><span class="term-note">15:49:40 판, 15:50:05 y</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
+<span class="l t t1">  비용 승인  ap-1846-c  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l t">  비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  코덱스-개발 Codex [쓰기] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1846 복원 성능을 재는 시험을 추가해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1846-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 구독 포함</span>
-<span class="l t">  만료       15:50</span>
-<span class="l t">  요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">  <span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚</span> <b class="b">20초</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">  승인하면    실행 직전에 이 승인을 한 번 씁니다. 추가 과금이 생길 수 있습니다.</span>
 <span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  h:c52e8a9  ■ 만료됨</span>
 <span class="l">  결정 없이 만료됐습니다.</span>
 <span class="l e e1">15:50에 만료돼 결정하지 않았습니다. 화면에 보인 승인 ID, 대상 버전, 만료가</span>
-<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">1</b> 요청 실패</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span><span class="term-note">15:49:40 판, 15:50:05 y</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번</span>
-<span class="l t">            씁니다. 추가 과금이 생길 수</span>
-<span class="l t">            있습니다.</span>
-<span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px d" aria-hidden="true">⋅⋅⋅⋅⋅⋅⋅</span><span class="px c" aria-hidden="true">▚</span> <b class="b">20초</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하려면 iaser reject ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ■ 만료됨</span>
 <span class="l">  h:c52e8a9. 결정 없이 만료됐습니다.</span>
 <span class="l e e1">15:50에 만료돼 결정하지 않았습니다.</span>
 <span class="l e">화면에 보인 승인 ID, 대상 버전, 만료가</span>
-<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre><p class="term-foot">종료 코드 1 (요청 실패)</p></figure></div></div></section>
-<section class="frame" id="s6a" aria-labelledby="s6a-h"><div class="frame-head"><h2 id="s6a-h">결과: 검사 실패</h2><p>조회는 성공했으므로 종료 코드는 0입니다. 작업의 결과(실패)는 표준 출력, 복구 안내는 표준 오류로 보냅니다. 로그 원문은 터미널이 그대로 접어 넘깁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1839-1</span>
-<span class="l">  단계      계정                      시각      상태</span>
-<span class="l">  T-1839-1  코덱스-개발 Codex [쓰기]  11:26:44  ✕ 검사 실패</span>
+<span class="l e">지금과 다르면 결정하지 않습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">1</b> 요청 실패</p></figure></div></div></section>
+<section class="frame" id="s6a" aria-labelledby="s6a-h"><div class="frame-head"><h2 id="s6a-h">결과: 검사 실패</h2><p class="frame-meta hud"><span>장면 시각 <b>11:27</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">조회는 성공했으므로 종료 코드는 0입니다. 작업의 결과(실패)는 표준 출력, 복구 안내는 표준 오류로 보냅니다. 검사 건수는 통과 ▖, 실패 ✕로 한 칸씩 셉니다. 로그 원문은 고치지 않고, 넘치면 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser show T-1839-1</span>
+<span class="l">  <span class="d">단계</span>      <span class="d">계정</span>                      <span class="d">시각</span>      <span class="d">상태</span></span>
+<span class="l">  T-1839-1  코덱스-개발 Codex [쓰기]  11:26:44  <b class="b">✕ 검사 실패</b></span>
 <span class="l"></span>
-<span class="l">  검사              종료 코드  통과  실패  시간</span>
-<span class="l">  pnpm test reopen  1          11    1     3.91초</span>
+<span class="l">  <span class="d">검사</span>              <span class="d">종료 코드</span>  <span class="d">통과</span>  <span class="d">실패</span>  <span class="d">시간</span>    <span class="d">건수</span></span>
+<span class="l">  pnpm test reopen  1          11    1     3.91초  <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖</span><b class="b">✕</b></span>
 <span class="l"></span>
-<span class="l">  로그 끝 3줄</span>
+<span class="l">  <span class="d">로그 끝 3줄</span></span>
 <span class="l">  FAIL  restoreMessages.test.ts &gt; 다시 열어도 마지막 메시지를 한 번만 보여 준다</span>
 <span class="l">  AssertionError: expected [ …(3) ] to have a length of 2 but got 3</span>
 <span class="l">  Tests  1 failed | 11 passed (12)</span>
 <span class="l e e1">CHECK_FAILED  Mac에서 검사 원인을 해결하세요. 사본을 수정하면 새 버전으로</span>
-<span class="l e">              접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1839-1</span>
-<span class="l">  단계      계정                      시각      상태</span>
-<span class="l">  T-1839-1  코덱스-개발 Codex [쓰기]  11:26:44  ✕ 검사 실패</span>
+<span class="l e">              접수하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 조회 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser show T-1839-1</span>
+<span class="l">  <span class="d">단계</span>      <span class="d">계정</span>                      <span class="d">시각</span>      <span class="d">상태</span></span>
+<span class="l">  T-1839-1  코덱스-개발 Codex [쓰기]  11:26:44  <b class="b">✕ 검사 실패</b></span>
 <span class="l"></span>
-<span class="l">  검사              종료 코드  통과  실패  시간</span>
-<span class="l">  pnpm test reopen  1          11    1     3.91초</span>
+<span class="l">  <span class="d">검사</span>              <span class="d">종료 코드</span>  <span class="d">통과</span>  <span class="d">실패</span>  <span class="d">시간</span>    <span class="d">건수</span></span>
+<span class="l">  pnpm test reopen  1          11    1     3.91초  <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖</span><b class="b">✕</b></span>
 <span class="l"></span>
-<span class="l">  로그 끝 3줄</span>
+<span class="l">  <span class="d">로그 끝 3줄</span></span>
 <span class="l">  FAIL  restoreMessages.test.ts &gt; 다시 열어도 마지막 메시지를 한 번만 보여 준다</span>
 <span class="l">  AssertionError: expected [ …(3) ] to have a length of 2 but got 3</span>
 <span class="l">  Tests  1 failed | 11 passed (12)</span>
 <span class="l e e1">CHECK_FAILED  Mac에서 검사 원인을 해결하세요. 사본을 수정하면 새 버전으로</span>
-<span class="l e">              접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1839-1</span>
-<span class="l">  T-1839-1  ✕ 검사 실패</span>
+<span class="l e">              접수하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 조회 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser show T-1839-1</span>
+<span class="l">  T-1839-1  <b class="b">✕ 검사 실패</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    <span class="d">11:26:44</span></span>
 <span class="l"></span>
 <span class="l">  pnpm test reopen  종료 코드 1</span>
 <span class="l">    통과 11  실패 1  3.91초</span>
+<span class="l">    <span class="px" aria-hidden="true">▖▖▖▖▖▖▖▖▖▖▖</span><b class="b">✕</b></span>
 <span class="l"></span>
-<span class="l">  로그 끝 3줄</span>
-<span class="l">  FAIL  restoreMessages.test.ts &gt; 다시</span>
+<span class="l">  <span class="d">로그 끝 3줄</span></span>
+<span class="l">  FAIL  restoreMessages.test.ts &gt; 다시 </span>
 <span class="l">열어도 마지막 메시지를 한 번만 보여 준다</span>
 <span class="l">  AssertionError: expected [ …(3) ] to h</span>
 <span class="l">ave a length of 2 but got 3</span>
 <span class="l">  Tests  1 failed | 11 passed (12)</span>
 <span class="l e e1">CHECK_FAILED  Mac에서 검사 원인을</span>
 <span class="l e">  해결하세요. 사본을 수정하면 새</span>
-<span class="l e">  버전으로 접수하세요.</span></pre><p class="term-foot">종료 코드 0 (조회 성공)</p></figure></div></div></section>
-<section class="frame" id="s6b" aria-labelledby="s6b-h"><div class="frame-head"><h2 id="s6b-h">오류: 인증 만료</h2><p>오류는 모두 표준 오류로 보내고 표준 출력은 비웁니다. 재인증 장면이라 가린 로그인 식별자를 보여 줍니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
+<span class="l e">  버전으로 접수하세요.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 조회 성공</p></figure></div></div></section>
+<section class="frame" id="s6b" aria-labelledby="s6b-h"><div class="frame-head"><h2 id="s6b-h">오류: 인증 만료</h2><p class="frame-meta hud"><span>장면 시각 <b>14:48</b></span><span>종료 코드 <b>3</b></span></p><p class="frame-desc">오류는 모두 표준 오류로 보내고 표준 출력은 비웁니다. 재인증 장면이라 가린 로그인 식별자를 보여 줍니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser accounts test 클로드-검토</span>
 <span class="l e e1">오류  AUTH_EXPIRED  <b class="b">◆ 인증 만료</b></span>
-<span class="l e">  계정           클로드-검토 Claude Code [읽기 전용] 이 Mac</span>
-<span class="l e">  로그인         r***@example.com</span>
-<span class="l e">  만료 시각      14:47:20</span>
-<span class="l e">  기다리는 단계  없음. 이 계정에 보내는 다음 단계부터 대기합니다.</span>
-<span class="l"></span>
-<span class="l e e1">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
-<span class="l e">다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
+<span class="l e">  <span class="d">계정</span>           클로드-검토 Claude Code [읽기 전용] 이 Mac</span>
+<span class="l e">  <span class="d">로그인</span>         r***@example.com</span>
+<span class="l e">  <span class="d">만료 시각</span>      14:47:20</span>
+<span class="l e">  <span class="d">기다리는 단계</span>  없음. 이 계정에 보내는 다음 단계부터 대기합니다.</span>
+<span class="l e"></span>
+<span class="l e">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
+<span class="l e">다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser accounts test 클로드-검토</span>
 <span class="l e e1">오류  AUTH_EXPIRED  <b class="b">◆ 인증 만료</b></span>
-<span class="l e">  계정           클로드-검토 Claude Code [읽기 전용] 이 Mac</span>
-<span class="l e">  로그인         r***@example.com</span>
-<span class="l e">  만료 시각      14:47:20</span>
-<span class="l e">  기다리는 단계  없음. 이 계정에 보내는 다음 단계부터 대기합니다.</span>
-<span class="l"></span>
-<span class="l e e1">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
-<span class="l e">다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser accounts test 클로드-검토</span>
-<span class="l e e1">오류  AUTH_EXPIRED  <b class="b">◆ 인증 만료</b></span>
-<span class="l e">  계정           클로드-검토 Claude Code</span>
-<span class="l e">                 [읽기 전용] 이 Mac</span>
-<span class="l e">  로그인         r***@example.com</span>
-<span class="l e">  만료 시각      14:47:20</span>
-<span class="l e">  기다리는 단계  없음. 이 계정에 보내는</span>
-<span class="l e">                 다음 단계부터</span>
-<span class="l e">                 대기합니다.</span>
-<span class="l"></span>
-<span class="l e e1">같은 계정으로 다시 로그인하세요.</span>
+<span class="l e">  <span class="d">계정</span>           클로드-검토 Claude Code [읽기 전용] 이 Mac</span>
+<span class="l e">  <span class="d">로그인</span>         r***@example.com</span>
+<span class="l e">  <span class="d">만료 시각</span>      14:47:20</span>
+<span class="l e">  <span class="d">기다리는 단계</span>  없음. 이 계정에 보내는 다음 단계부터 대기합니다.</span>
+<span class="l e"></span>
+<span class="l e">같은 계정으로 다시 로그인하세요. 실행기가 로그인 주체를 대조합니다.</span>
+<span class="l e">다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser accounts test 클로드-검토</span>
+<span class="l e e1">오류  AUTH_EXPIRED</span>
+<span class="l e"><b class="b">◆ 인증 만료</b></span>
+<span class="l e">  <span class="d">계정</span></span>
+<span class="l e">    클로드-검토 Claude Code [읽기 전용]</span>
+<span class="l e">    이 Mac</span>
+<span class="l e">  <span class="d">로그인</span>  r***@example.com</span>
+<span class="l e">  <span class="d">만료 시각</span>  14:47:20</span>
+<span class="l e">  <span class="d">기다리는 단계</span>  없음. 이 계정에 보내는</span>
+<span class="l e">    다음 단계부터 대기합니다.</span>
+<span class="l e"></span>
+<span class="l e">같은 계정으로 다시 로그인하세요.</span>
 <span class="l e">실행기가 로그인 주체를 대조합니다.</span>
 <span class="l e">다시 로그인</span>
-<span class="l e">  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 3 (조치 필요)</p></figure></div></div></section>
-<section class="frame" id="s7" aria-labelledby="s7-h"><div class="frame-head"><h2 id="s7-h">대기 취소 T-1851</h2><p>확인 없이 바로 취소하고, 같은 지시로 다시 요청하는 명령을 한 줄로 안내합니다(새 작업으로 접수). 이 안내는 취소한 작업에만 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l e">  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">3</b> 조치 필요</p></figure></div></div></section>
+<section class="frame" id="s7" aria-labelledby="s7-h"><div class="frame-head"><h2 id="s7-h">대기 취소 T-1851</h2><p class="frame-meta hud"><span>장면 시각 <b>19:16:20</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">확인 없이 바로 취소하고, 같은 지시로 다시 요청하는 명령을 한 줄로 안내합니다(새 작업으로 접수). 이 안내는 취소한 작업에만 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser cancel T-1851</span>
 <span class="l">T-1851 대기를 취소했습니다.</span>
 <span class="l"></span>
-<span class="l">  작업    단계      계정                      취소 전        상태</span>
+<span class="l">  <span class="d">작업</span>    <span class="d">단계</span>      <span class="d">계정</span>                      <span class="d">취소 전</span>        <span class="d">상태</span></span>
 <span class="l">  T-1851  T-1851-1  코덱스-개발 Codex [쓰기]  Mac 연결 대기  ■ 취소됨</span>
 <span class="l"></span>
-<span class="l e e1">같은 지시로 다시 요청  iaser new --from T-1851  (새 작업으로 접수)</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l e e1">같은 지시로 다시 요청  iaser new --from T-1851  (새 작업으로 접수)</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser cancel T-1851</span>
 <span class="l">T-1851 대기를 취소했습니다.</span>
 <span class="l"></span>
-<span class="l">  작업    단계      계정                      취소 전        상태</span>
+<span class="l">  <span class="d">작업</span>    <span class="d">단계</span>      <span class="d">계정</span>                      <span class="d">취소 전</span>        <span class="d">상태</span></span>
 <span class="l">  T-1851  T-1851-1  코덱스-개발 Codex [쓰기]  Mac 연결 대기  ■ 취소됨</span>
 <span class="l"></span>
-<span class="l e e1">같은 지시로 다시 요청  iaser new --from T-1851  (새 작업으로 접수)</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser cancel T-1851</span>
+<span class="l e e1">같은 지시로 다시 요청  iaser new --from T-1851  (새 작업으로 접수)</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser cancel T-1851</span>
 <span class="l">T-1851 대기를 취소했습니다.</span>
 <span class="l"></span>
 <span class="l">  T-1851  T-1851-1  ■ 취소됨</span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
-<span class="l">    취소 전  Mac 연결 대기</span>
+<span class="l">    취소 전: Mac 연결 대기</span>
 <span class="l"></span>
-<span class="l e e1">같은 지시로 다시 요청(새 작업)</span>
-<span class="l e">  iaser new --from T-1851</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s8a" aria-labelledby="s8a-h"><div class="frame-head"><h2 id="s8a-h">기계 판독: --json</h2><p>세 안 공통. 상태(작업, 대기 승인, 계정)와 승인 시도를 JSON으로 씁니다. 로고, 색, 질문, 안내 문장이 없습니다. approve에 --json을 붙이면 결정하지 않고 종료 코드 3으로 끝냅니다. 시각은 UTC, 열거 값은 영어 고정 낱말입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>--json</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser --json</span>
+<span class="l e e1">같은 지시로 다시 요청(새 작업으로 접수)</span>
+<span class="l e">  iaser new --from T-1851</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s8a" aria-labelledby="s8a-h"><div class="frame-head"><h2 id="s8a-h">기계 판독: --json</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0, 3</b></span></p><p class="frame-desc">세 안 공통. 상태(작업, 대기 승인, 계정)와 승인 시도를 JSON으로 씁니다. 로고, 색, 질문, 안내 문장, 화소 줄이 없습니다. approve에 --json을 붙이면 결정하지 않고 종료 코드 3으로 끝냅니다. 시각은 UTC, 열거 값은 영어 고정 낱말입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">--json</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser --json</span>
 <span class="l">{</span>
 <span class="l">  "project": {</span>
 <span class="l">    "name": "iaser",</span>
@@ -694,7 +767,7 @@
 <span class="l">    }</span>
 <span class="l">  ]</span>
 <span class="l">}</span>
-<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c --json</span>
 <span class="l">{</span>
 <span class="l">  "approvalId": "ap-1846-c",</span>
 <span class="l">  "stepId": "T-1846-1",</span>
@@ -703,7 +776,7 @@
 <span class="l">  "code": "COST_UNKNOWN",</span>
 <span class="l">  "reason": "tty_required",</span>
 <span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
-<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>--json</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser --json</span>
+<span class="l">}</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b>, <b class="b">3</b> (명령 순서대로)</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">--json</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser --json</span>
 <span class="l">{</span>
 <span class="l">  "project": {</span>
 <span class="l">    "name": "iaser",</span>
@@ -777,7 +850,7 @@
 <span class="l">    }</span>
 <span class="l">  ]</span>
 <span class="l">}</span>
-<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c --json</span>
 <span class="l">{</span>
 <span class="l">  "approvalId": "ap-1846-c",</span>
 <span class="l">  "stepId": "T-1846-1",</span>
@@ -786,7 +859,7 @@
 <span class="l">  "code": "COST_UNKNOWN",</span>
 <span class="l">  "reason": "tty_required",</span>
 <span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
-<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>--json</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser --json</span>
+<span class="l">}</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b>, <b class="b">3</b> (명령 순서대로)</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">--json</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser --json</span>
 <span class="l">{</span>
 <span class="l">  "project": {</span>
 <span class="l">    "name": "iaser",</span>
@@ -862,7 +935,7 @@
 <span class="l">    }</span>
 <span class="l">  ]</span>
 <span class="l">}</span>
-<span class="l cmd">$ iaser approve ap-1846-c --json</span>
+<span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c --json</span>
 <span class="l">{</span>
 <span class="l">  "approvalId": "ap-1846-c",</span>
 <span class="l">  "stepId": "T-1846-1",</span>
@@ -871,8 +944,8 @@
 <span class="l">  "code": "COST_UNKNOWN",</span>
 <span class="l">  "reason": "tty_required",</span>
 <span class="l">  "expiresAt": "2026-12-18T06:50:00Z"</span>
-<span class="l">}</span></pre><p class="term-foot">종료 코드 0, 3 (명령 순서대로)</p></figure></div></div></section>
-<section class="frame" id="s8b" aria-labelledby="s8b-h"><div class="frame-head"><h2 id="s8b-h">기계 판독: 파이프</h2><p>표준 출력이 터미널이 아니면 로고 줄, 질문, 안내를 빼고 ANSI 장식 없이 씁니다. 꼴은 터미널 폭과 관계없이 80열 꼴로 고정하고 접거나 말줄임하지 않습니다. 화면에서는 터미널이 긴 줄을 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser | cat</span>
+<span class="l">}</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b>, <b class="b">3</b> (명령 순서대로)</p></figure></div></div></section>
+<section class="frame" id="s8b" aria-labelledby="s8b-h"><div class="frame-head"><h2 id="s8b-h">기계 판독: 파이프</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">표준 출력이 터미널이 아니면 로고 줄, 안내, 화소 줄, 굵기와 색을 빼고 표만 씁니다. 꼴은 터미널 폭과 관계없이 80열 꼴로 고정하고 CLI가 접거나 말줄임하지 않습니다. 화면에서는 터미널이 긴 줄을 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">파이프</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser | cat</span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
@@ -886,7 +959,7 @@
 <span class="l"></span>
 <span class="l">  계정         공급자       모드         위치    과금       상태</span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  ✓ 연결됨</span>
-<span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  ◆ 인증 만료</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser | cat</span>
+<span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  ◆ 인증 만료</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">파이프</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser | cat</span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
@@ -895,12 +968,12 @@
 <span class="l">  T-1842  병합  코덱스-개발  Codex   [쓰기]  -          ‖ 병합 보류</span>
 <span class="l">  T-1845  수정  코덱스-개발  Codex   [쓰기]  -          ■ 결과 미확인 종료</span>
 <span class="l">  T-1842  병합 승인 ap-1842-m ■ 폐기됨(대상 바뀜)</span>
-<span class="l">          15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토</span>
+<span class="l">          15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토 </span>
 <span class="l">기록이 없어 병합 승인을 요청할 수 없습니다.</span>
 <span class="l"></span>
 <span class="l">  계정         공급자       모드         위치    과금       상태</span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  ✓ 연결됨</span>
-<span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  ◆ 인증 만료</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>파이프</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser | cat</span>
+<span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  ◆ 인증 만료</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">파이프</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser | cat</span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c</span>
 <span class="l">9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연</span>
@@ -917,23 +990,23 @@
 <span class="l">  T-1842  병합 승인 ap-1842-m ■ 폐기됨(</span>
 <span class="l">대상 바뀜)</span>
 <span class="l">          15:05:20 작업 사본이 h:c52e8a9</span>
-<span class="l">로 바뀌었습니다. 새 버전은 검사와 검토</span>
+<span class="l">로 바뀌었습니다. 새 버전은 검사와 검토 </span>
 <span class="l">기록이 없어 병합 승인을 요청할 수 없습니</span>
 <span class="l">다.</span>
 <span class="l"></span>
-<span class="l">  계정         공급자       모드</span>
+<span class="l">  계정         공급자       모드        </span>
 <span class="l"> 위치    과금       상태</span>
-<span class="l">  코덱스-개발  Codex        [쓰기]</span>
+<span class="l">  코덱스-개발  Codex        [쓰기]      </span>
 <span class="l"> 이 Mac  구독 포함  ✓ 연결됨</span>
-<span class="l">  클로드-검토  Claude Code  [읽기 전용]</span>
-<span class="l"> 이 Mac  구독 포함  ◆ 인증 만료</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s9a" aria-labelledby="s9a-h"><div class="frame-head"><h2 id="s9a-h">긴 이름: 상태</h2><p>15:13 상태에 긴 별칭 둘을 넣었습니다. 별칭이 13열보다 길면 표 대신 항목 묶음으로 바꾸고 별칭을 줄이지 않습니다. 그래서 120·80열도 40열과 같은 꼴입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l">  클로드-검토  Claude Code  [읽기 전용] </span>
+<span class="l"> 이 Mac  구독 포함  ◆ 인증 만료</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s9a" aria-labelledby="s9a-h"><div class="frame-head"><h2 id="s9a-h">긴 이름: 상태</h2><p class="frame-meta hud"><span>장면 시각 <b>15:13</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">15:13 상태에 긴 별칭 둘을 넣었습니다. 별칭이 13열보다 길면 표 대신 항목 묶음으로 바꾸고 별칭을 줄이지 않습니다. 그래서 120·80열도 40열과 같은 꼴입니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1849  검토  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1849  검토  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -953,14 +1026,14 @@
 <span class="l">  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  추가 과금 확인 필요</span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기    iaser approve ap-1849-c  15:42:30 만료</span>
-<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  승인 대기    iaser approve ap-1849-c  15:42:30 만료  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1849  검토  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1849  검토  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -980,14 +1053,14 @@
 <span class="l">  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  추가 과금 확인 필요</span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기    iaser approve ap-1849-c  15:42:30 만료</span>
-<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  승인 대기    iaser approve ap-1849-c  15:42:30 만료  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1849  검토  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1849  검토  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-</span>
 <span class="l">    장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
@@ -1013,117 +1086,103 @@
 <span class="l">  장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  추가 과금 확인 필요</span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:42:30 만료</span>
+<span class="l e e1">  승인 대기 15:42:30 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1849-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s9b" aria-labelledby="s9b-h"><div class="frame-head"><h2 id="s9b-h">긴 이름: 작업 조회 T-1849</h2><p>긴 별칭 둘(T-1849-1 비용 확인 필요, T-1849-2 접수됨)과 긴 파일 경로(읽을 파일)를 씁니다. 경로는 줄이지 않고, 폭을 넘으면 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s9b" aria-labelledby="s9b-h"><div class="frame-head"><h2 id="s9b-h">긴 이름: 작업 조회 T-1849</h2><p class="frame-meta hud"><span>장면 시각 <b>15:13</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">긴 별칭 둘(T-1849-1 비용 확인 필요, T-1849-2 접수됨)과 긴 파일 경로(읽을 파일)를 씁니다. 아직 실행한 단계가 없어 실행 추적은 그리지 않습니다. 경로는 줄이지 않고, 폭을 넘으면 터미널이 접습니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser show T-1849</span>
 <span class="l">  T-1849 복원 시험 파일을 점검해 줘.</span>
 <span class="l">  작업창 w1, 버전 h:c52e8a9, <span class="d">15:12:30 접수</span></span>
 <span class="l"></span>
-<span class="l">  검토  T-1849-1  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  검토  T-1849-1  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
+<span class="l">    <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
 <span class="l">  수정  T-1849-2  ○ 접수됨</span>
 <span class="l">    코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기]</span>
 <span class="l"></span>
-<span class="l">  읽을 파일 1개</span>
-<span class="l">  apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l">  <b class="b">읽을 파일</b> 1개</span>
+<span class="l">  apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser show T-1849</span>
 <span class="l">  T-1849 복원 시험 파일을 점검해 줘.</span>
 <span class="l">  작업창 w1, 버전 h:c52e8a9, <span class="d">15:12:30 접수</span></span>
 <span class="l"></span>
-<span class="l">  검토  T-1849-1  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  검토  T-1849-1  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
+<span class="l">    <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
 <span class="l">  수정  T-1849-2  ○ 접수됨</span>
 <span class="l">    코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기]</span>
 <span class="l"></span>
-<span class="l">  읽을 파일 1개</span>
+<span class="l">  <b class="b">읽을 파일</b> 1개</span>
 <span class="l">  apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessages</span>
-<span class="l">AfterReopenWithCachedTail.test.ts</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser show T-1849</span>
+<span class="l">AfterReopenWithCachedTail.test.ts</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser show T-1849</span>
 <span class="l">  T-1849 복원 시험 파일을 점검해 줘.</span>
 <span class="l">  작업창 w1, 버전 h:c52e8a9,</span>
 <span class="l">  <span class="d">15:12:30 접수</span></span>
 <span class="l"></span>
-<span class="l">  검토  T-1849-1  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  검토  T-1849-1  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    클로드-검토-보안점검-외부감사대응-</span>
 <span class="l">    장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    ap-1849-c  15:42:30 만료</span>
+<span class="l">    <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
 <span class="l">  수정  T-1849-2  ○ 접수됨</span>
 <span class="l">    코덱스-개발-결제모듈-리팩터링-</span>
 <span class="l">    야간작업용 Codex [쓰기]</span>
 <span class="l"></span>
-<span class="l">  읽을 파일 1개</span>
+<span class="l">  <b class="b">읽을 파일</b> 1개</span>
 <span class="l">  apps/web/src/features/workspace/conver</span>
 <span class="l">sation/restore/__tests__/restoreMessages</span>
-<span class="l">AfterReopenWithCachedTail.test.ts</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s9c" aria-labelledby="s9c-h"><div class="frame-head"><h2 id="s9c-h">긴 이름: 승인 블록</h2><p>승인 블록의 실행 계정에 긴 별칭을 넣었습니다. 말줄임하지 않고 하이픈에서 줄을 바꿉니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser approve ap-1849-c</span>
-<span class="l t t1">  비용 승인  ap-1849-c  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
-<span class="l t">             [읽기 전용] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l">AfterReopenWithCachedTail.test.ts</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s9c" aria-labelledby="s9c-h"><div class="frame-head"><h2 id="s9c-h">긴 이름: 승인 블록</h2><p class="frame-meta hud"><span>장면 시각 <b>15:13</b></span><span>종료 코드 <b>입력 기다림</b></span></p><p class="frame-desc">승인 판의 실행 계정에 긴 별칭을 넣었습니다. 말줄임하지 않고 하이픈에서 줄을 바꿉니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1849-c</span>
+<span class="l t t1">  비용 승인  ap-1849-c  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기</span>
+<span class="l t">             전용] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 추가 과금 확인 필요</span>
-<span class="l t">  만료       15:42:30</span>
-<span class="l t">  요청 시각  15:12:30</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser approve ap-1849-c</span>
-<span class="l t t1">  비용 승인  ap-1849-c  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l"></span>
-<span class="l t t1">  작업       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
-<span class="l t">  대상       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">  실행 계정  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code</span>
-<span class="l t">             [읽기 전용] 이 Mac</span>
-<span class="l t">  내용       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
-<span class="l t">  비용       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
+<span class="l t">  <span class="d">만료</span>       15:42:30  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:12:30</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="cur"> </span></span></pre></div><p class="term-foot">입력을 기다리는 중</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1849-c</span>
+<span class="l t t1">  비용 승인  ap-1849-c  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t"></span>
+<span class="l t">  <span class="d">작업</span>       T-1849 복원 시험 파일을 점검해 줘. 작업창 w1</span>
+<span class="l t">  <span class="d">대상</span>       T-1849-1, 작업 사본 ~/work/iaser 현재 h:c52e8a9</span>
+<span class="l t">  <span class="d">실행 계정</span>  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기</span>
+<span class="l t">             전용] 이 Mac</span>
+<span class="l t">  <span class="d">내용</span>       이번 실행 1회, 파일 1개 읽기, 지시 버전 1</span>
+<span class="l t">  <span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b> COST_UNKNOWN</span>
 <span class="l t">             계정 설정: 추가 과금 확인 필요</span>
-<span class="l t">  만료       15:42:30</span>
-<span class="l t">  요청 시각  15:12:30</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1849-c</span>
+<span class="l t">  <span class="d">만료</span>       15:42:30  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t">  <span class="d">요청 시각</span>  15:12:30</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="cur"> </span></span></pre></div><p class="term-foot">입력을 기다리는 중</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1849-c</span>
 <span class="l t t1">  비용 승인  ap-1849-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1849 복원 시험 파일을</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1849 복원 시험 파일을</span>
 <span class="l t">           점검해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1849-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1849-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  클로드-검토-보안점검-</span>
+<span class="l t"><span class="d">실행 계정</span>  클로드-검토-보안점검-</span>
 <span class="l t">           외부감사대응-장기보관용</span>
-<span class="l t">           Claude Code [읽기 전용]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 파일 1개 읽기,</span>
+<span class="l t">           Claude Code [읽기 전용] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 파일 1개 읽기,</span>
 <span class="l t">           지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 추가 과금 확인</span>
 <span class="l t">           필요</span>
-<span class="l t">만료       15:42:30</span>
-<span class="l t">요청 시각  15:12:30</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="cur"> </span></span></pre><p class="term-foot">입력을 기다리는 중</p></figure></div></div></section>
-<section class="frame" id="s9d" aria-labelledby="s9d-h"><div class="frame-head"><h2 id="s9d-h">긴 프로젝트 이름</h2><p>긴 프로젝트 이름은 B의 프로젝트 줄에만 자리가 있습니다(A·C는 프로젝트 이름을 쓰지 않음). 하이픈에서 줄을 바꿉니다. 이 프로젝트의 작업은 예시 자료에 없어 한 줄로 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span>120열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:120"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
-<span class="l"></span>
-<span class="l">  프로젝트  사내-결제-정산-백오피스-모노레포-2026</span>
-<span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
-<span class="l"></span>
-<span class="l">  이 프로젝트에 진행 중인 작업이 없습니다.</span>
-<span class="l"></span>
-<span class="l">  코덱스-개발 Codex [쓰기]</span>
-<span class="l">    이 Mac  구독 포함  ✓ 연결됨</span>
-<span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
-<span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
-<span class="l">  코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기]</span>
-<span class="l">    이 Mac  구독 포함</span>
-<span class="l">  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
-<span class="l">    이 Mac  추가 과금 확인 필요</span>
-<span class="l"></span>
-<span class="l e e1">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l t"><span class="d">만료</span>       15:42:30  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:12:30</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="cur"> </span></span></pre></div><p class="term-foot">입력을 기다리는 중</p></figure></div></div></section>
+<section class="frame" id="s9d" aria-labelledby="s9d-h"><div class="frame-head"><h2 id="s9d-h">긴 프로젝트 이름</h2><p class="frame-meta hud"><span>종료 코드 <b>0</b></span></p><p class="frame-desc">긴 프로젝트 이름은 B의 프로젝트 줄에만 자리가 있습니다(A·C는 프로젝트 이름을 쓰지 않음). 하이픈에서 줄을 바꿉니다. 이 프로젝트의 작업은 예시 자료에 없어 한 줄로 씁니다.</p></div><div class="tset"><figure class="term" data-cols="120"><figcaption class="term-bar"><span class="term-cols"><b>120</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:120" data-scroll tabindex="0" role="group" aria-label="120열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span><i style="--at:90"></i><i style="--at:100"></i><span style="--at:100">100</span><i style="--at:110"></i><i style="--at:120"></i><span style="--at:120">120</span></div><pre class="tx" style="--cols:120"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  사내-결제-정산-백오피스-모노레포-2026</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
@@ -1139,8 +1198,25 @@
 <span class="l">  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  추가 과금 확인 필요</span>
 <span class="l"></span>
-<span class="l e e1">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>대화형</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
+<span class="l"></span>
+<span class="l">  프로젝트  사내-결제-정산-백오피스-모노레포-2026</span>
+<span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
+<span class="l"></span>
+<span class="l">  이 프로젝트에 진행 중인 작업이 없습니다.</span>
+<span class="l"></span>
+<span class="l">  코덱스-개발 Codex [쓰기]</span>
+<span class="l">    이 Mac  구독 포함  ✓ 연결됨</span>
+<span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
+<span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
+<span class="l">  코덱스-개발-결제모듈-리팩터링-야간작업용 Codex [쓰기]</span>
+<span class="l">    이 Mac  구독 포함</span>
+<span class="l">  클로드-검토-보안점검-외부감사대응-장기보관용 Claude Code [읽기 전용]</span>
+<span class="l">    이 Mac  추가 과금 확인 필요</span>
+<span class="l"></span>
+<span class="l e e1">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">대화형</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  사내-결제-정산-백오피스-모노레포-2026</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
@@ -1160,14 +1236,14 @@
 <span class="l">    이 Mac  추가 과금 확인 필요</span>
 <span class="l"></span>
 <span class="l e e1">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s10" aria-labelledby="s10-h"><div class="frame-head"><h2 id="s10-h">세 바탕 대조</h2><p>상태(위)와 승인 확인(아래)을 40열에서 바탕을 고정해 나란히 봅니다. 시트론은 어두운 바탕의 로고 기호에만 쓰고 워드마크는 그때만 굵게 씁니다. 무색(NO_COLOR, --color=never)에서는 색만 끄고 굵기는 남깁니다. TERM=dumb와 파이프에서는 굵기도 뺍니다. 상태는 낱말과 표식으로만 구분됩니다.</p></div><div class="tset"><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span>40열</span><span>밝은 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s10" aria-labelledby="s10-h"><div class="frame-head"><h2 id="s10-h">세 바탕 대조</h2><p class="frame-meta hud"><span>열 <b>40</b></span><span>바탕 <b>밝은, 어두운, 무색</b></span></p><p class="frame-desc">상태(위)와 승인(아래)을 40열에서 바탕을 고정해 나란히 봅니다. 시트론은 어두운 바탕에서만 켜고(로고 기호, 승인 대기 낱말, 남은 시간 줄, 결정 낱말 ‘실행 승인’), 밝은 바탕과 무색에서는 기본 전경색과 굵기로 씁니다. 무색(NO_COLOR, --color=never)에서는 색과 흐림만 끄고 굵기와 화소 글자는 남깁니다.</p></div><div class="tset"><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">밝은 바탕</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1846  수정  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1846  수정  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    ap-1846-c  15:50 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -1186,16 +1262,16 @@
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:50 만료</span>
+<span class="l e e1">  승인 대기 15:50 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1846-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span>40열</span><span>어두운 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">어두운 바탕</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1846  수정  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1846  수정  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    ap-1846-c  15:50 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -1214,16 +1290,16 @@
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:50 만료</span>
+<span class="l e e1">  승인 대기 15:50 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1846-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span>40열</span><span>무색</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="lg">▞</span> <span class="wm">iaser</span> 0.1.0</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">무색</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="lg" aria-hidden="true">▞</span> <span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1846  수정  <b class="b">◆ 비용 확인 필요</b></span>
+<span class="l">  T-1846  수정  <b class="b c">◆ 비용 확인 필요</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    ap-1846-c  15:50 만료</span>
 <span class="l">  T-1842  병합  ‖ 병합 보류</span>
@@ -1242,120 +1318,117 @@
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">◆ 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:50 만료</span>
+<span class="l e e1">  승인 대기 15:50 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1846-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span>40열</span><span>밝은 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div><div class="tset-row"><figure class="term" data-cols="40" data-tt="light"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">밝은 바탕</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번</span>
-<span class="l t">            씁니다. 추가 과금이 생길 수</span>
-<span class="l t">            있습니다.</span>
-<span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하려면 iaser reject ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
-<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
-<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
-<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span>40열</span><span>어두운 바탕</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기] 이</span>
+<span class="l">  Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40" data-tt="dark"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">어두운 바탕</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번</span>
-<span class="l t">            씁니다. 추가 과금이 생길 수</span>
-<span class="l t">            있습니다.</span>
-<span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하려면 iaser reject ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
-<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
-<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
-<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span>40열</span><span>무색</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser approve ap-1846-c</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기] 이</span>
+<span class="l">  Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40" data-tt="plain"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">무색</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser approve ap-1846-c</span>
 <span class="l t t1">  비용 승인  ap-1846-c</span>
-<span class="l t">  <b class="b">◆ 비용 확인 필요</b></span>
-<span class="l t">  비용 조건을 확인하고 이번 실행을</span>
-<span class="l t">  승인하거나 거절하세요.</span>
-<span class="l"></span>
-<span class="l t t1">작업       T-1846 복원 성능을 재는</span>
+<span class="l t">  <b class="b c">◆ 비용 확인 필요</b></span>
+<span class="l t">비용 조건을 확인하고 이번 실행을</span>
+<span class="l t">승인하거나 거절하세요.</span>
+<span class="l t"></span>
+<span class="l t"><span class="d">작업</span>       T-1846 복원 성능을 재는</span>
 <span class="l t">           시험을 추가해 줘. 작업창 w1</span>
-<span class="l t">대상       T-1846-1, 작업 사본</span>
+<span class="l t"><span class="d">대상</span>       T-1846-1, 작업 사본</span>
 <span class="l t">           ~/work/iaser 현재 h:c52e8a9</span>
-<span class="l t">실행 계정  코덱스-개발 Codex [쓰기]</span>
-<span class="l t">           이 Mac</span>
-<span class="l t">내용       이번 실행 1회, 지시 버전 1</span>
-<span class="l t">비용       <b class="b">[추가 과금 확인 필요]</b></span>
+<span class="l t"><span class="d">실행 계정</span>  코덱스-개발 Codex [쓰기] 이</span>
+<span class="l t">           Mac</span>
+<span class="l t"><span class="d">내용</span>       이번 실행 1회, 지시 버전 1</span>
+<span class="l t"><span class="d">비용</span>       <b class="b">[추가 과금 확인 필요]</b></span>
 <span class="l t">           COST_UNKNOWN</span>
 <span class="l t">           계정 설정: 구독 포함</span>
-<span class="l t">만료       15:50</span>
-<span class="l t">요청 시각  15:20:12</span>
-<span class="l"></span>
-<span class="l t t1">  승인하면  실행 직전에 이 승인을 한 번</span>
-<span class="l t">            씁니다. 추가 과금이 생길 수</span>
-<span class="l t">            있습니다.</span>
-<span class="l t">  거절하려면  iaser reject ap-1846-c</span>
-<span class="l"></span>
-<span class="l t t1">실행 승인할까요? [y/N] <span class="in">y</span></span>
+<span class="l t"><span class="d">만료</span>       15:50  <span class="px c" aria-hidden="true">▚▚▚▚▚▚▚▚</span> <b class="b">29분</b> 남음</span>
+<span class="l t"><span class="d">요청 시각</span>  15:20:12</span>
+<span class="l t"></span>
+<span class="l t">승인하면 실행 직전에 이 승인을 한 번</span>
+<span class="l t">씁니다. 추가 과금이 생길 수 있습니다.</span>
+<span class="l t">거절하려면 iaser reject ap-1846-c</span>
+<span class="l t"></span>
+<span class="l t"><b class="b c">실행 승인</b>할까요? [y/N] <span class="in">y</span></span>
 <span class="l">ap-1846-c  T-1846-1  ✓ 승인됨</span>
-<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기]</span>
-<span class="l">  이 Mac. T-1846-1을 다시 대기열에</span>
-<span class="l">  넣었습니다.</span></pre><p class="term-foot">종료 코드 0</p></figure></div></div></section>
-<section class="frame" id="s11" aria-labelledby="s11-h"><div class="frame-head"><h2 id="s11-h">모호 폭 2칸 터미널</h2><p>모호 폭 문자를 2칸으로 그리는 터미널(한국어 설정의 일부 터미널)이나 --ascii에서는 표식을 ASCII로 바꾸고 로고 기호를 빼 이름만 씁니다. ◆ !, ○ ., ◐ ~, ■ -, ‖ =. ✓와 ✕는 폭이 정해진 문자라 그대로 둡니다.</p></div><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span>80열</span><span>--ascii</span></figcaption><pre class="tx" style="--cols:80"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="wm">iaser</span> 0.1.0</span>
+<span class="l">  h:c52e8a9. 코덱스-개발 Codex [쓰기] 이</span>
+<span class="l">  Mac. T-1846-1을 다시 대기열에</span>
+<span class="l">  넣었습니다.</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s11" aria-labelledby="s11-h"><div class="frame-head"><h2 id="s11-h">모호 폭 2칸 터미널</h2><p class="frame-meta hud"><span>장면 시각 <b>15:21</b></span><span>종료 코드 <b>0</b></span></p><p class="frame-desc">모호 폭 문자를 2칸으로 그리는 터미널(한국어 설정의 일부 터미널)이나 --ascii에서는 표식을 ASCII로 바꾸고 로고 기호를 빼 이름만 씁니다. ◆ !, ○ ., ◐ ~, ■ -, ‖ =. ✓와 ✕는 폭이 정해진 문자라 그대로 둡니다. 화소 줄과 실행 추적은 빼고, 남은 시간은 낱말로 남깁니다.</p></div><div class="tset"><div class="tset-row"><figure class="term" data-cols="80"><figcaption class="term-bar"><span class="term-cols"><b>80</b>열</span><span class="term-mode">--ascii</span></figcaption><div class="screen" style="--cols:80" data-scroll tabindex="0" role="group" aria-label="80열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><i style="--at:40"></i><span style="--at:40">40</span><i style="--at:50"></i><i style="--at:60"></i><span style="--at:60">60</span><i style="--at:70"></i><i style="--at:80"></i><span style="--at:80">80</span></div><pre class="tx" style="--cols:80"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  프로젝트  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  Mac       작업용 Mac 실행기 0.1.0 ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  작업    단계  계정         공급자  모드    승인       상태</span>
-<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b">! 비용 확인 필요</b></span>
+<span class="l">  <span class="d">작업</span>    <span class="d">단계</span>  <span class="d">계정</span>         <span class="d">공급자</span>  <span class="d">모드</span>    <span class="d">승인</span>       <span class="d">상태</span></span>
+<span class="l">  T-1846  수정  코덱스-개발  Codex   [쓰기]  ap-1846-c  <b class="b c">! 비용 확인 필요</b></span>
 <span class="l">  T-1842  병합  코덱스-개발  Codex   [쓰기]  -          = 병합 보류</span>
 <span class="l">  T-1845  수정  코덱스-개발  Codex   [쓰기]  -          - 결과 미확인 종료</span>
 <span class="l">  T-1842  병합 승인 ap-1842-m - 폐기됨(대상 바뀜)</span>
 <span class="l">          15:05:20 작업 사본이 h:c52e8a9로 바뀌었습니다. 새 버전은 검사와 검토</span>
 <span class="l">          기록이 없어 병합 승인을 요청할 수 없습니다.</span>
 <span class="l"></span>
-<span class="l">  계정         공급자       모드         위치    과금       상태</span>
+<span class="l">  <span class="d">계정</span>         <span class="d">공급자</span>       <span class="d">모드</span>         <span class="d">위치</span>    <span class="d">과금</span>       <span class="d">상태</span></span>
 <span class="l">  코덱스-개발  Codex        [쓰기]       이 Mac  구독 포함  ✓ 연결됨</span>
 <span class="l">  클로드-검토  Claude Code  [읽기 전용]  이 Mac  구독 포함  <b class="b">! 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료</span>
-<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span>40열</span><span>--ascii</span></figcaption><pre class="tx" style="--cols:40"><span class="l cmd">$ iaser</span>
-<span class="l e e1"><span class="wm">iaser</span> 0.1.0</span>
+<span class="l e e1">  승인 대기    iaser approve ap-1846-c  15:50 만료, 29분 남음</span>
+<span class="l e">  다시 로그인  iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure><figure class="term" data-cols="40"><figcaption class="term-bar"><span class="term-cols"><b>40</b>열</span><span class="term-mode">--ascii</span></figcaption><div class="screen" style="--cols:40" data-scroll tabindex="0" role="group" aria-label="40열 터미널 화면"><div class="ruler" aria-hidden="true"><i style="--at:10"></i><span style="--at:10">10</span><i style="--at:20"></i><span style="--at:20">20</span><i style="--at:30"></i><span style="--at:30">30</span><i style="--at:40"></i><span style="--at:40">40</span></div><pre class="tx" style="--cols:40"><span class="l cmd"><span class="pr">$ </span>iaser</span>
+<span class="l e e1"><span class="wm">iaser</span> <span class="d">0.1.0</span></span>
 <span class="l"></span>
 <span class="l">  iaser ~/work/iaser main a41c9e2</span>
 <span class="l">  작업용 Mac ✓ 연결됨</span>
 <span class="l"></span>
-<span class="l">  T-1846  수정  <b class="b">! 비용 확인 필요</b></span>
+<span class="l">  T-1846  수정  <b class="b c">! 비용 확인 필요</b></span>
 <span class="l">    코덱스-개발 Codex [쓰기]</span>
 <span class="l">    ap-1846-c  15:50 만료</span>
 <span class="l">  T-1842  병합  = 병합 보류</span>
@@ -1374,12 +1447,19 @@
 <span class="l">  클로드-검토 Claude Code [읽기 전용]</span>
 <span class="l">    이 Mac  구독 포함  <b class="b">! 인증 만료</b></span>
 <span class="l"></span>
-<span class="l e e1">  승인 대기 15:50 만료</span>
+<span class="l e e1">  승인 대기 15:50 만료, 29분 남음</span>
 <span class="l e">    iaser approve ap-1846-c</span>
 <span class="l e">  다시 로그인</span>
-<span class="l e">    iaser accounts login 클로드-검토</span></pre><p class="term-foot">종료 코드 0</p></figure></div></section>
-<section class="frame" id="s12" aria-labelledby="s12-h"><div class="frame-head"><h2 id="s12-h">여러 줄 로고 시험(쓰지 않음)</h2><p>사분면 블록 문자(U+2596~U+259F)로 타일을 2~3줄에 그려 봤습니다. 홈의 사분원 호가 계단 한두 칸으로 줄어 이음 타일로 읽히지 않고 도미노나 QR 조각처럼 보였습니다. 면을 채우려면 반전 표시(SGR 7)가 필요해 무색 터미널에서는 그릴 수 없습니다. 그래서 이 안도 한 칸 기호 ▞를 씁니다. 생물로 읽히는 모양은 없었습니다.</p></div><img class="trial" src="logo-trial.png" width="880" alt="여러 줄 로고 시험. 왼쪽부터 4칸 2줄 반전판, 6칸 3줄 반전판, 4칸 2줄 일반판, 한 칸 기호. 밝은 바탕과 어두운 바탕."></section>
-</main>
+<span class="l e">    iaser accounts login 클로드-검토</span></pre></div><p class="term-foot">종료 코드 <b class="b">0</b> 성공</p></figure></div></div></section>
+<section class="frame" id="s12" aria-labelledby="s12-h"><div class="frame-head"><h2 id="s12-h">여러 줄 로고 시험(쓰지 않음)</h2><p class="frame-meta hud"><span>시험한 때 <b>이전 S08 시안(D2 이전)</b></span></p><p class="frame-desc">사분면 블록 문자(U+2596~U+259F)로 타일을 2~3줄에 그려 봤습니다. 홈의 사분원 호가 계단 한두 칸으로 줄어 이음 타일로 읽히지 않고 도미노나 QR 조각처럼 보였습니다. 면을 채우려면 반전 표시(SGR 7)가 필요해 무색 터미널에서는 그릴 수 없습니다. 그래서 이 안도 한 칸 기호 ▞를 씁니다. 생물로 읽히는 모양은 없었습니다. D2로 바뀐 것은 색(시트론)과 바탕뿐이라 이 결론에 영향이 없어 시험 이미지는 다시 찍지 않았습니다.</p></div><img class="trial" src="logo-trial.png" width="880" alt="여러 줄 로고 시험. 왼쪽부터 4칸 2줄 반전판, 6칸 3줄 반전판, 4칸 2줄 일반판, 한 칸 기호. 밝은 바탕과 어두운 바탕."></section>
+  </main>
+</div>
 <script src="../../system/logo.js"></script>
+<script>
+  // 지금 테마 단추에 aria-current를 단다(theme.js가 정한 값)
+  document.querySelectorAll('.theme-switch a').forEach((a) => {
+    if (a.dataset.t === (document.documentElement.dataset.theme || 'dark')) a.setAttribute('aria-current', 'page');
+  });
+</script>
 </body>
 </html>

@@ -20,7 +20,7 @@ body {
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3, h4, p, ul, ol, dl, dd, figure, pre, blockquote { margin: 0; }
+h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure, pre, blockquote { margin: 0; }
 h1, h2, h3, h4 { text-wrap: balance; }
 ul, ol { padding: 0; list-style: none; }
 img { display: block; max-width: 100%; }
@@ -302,7 +302,7 @@ a.row:hover, button.row:hover, .row[tabindex]:hover { background: var(--hover); 
 .trace-lab > span:not(.status) { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); white-space: nowrap; }
 .trace-lab > .status { justify-self: start; height: 18px; }
 .trace-track { position: relative; margin-right: var(--rt); }
-.px-lane { position: relative; height: 20px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
+.px-lane { position: relative; display: block; height: 20px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
 .trace-track > .px-lane { position: absolute; left: 0; right: 0; top: 4px; }
 .px-bar { position: absolute; top: 0; bottom: 0; left: var(--a); width: calc(var(--b) - var(--a)); background: var(--text); }
 /* 읽기 전용 계정의 막대는 가운데 화소 줄을 끈다(빈 계정 타일과 같은 뜻) */

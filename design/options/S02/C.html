@@ -5,54 +5,117 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>S02 계정과 프로젝트 관리 C안 비교본</title>
 <meta name="description" content="iaser D02 S02 계정과 프로젝트 관리 C안: 실행 단계별 사용 계정과 기기 확인">
+<script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
 <style>
-.c-main { display: grid; align-content: start; gap: var(--space-6); min-width: 0; padding: var(--space-6) var(--space-8) var(--space-12); }
+/* C안: 왼쪽 메뉴 | 단계 판(실행 추적 계기) | 아래에 고른 단계의 계정 판 두 장 */
+.c-main { display: grid; align-content: start; gap: var(--space-5); min-width: 0; padding: var(--space-6) var(--space-6) var(--space-10); }
 .c-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-6); }
-.c-head > div:first-child { display: grid; gap: var(--space-1); max-width: 64ch; }
+.c-head > div:first-child { display: grid; gap: var(--space-1); max-width: 72ch; }
+.c-head h3 { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heavy); letter-spacing: -0.02em; }
 .c-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.matrix { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: var(--fs-small); line-height: var(--lh-small); background: var(--surface); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); }
-.matrix col.m-label { width: 112px; }
-.matrix th, .matrix td { padding: var(--space-3); text-align: left; vertical-align: top; border-bottom: var(--line-w) solid var(--line); }
-.matrix tr:last-child > * { border-bottom: 0; }
-.matrix th[scope="row"] { font-size: var(--fs-meta); line-height: var(--lh-meta); font-weight: var(--fw-medium); color: var(--text-3); padding-top: calc(var(--space-3) + 1px); }
-.matrix td + td, .matrix th + th, .matrix th[scope="row"] + td { border-left: var(--line-w) solid var(--line); }
-.matrix [data-sel] { background: var(--raised); }
-.matrix th[data-sel] { box-shadow: inset 0 2px 0 var(--text); }
-.stage { all: unset; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); cursor: pointer; border-radius: var(--radius-s); }
+
+/* 단계 판: 행 = 단계, 가운데 = 시간축, 오른쪽 = 지금 상태. 좌표 계산은 README */
+.board .trace-screen { --gut: 356px; --rt: 224px; padding: 0 0 var(--space-1); }
+.bd-cols, .bd-row { display: grid; grid-template-columns: var(--gut) minmax(0, 1fr) var(--rt); }
+.bd-cols { min-height: 30px; align-items: center; border-bottom: var(--line-w) solid var(--line); }
+.bd-cols > span { padding: 0 var(--space-4); }
+.bd-cols > span:last-child { border-left: var(--line-w) solid var(--line); align-self: stretch; display: flex; align-items: center; gap: var(--space-2); }
+.bd-row { position: relative; border-bottom: var(--line-w) solid var(--line); }
+.bd-row[data-sel] { background: var(--hover); box-shadow: inset 0 0 0 1px var(--control); }
+.bd-lab { display: grid; align-content: center; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-4); }
+.bd-acct { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.bd-acct .acct { font-size: var(--fs-small); }
+.bd-meta { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); }
+.bd-meta .hud { flex: none; width: 3.2em; }
+.bd-row .trace-track { margin: 0; }
+.bd-row .px-lane { top: calc(50% - 10px); }
+.bd-row .trace-ev { top: calc(50% - 13px); }
+.bd-row .trace-pin { top: calc(50% - 4.5px); }
+/* 끝난 기다림(폐기된 승인 요청)은 지금 색을 쓰지 않는다 */
+.bd-row .px-wait[data-past] { background: var(--text-3); }
+.bd-now { display: grid; align-content: center; justify-items: start; gap: 2px; min-width: 0; padding: var(--space-3) var(--space-4); border-left: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
+.bd-now .t-3 { font-size: var(--fs-meta); line-height: var(--lh-meta); }
+.bd-hand .bd-lab { grid-auto-flow: column; justify-content: start; align-items: center; padding-block: var(--space-2); }
+.bd-hand .bd-lab, .bd-hand .bd-now { min-height: 36px; }
+.board .trace-axis { margin-top: var(--space-1); }
+.board .trace-over { top: 0; bottom: 26px; }
+.stage { all: unset; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); justify-self: start; cursor: pointer; border-radius: var(--radius-s); }
 .stage:focus-visible { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
-.stage b { font-size: var(--fs-ui); line-height: var(--lh-ui); }
-.stage .to { color: var(--text-3); }
-.cell { display: grid; gap: var(--space-1); justify-items: start; min-width: 0; }
-.cell > * { max-width: 100%; }
-.c-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6) var(--space-10); padding-top: var(--space-6); border-top: var(--line-w) solid var(--line); }
-.c-col { display: grid; align-content: start; gap: var(--space-5); min-width: 0; }
-.c-col-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
-.c-col-h h3 { min-width: 0; font-size: var(--fs-title-s); line-height: var(--lh-title-s); }
-.c-col-h .t-meta { flex-basis: 100%; }
-.uses { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); }
-.uses b { font-weight: var(--fw-medium); }
-.palette { width: min(560px, calc(100% - 32px)); padding: 0; gap: 0; align-self: start; margin-top: 96px; }
-.palette .search { padding: var(--space-3); border-bottom: var(--line-w) solid var(--line); }
+.stage b { font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-heavy); }
+.stage[aria-pressed="true"] b { text-decoration: underline 2px var(--live); text-underline-offset: 5px; }
+
+/* 배정만 보는 판(긴 이름): 지금 상태가 없어 계기가 아니라 보통 판이다 */
+.plan { display: grid; min-width: 0; padding: var(--space-1) var(--space-2); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); overflow: clip; }
+.plan .bd-row { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+.plan .bd-row:last-child { border-bottom: 0; }
+.plan .bd-lab + .bd-lab { border-left: var(--line-w) solid var(--line); }
+
+/* 고른 단계의 계정 판 */
+.c-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; gap: var(--space-5) var(--space-10); margin-top: var(--space-3); }
+/* 아래 판은 둥근 카드로 띄우지 않고 위 선으로만 나눈다(카드 속 카드 방지) */
+.c-col { display: grid; align-content: start; gap: var(--space-5); min-width: 0; padding-top: var(--space-5); border-top: var(--line-w) solid var(--control); }
+.c-col.bare { padding: 0; border-top: 0; }
+.c-del { background: var(--surface); }
+.c-col-h { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
+.c-col-h > .acct-tile { width: 36px; height: 36px; font-size: var(--fs-ui); }
+.c-col-h h3 { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-heavy); }
+.c-col-h .p-sub { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); }
+.c-col-h.plain { grid-template-columns: minmax(0, 1fr); }
+.uses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); }
+.uses b { padding: 0 var(--space-2); border-radius: var(--radius-s); box-shadow: inset 0 0 0 1px var(--control); font-weight: var(--fw-medium); }
+
+/* 계정 찾기 */
+.scrim-top { place-items: start center; padding-top: 72px; }
+.palette { width: min(600px, calc(100% - 32px)); padding: 0; gap: 0; }
+.palette .search { padding: var(--space-3); border-bottom: var(--line-w) solid var(--line-plate); }
+.palette .search > .icon { left: var(--space-6); top: 20px; }
 .palette .search .kbd { right: var(--space-5); top: 18px; }
-.pal-grp { padding: var(--space-2) var(--space-4) var(--space-1); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); font-weight: var(--fw-medium); }
-.pal-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; padding: var(--space-2) var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); }
+.pal-grp { padding: var(--space-3) var(--space-4) var(--space-1); font-family: var(--font-mono); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); }
+.pal-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 2px var(--space-3); align-items: center; padding: var(--space-2) var(--space-4); font-size: var(--fs-small); line-height: var(--lh-small); }
 .pal-item[aria-selected="true"] { background: var(--raised); }
-.pal-item .t-3 { grid-column: 1; }
-.palette .hints { padding: var(--space-2) var(--space-4); border-top: var(--line-w) solid var(--line); }
-.wizard { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-8); padding-top: var(--space-6); border-top: var(--line-w) solid var(--line); }
+.pal-item > .acct-tile { grid-row: span 2; }
+.pal-item > .t-3 { grid-column: 2 / -1; }
+.pal-item mark { background: var(--live-hl); color: inherit; }
+.palette .hints { padding: var(--space-2) var(--space-4); border-top: var(--line-w) solid var(--line-plate); }
+
+/* 계정 추가 단계 */
+.wizard { display: grid; grid-template-columns: 248px minmax(0, 1fr) 320px; align-items: start; gap: var(--space-6); padding-top: var(--space-5); border-top: var(--line-w) solid var(--control); }
 .wizard .steps > li[aria-current="step"] { font-weight: var(--fw-bold); }
-.wizard form { display: grid; gap: var(--space-5); max-width: 560px; }
-.route td { min-width: 0; }
-.life th[scope="col"] { font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--text); font-weight: var(--fw-bold); }
-.c-del { display: grid; gap: var(--space-3); max-width: 640px; padding: var(--space-4); border: var(--line-w) solid var(--text); border-radius: var(--radius-m); background: var(--surface); }
+.wizard .steps > li[aria-current="step"] .meta { color: var(--text); }
+.wizard form { display: grid; gap: var(--space-5); }
+
+/* 비서 경로: 지시 보내기(iaser → 대상)와 결과 받기(대상 → iaser)를 화살 줄로 */
+.route-card { min-width: 0; padding: var(--space-1) var(--space-2); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); overflow: clip; }
+.route th, .route td { padding: var(--space-3); vertical-align: top; }
+.route th:first-child, .route td:first-child { padding-left: var(--space-5); }
+.route tbody tr:last-child > * { border-bottom: 0; }
+.route thead .icon { margin-right: var(--space-1); vertical-align: -3px; }
+.wire { position: relative; display: block; padding-bottom: var(--space-2); border-bottom: 1.5px solid var(--text-3); }
+.wire::after { content: ""; position: absolute; bottom: -4.5px; width: 7px; height: 7px; border-top: 1.5px solid var(--text-3); border-right: 1.5px solid var(--text-3); }
+.wire[data-dir="r"]::after { right: 0; transform: rotate(45deg); }
+.wire[data-dir="l"]::after { left: 0; transform: rotate(-135deg); }
+.wire[data-ok] { border-bottom-color: var(--text); }
+.wire[data-ok]::after { border-color: var(--text); }
+
+/* 기록의 단계: 머리줄을 이어진 마디로 */
+.life-card { min-width: 0; padding: var(--space-1) var(--space-2); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); overflow: clip; }
+.life { table-layout: fixed; }
+.life col.m-label { width: 132px; }
+.life th, .life td { padding: var(--space-3) var(--space-4); vertical-align: top; }
+.life thead th { position: relative; padding-top: var(--space-6); font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-bold); color: var(--text); }
+.life thead th::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 1.5px; background: var(--control); }
+.life thead th::after { content: ""; position: absolute; left: var(--space-4); top: 9px; width: 8px; height: 8px; border-radius: 2px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--text-2); }
+.life thead th[data-sel]::after { background: var(--text); box-shadow: none; }
+.life [data-sel] { background: var(--raised); }
+.life tbody tr:last-child > * { border-bottom: 0; }
 @container (max-width: 1199px) {
-  .c-main { padding: var(--space-5) var(--space-4) var(--space-10); }
-  .c-detail { grid-template-columns: minmax(0, 1fr); }
-  .wizard { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .matrix col.m-label { width: 88px; }
+  .c-main { padding: var(--space-5) var(--space-4) var(--space-8); }
+  .board .trace-screen { --gut: 268px; --rt: 176px; }
+  .c-detail, .wizard { grid-template-columns: minmax(0, 1fr); }
+  .life col.m-label { width: 104px; }
 }
 </style>
 </head>
@@ -60,9 +123,11 @@
 <header class="opt-head">
   <div class="opt-row">
     <span class="logo" data-logo="symbol" data-size="20"></span>
-    <h1 class="opt-title">S02 계정과 프로젝트 관리, C안 실행 단계별 사용 계정과 기기 확인</h1>
-    <nav class="opt-switch" aria-label="다른 안"><a href="A.html">A안</a><a href="B.html">B안</a><a href="C.html" aria-current="page">C안</a></nav>
-    <div class="seg" role="group" aria-label="테마"><button class="seg-b" type="button" data-theme-set="light" aria-pressed="false">밝게</button><button class="seg-b" type="button" data-theme-set="dark" aria-pressed="false">어둡게</button><button class="seg-b" type="button" data-theme-set="system" aria-pressed="true">시스템</button></div>
+    <h1 class="opt-title">S02 계정과 프로젝트 관리, <span>C안 실행 단계별 사용 계정과 기기 확인</span></h1>
+    <div class="opt-tools">
+      <nav class="opt-switch" aria-label="다른 안"><a href="A.html">A안</a><a href="B.html">B안</a><a href="C.html" aria-current="page">C안</a></nav>
+      <nav class="opt-theme" aria-label="테마"><a href="C.html" data-theme-link="dark">어둡게</a><a href="C.html?theme=light" data-theme-link="light">밝게</a></nav>
+    </div>
   </div>
   <p class="opt-sum">계정을 따로 나열하지 않고, 수정(검사 포함)·검토·병합 승인 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 일하는지 한 표로 봅니다. 단계를 고르면 그 계정의 조작이 아래에 열립니다.</p>
   <nav class="opt-states" aria-label="상태 바로가기"><a href="#list">실행 단계</a><a href="#search">별칭 검색</a><a href="#test">연결 시험</a><a href="#add">계정 추가</a><a href="#pause">일시 정지</a><a href="#disconnect">연결 해제 확인</a><a href="#perm">도구·폴더 권한</a><a href="#cost">비용·사용 한도</a><a href="#assist">비서별 지원 범위</a><a href="#retention">보관 설정</a><a href="#long">긴 이름</a></nav>
@@ -75,39 +140,69 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td data-sel><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td data-sel>작업 사본 수정, 테스트 실행</td><td>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="수정 단계 계정"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="코덱스-개발">코덱스-개발</h3><span class="acct-provider">Codex</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-list">
+  <figcaption class="trace-head"><p class="hud" id="bd-list"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="수정 단계 계정"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><h3 class="acct-name" title="코덱스-개발">코덱스-개발</h3><p class="p-sub"><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">d•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CODEX_HOME=~/.iaser/accounts/a1/codex</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CODEX_HOME=<wbr>~/.iaser/accounts/<b>a1</b>/codex</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="num t-3">13:58:02</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>수정(검사 포함)</b><b>병합 승인</b></div>
   <div class="actions"><button class="btn btn-primary" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-
-</div><div class="c-col"><div class="c-col-h"><h3>수정 단계에서 이 계정은</h3></div><div class="sec"><div class="sec-h"><h4>수정 단계 권한</h4><span class="tag tag-write">쓰기</span></div><table class="table perm"><thead><tr><th scope="col">항목</th><th scope="col">범위</th><th scope="col">처리</th></tr></thead><tbody>
-  <tr><th scope="row">폴더 읽기</th><td><code class="c">~/work/iaser</code></td><td>자동 허용</td></tr>
-  <tr><th scope="row">파일 수정</th><td>작업 사본만</td><td>자동 허용</td></tr>
-  <tr><th scope="row">테스트 실행</th><td>작업 사본 안</td><td>자동 허용</td></tr>
-  <tr><th scope="row">네트워크</th><td>허용 목록 밖 차단</td><td>제한</td></tr>
-  <tr><th scope="row">계정 간 인계</th><td>클로드-검토로</td><td>자동 허용</td></tr>
-  <tr><th scope="row">병합, 배포, 외부 발송, 원본 삭제, 권한 확대</th><td>건마다</td><td><b>건별 승인</b></td></tr></tbody></table></div></div></section></div></div></div></div>
+</div><div class="c-col"><div class="c-col-h plain"><h3>수정 단계에서 이 계정은</h3></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="lock"></span><h4>수정 단계 권한</h4><span class="tag tag-write">쓰기</span></div><table class="table perm"><thead><tr><th scope="col">항목</th><th scope="col">범위</th><th scope="col">처리</th></tr></thead><tbody>
+  <tr><th scope="row"><span class="icon" data-icon="eye"></span>폴더 읽기</th><td><code class="c">~/work/iaser</code></td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="file"></span>파일 수정</th><td>작업 사본만</td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="test"></span>테스트 실행</th><td>작업 사본 안</td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="link"></span>네트워크</th><td>허용 목록 밖 차단</td><td>제한</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="handoff"></span>계정 간 인계</th><td>클로드-검토로</td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="merge"></span>병합, 배포, 외부 발송, 원본 삭제, 권한 확대</th><td>건마다</td><td><b><span class="icon" data-icon="lock"></span>건별 승인</b></td></tr></tbody></table></div></div></section></div></div></div></div>
 </section>
 
 <section class="frame" id="search" aria-labelledby="search-h">
@@ -117,30 +212,61 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td data-sel><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td data-sel>작업 사본 수정, 테스트 실행</td><td>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div></div></div></div><div class="scrim"><div class="dialog palette" role="dialog" aria-modal="true" aria-label="계정 찾기">
-      <div class="search"><input class="input is-focus" type="search" aria-label="별칭 검색" value="검토"><kbd class="kbd">Esc</kbd></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-search">
+  <figcaption class="trace-head"><p class="hud" id="bd-search"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure></div></div><div class="scrim scrim-top"><div class="dialog palette" role="dialog" aria-modal="true" aria-label="계정 찾기">
+      <div class="search"><span class="icon" data-icon="search"></span><input class="input is-focus" type="search" aria-label="별칭 검색" value="검토"><kbd class="kbd">Esc</kbd></div>
       <div role="listbox" aria-label="결과"><p class="pal-grp">계정</p>
-        <div class="pal-item" role="option" aria-selected="true"><span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-<mark>검토</mark></span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span><span class="t-3 t-small">검토 단계, 작업용 Mac</span></div>
+        <div class="pal-item" role="option" aria-selected="true"><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-<mark>검토</mark></span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span><span class="t-3 t-small">검토 단계, 작업용 Mac</span></div>
         <p class="pal-grp">단계</p>
-        <div class="pal-item" role="option" aria-selected="false"><span><b><mark>검토</mark></b> <code class="c">T-1842-2</code></span><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="t-3 t-small">클로드-검토 Claude Code <span class="tag tag-read">읽기 전용</span></span></div>
+        <div class="pal-item" role="option" aria-selected="false"><span class="acct-tile tile-n" aria-hidden="true"><span class="icon" data-icon="review"></span></span><span><b><mark>검토</mark></b> <code class="c">T-1842-2</code></span><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="t-3 t-small">클로드-검토 Claude Code <span class="tag tag-read">읽기 전용</span></span></div>
       </div>
       <div class="hints"><span><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> 이동</span><span><kbd class="kbd">↩</kbd> 단계로 가기</span><span><kbd class="kbd">Esc</kbd> 닫기</span></div>
-    </div></div></div>
+    </div></div></div></div>
 </section>
 
 <section class="frame" id="test" aria-labelledby="test-h">
@@ -150,37 +276,67 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td data-sel><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td data-sel>작업 사본 수정, 테스트 실행</td><td>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="수정 단계 계정"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="코덱스-개발">코덱스-개발</h3><span class="acct-provider">Codex</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-test">
+  <figcaption class="trace-head"><p class="hud" id="bd-test"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="수정 단계 계정"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><h3 class="acct-name" title="코덱스-개발">코덱스-개발</h3><p class="p-sub"><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">d•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CODEX_HOME=~/.iaser/accounts/a1/codex</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CODEX_HOME=<wbr>~/.iaser/accounts/<b>a1</b>/codex</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="num t-3">14:15:30</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>수정(검사 포함)</b><b>병합 승인</b></div>
   <div class="actions"><button class="btn" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-
-</div><div class="c-col"><div class="c-col-h"><h3>연결 시험</h3></div><div class="sec-h"><h4>연결 시험 <span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span></h4><span class="end t-small t-3 num">14:15:30 완료, 3건 확인</span></div><ul class="steps" aria-label="연결 시험 결과">
+</div><div class="c-col"><div class="c-col-h plain"><h3>연결 시험</h3></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="play"></span><h4>연결 시험 <span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span></h4><span class="end t-small t-3 num">14:15:30 완료, 3건 확인</span></div><ul class="steps" aria-label="연결 시험 결과">
   <li><span class="mk mk-done" aria-hidden="true"></span><span><b>실행기 응답</b> 작업용 Mac, 실행기 0.1.0</span><span class="meta">통과</span></li>
-  <li><span class="mk mk-done" aria-hidden="true"></span><span><b>설정 경로 분리</b> <code class="c">CODEX_HOME=~/.iaser/accounts/a1/codex</code> 다른 계정과 겹치지 않음</span><span class="meta">통과</span></li>
+  <li><span class="mk mk-done" aria-hidden="true"></span><span><b>설정 경로 분리</b> <code class="c path-env">CODEX_HOME=<wbr>~/.iaser/accounts/<b>a1</b>/codex</code> 다른 계정과 겹치지 않음</span><span class="meta">통과</span></li>
   <li><span class="mk mk-done" aria-hidden="true"></span><span><b>로그인 주체 대조</b> <code class="c">d•••@example.com</code> 등록한 주체와 같음</span><span class="meta">통과</span></li>
-</ul><p class="t-small t-2">이 계정을 쓰는 단계 2곳(수정, 병합 승인)이 이 결과를 함께 씁니다.</p></div></section></div></div></div></div>
+</ul><p class="t-small t-2">이 계정을 쓰는 단계 2곳(수정, 병합 승인)이 이 결과를 함께 씁니다.</p></div></div></section></div></div></div></div>
 </section>
 
 <section class="frame" id="add" aria-labelledby="add-h">
@@ -190,22 +346,53 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="wizard" aria-label="계정 추가 단계"><ol class="steps">
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-add">
+  <figcaption class="trace-head"><p class="hud" id="bd-add"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="wizard" aria-label="계정 추가 단계"><ol class="steps">
       <li><span class="mk mk-done" aria-hidden="true"></span><span>공급자 Codex</span><span class="meta">완료</span></li>
       <li aria-current="step"><span class="mk mk-run" aria-hidden="true"></span><span>별칭과 실행 Mac</span><span class="meta">지금 할 일</span></li>
       <li><span class="mk mk-wait" aria-hidden="true"></span><span>Mac에서 로그인</span><span class="meta">다음</span></li>
@@ -221,10 +408,18 @@
   <span class="select"><select id="mac-c"><option>작업용 Mac(이 Mac)</option></select></span>
 </div>
 <div class="field"><span class="label">설정 경로</span>
-  <span><code class="c">CODEX_HOME=~/.iaser/accounts/a3/codex</code></span>
+  <span><code class="c path-env">CODEX_HOME=<wbr>~/.iaser/accounts/<b>a3</b>/codex</code></span>
   <span class="hint">다른 계정과 겹치지 않게 새 폴더를 씁니다.</span>
 </div>
-<p class="t-small t-2">작업용 Mac에서 Codex 공식 로그인 창을 엽니다. 로그인 정보는 그 Mac의 설정 경로에만 남고 iaser 서버로 보내지 않습니다. 로그인한 뒤 연결 시험을 이어서 합니다.</p><div class="actions"><button class="btn btn-primary" type="button">Mac에서 로그인</button><button class="btn" type="button">이전</button><button class="btn btn-quiet" type="button">취소</button></div></form></section></div></div></div></div>
+<p class="t-small t-2">작업용 Mac에서 Codex 공식 로그인 창을 엽니다. 로그인 정보는 그 Mac의 설정 경로에만 남고 iaser 서버로 보내지 않습니다. 로그인한 뒤 연결 시험을 이어서 합니다.</p><div class="actions"><button class="btn btn-primary" type="button">Mac에서 로그인</button><button class="btn" type="button">이전</button><button class="btn btn-quiet" type="button">취소</button></div></form><figure class="tree" aria-labelledby="tree-c">
+  <figcaption class="hud" id="tree-c"><b>설정 경로</b>계정마다 다른 폴더</figcaption>
+  <p class="tree-root">~/.iaser/accounts/</p>
+  <ul>
+    <li><span class="tree-dir">a1/codex</span><code class="tree-env">CODEX_HOME</code><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></li>
+    <li><span class="tree-dir">a2/claude</span><code class="tree-env">CLAUDE_CONFIG_DIR</code><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span></li>
+    <li data-new><span class="tree-dir">a3/codex</span><code class="tree-env">CODEX_HOME</code><span class="tree-who"><span class="acct"><span class="acct-name">새 계정</span><span class="acct-provider">Codex</span></span><span class="lbl"><span class="mk mk-wait" aria-hidden="true"></span>로그인 전</span></span></li>
+  </ul>
+</figure></section></div></div></div></div>
 </section>
 
 <section class="frame" id="pause" aria-labelledby="pause-h">
@@ -234,38 +429,68 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td data-sel><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>일시 정지</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td data-sel>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><span class="acct-provider">Claude Code</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>일시 정지</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-pause">
+  <figcaption class="trace-head"><p class="hud" id="bd-pause"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>일시 정지</span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><p class="p-sub"><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>일시 정지</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">r•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a2</b>/claude</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="num t-3">13:58:40</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>검토</b></div>
   <div class="actions"><button class="btn btn-primary" type="button">다시 시작</button><button class="btn" type="button">연결 시험</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-
-</div><div class="c-col"><div class="c-col-h"><h3>검토 단계에 미치는 영향</h3></div><div class="note">
+</div><div class="c-col"><div class="c-col-h plain"><h3>검토 단계에 미치는 영향</h3></div><div class="note">
   <div class="note-h"><span class="status"><span class="mk mk-hold" aria-hidden="true"></span>일시 정지</span> 클로드-검토는 새 단계를 받지 않습니다</div>
   <ul class="list-plain">
     <li>지금 기다리는 단계는 없습니다. 이 계정에 보내는 다음 단계는 다시 시작할 때까지 기다리고, 다른 계정으로 넘기지 않습니다.</li>
     <li>14:13:40에 끝난 <code class="c">T-1842-2</code> 검토 결과는 그대로입니다.</li>
-    <li>로그인과 설정 경로 <code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</code>는 그대로 둡니다.</li>
+    <li>로그인과 설정 경로 <code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a2</b>/claude</code>는 그대로 둡니다.</li>
     <li>코덱스-개발은 영향이 없습니다.</li>
   </ul>
 </div></div></section></div></div></div></div>
@@ -278,33 +503,63 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td data-sel><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td data-sel>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><span class="acct-provider">Claude Code</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-disconnect">
+  <figcaption class="trace-head"><p class="hud" id="bd-disconnect"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><p class="p-sub"><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">r•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a2</b>/claude</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="num t-3">13:58:40</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>검토</b></div>
   <div class="actions"><button class="btn btn-primary" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-
-</div></section></div></div></div><div class="scrim">
+</div></section></div></div><div class="scrim">
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dc-hc">
     <h3 id="dc-hc">클로드-검토 연결 해제</h3>
     <p class="t-small t-2">Claude Code <code class="c">r•••@example.com</code> 계정입니다. 해제하면 바로 아래처럼 바뀝니다.</p>
@@ -312,12 +567,12 @@
       <li>검토 단계에 맡긴 계정이 없어집니다. 다른 계정을 직접 고르기 전까지 검토 단계는 비어 있습니다.</li>
       <li>지금 기다리는 단계는 없습니다. 실행기가 이 계정의 세션을 닫고, 이 계정에 맡긴 단계는 다른 계정을 고르기 전까지 실행하지 않습니다.</li>
       <li>다시 쓰려면 계정을 새로 추가하고 로그인해야 합니다.</li>
-      <li>Mac의 <code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</code> 안 로그인 정보는 지우지 않습니다. 지우려면 Mac에서 공식 CLI로 로그아웃하세요.</li>
+      <li>Mac의 <code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a2</b>/claude</code> 안 로그인 정보는 지우지 않습니다. 지우려면 Mac에서 공식 CLI로 로그아웃하세요.</li>
       <li>코덱스-개발은 그대로 연결되어 있습니다.</li>
     </ul>
     <div class="dialog-actions"><button class="btn" type="button">취소</button><button class="btn btn-danger" type="button">연결 해제</button></div>
   </div>
-</div></div>
+</div></div></div>
 </section>
 
 <section class="frame" id="perm" aria-labelledby="perm-h">
@@ -327,42 +582,72 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td data-sel><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td data-sel>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td data-sel><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">14:15</span></th><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td data-sel><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="검토 단계 권한"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><span class="acct-provider">Claude Code</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-perm">
+  <figcaption class="trace-head"><p class="hud" id="bd-perm"><b>T-1842 실행 단계</b>14:02~14:16, 14:15 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">14:15</span></span></div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:1.786%;--b:57.738%"></i></div><i class="trace-ev" style="--x:56.190%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:57.976%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row" data-sel>
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:58.214%;--b:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" style="--a:83.333%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-hold" aria-hidden="true"></span>병합 보류</span><span class="t-3">승인 필요, 15:10 만료</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:28"><span style="--x:0%">14:02</span><span style="--x:14.286%">14:04</span><span style="--x:28.571%">14:06</span><span style="--x:42.857%">14:08</span><span style="--x:57.143%">14:10</span><span style="--x:71.429%">14:12</span><span style="--x:85.714%">14:14</span><span style="--x:100%">14:16</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:92.857%"><span>지금 14:15</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="검토 단계 권한"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><h3 class="acct-name" title="클로드-검토">클로드-검토</h3><p class="p-sub"><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">r•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a2/claude</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a2</b>/claude</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="num t-3">13:58:40</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>검토</b></div>
   <div class="actions"><button class="btn" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-
-</div><div class="c-col"><div class="c-col-h"><h3>검토 단계에서 이 계정은</h3></div><div class="sec"><div class="sec-h"><h4>도구와 폴더</h4><span class="tag tag-read">읽기 전용</span></div><table class="table perm"><thead><tr><th scope="col">항목</th><th scope="col">범위</th><th scope="col">처리</th></tr></thead><tbody>
-  <tr><th scope="row">폴더 읽기</th><td><code class="c">~/work/iaser</code></td><td>자동 허용</td></tr>
-  <tr><th scope="row">파일 쓰기</th><td>모든 폴더</td><td><b>차단</b></td></tr>
-  <tr><th scope="row">변경 확인</th><td>실행 전후 파일 해시 비교</td><td>켜짐</td></tr>
-  <tr><th scope="row">네트워크</th><td>허용 목록 밖 차단</td><td>제한</td></tr>
-  <tr><th scope="row">결과 넘기기</th><td>코덱스-개발로 의견만</td><td>자동 허용</td></tr>
-  <tr><th scope="row">검토 단계를 쓰기로 바꾸기</th><td>권한 확대</td><td><b>건별 승인</b></td></tr></tbody></table><div class="actions"><button class="btn" type="button">검토 단계를 쓰기로 바꾸기 요청</button></div></div><div class="sec">
-  <div class="sec-h"><h4>지난 검토의 변경 확인</h4><span class="end t-small t-3">버전 <code class="c">h:7f3d2c1</code>, 14:13:40</span></div>
+</div><div class="c-col"><div class="c-col-h plain"><h3>검토 단계에서 이 계정은</h3></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="lock"></span><h4>도구와 폴더</h4><span class="tag tag-read">읽기 전용</span></div><table class="table perm"><thead><tr><th scope="col">항목</th><th scope="col">범위</th><th scope="col">처리</th></tr></thead><tbody>
+  <tr><th scope="row"><span class="icon" data-icon="eye"></span>폴더 읽기</th><td><code class="c">~/work/iaser</code></td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="file"></span>파일 쓰기</th><td>모든 폴더</td><td><b><span class="icon" data-icon="block"></span>차단</b></td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="review"></span>변경 확인</th><td>실행 전후 파일 해시 비교</td><td>켜짐</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="link"></span>네트워크</th><td>허용 목록 밖 차단</td><td>제한</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="handoff"></span>결과 넘기기</th><td>코덱스-개발로 의견만</td><td>자동 허용</td></tr>
+  <tr><th scope="row"><span class="icon" data-icon="lock"></span>검토 단계를 쓰기로 바꾸기</th><td>권한 확대</td><td><b><span class="icon" data-icon="lock"></span>건별 승인</b></td></tr></tbody></table><div class="actions"><button class="btn" type="button">검토 단계를 쓰기로 바꾸기 요청</button></div></div><div class="sec">
+  <div class="sec-h"><span class="icon" data-icon="review"></span><h4>지난 검토의 변경 확인</h4><span class="end t-small t-3">버전 <code class="c">h:7f3d2c1</code>, 14:13:40</span></div>
   <p class="t-small t-2">읽기 전용은 공급자의 도구 제한과 파일 권한을 함께 적용하고, 실행 전후 해시로 파일 2개가 그대로인지 확인합니다. 이 검토에서는 파일 변경이 없었습니다.</p>
-  <ul class="files"><li><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span></li><li><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span></li></ul>
+  <ul class="files"><li><span class="icon" data-icon="file"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span></li><li><span class="icon" data-icon="file"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.test.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.test.ts</span></span></li></ul>
 </div></div></section></div></div></div></div>
 </section>
 
@@ -373,41 +658,75 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">T-1842-1, 검사 포함</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="t-meta t-3">T-1842-2</span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3">ap-1842-m</span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td><div class="cell"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span><span class="num t-3">14:10:07</span></div></td><td><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-    <tr><th scope="row">지금 T-1842 <span class="num">15:20</span></th><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div></td><td><div class="cell"><span class="lbl"><span class="mk mk-end" aria-hidden="true"></span>폐기됨(대상 바뀜)</span><span class="num t-3">15:05:20</span><span class="t-3">새 버전 <code class="c">h:c52e8a9</code>는 검사·검토 기록이 없어 새 병합 승인을 요청할 수 없습니다</span></div></td></tr>
-  </tbody></table></div><section class="c-detail" aria-label="T-1846-1 비용 확인"><div class="c-col"><div class="c-col-h"><h3>코덱스-개발 과금</h3></div><div class="sec"><h4 class="h4">과금</h4><dl class="kv">
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T15:20+09:00">15:20</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 iaser의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><figure class="trace board" aria-labelledby="bd-cost">
+  <figcaption class="trace-head"><p class="hud" id="bd-cost"><b>T-1842 실행 단계</b>14:00~15:30, 15:20 기준</p><dl class="readouts"><div class="readout"><dt class="hud">수정 T-1842-1</dt><dd class="num-xl">7<small>분</small>50<small>초</small></dd></div><div class="readout"><dt class="hud">검토 T-1842-2</dt><dd class="num-xl">3<small>분</small>31<small>초</small></dd></div></dl></figcaption>
+  <div class="trace-screen" role="group" aria-label="실행 단계별 계정과 기기">
+    <div class="bd-cols"><span class="hud">단계와 계정</span><span class="hud" aria-hidden="true"></span><span class="hud">지금 T-1842 <span class="num">15:20</span></span></div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">T-1842-1, 검사 포함</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" style="--a:2.5%;--b:11.204%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="num t-3">14:10:05</span><span class="t-3">검사 2건 통과 14:09:52</span></div>
+  </div>
+    <div class="bd-row bd-hand">
+    <div class="bd-lab"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span><span class="t-3 truncate" title="코덱스-개발 → 클로드-검토"><span class="truncate" role="img" aria-label="코덱스-개발에서 클로드-검토로">코덱스-개발 → 클로드-검토</span></span></div>
+    <div class="trace-track" aria-hidden="true"><i class="trace-pin" style="--x:11.241%"></i></div>
+    <div class="bd-now"><span class="num t-3">14:10:07</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>검토</b><span class="mono-meta">T-1842-2</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="lbl">자동 인계 가능</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-bar" data-mode="read" style="--a:11.278%;--b:15.185%"></i></div></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="num t-3">14:13:40</span></div>
+  </div>
+    <div class="bd-row">
+    <div class="bd-lab">
+      <button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="mono-meta">ap-1842-m</span></button>
+      <span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span>
+      <span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span>
+      <span class="bd-meta"><span class="hud">인계</span><span class="t-3">인계 없음</span></span>
+    </div>
+    <div class="trace-track" aria-hidden="true"><div class="px-lane"><i class="px-wait" data-past style="--a:15.185%;right:27.407%"></i></div><i class="trace-ev" style="--x:72.593%"></i></div>
+    <div class="bd-now"><span class="lbl"><span class="mk mk-end" aria-hidden="true"></span>폐기됨(대상 바뀜)</span><span class="num t-3">15:05:20</span><span class="t-3">새 버전 <code class="c">h:c52e8a9</code>는 검사·검토 기록이 없어 새 병합 승인을 요청할 수 없습니다</span></div>
+  </div>
+    <div class="trace-axis" aria-hidden="true" style="--ticks:18"><span style="--x:0%">14:00</span><span style="--x:16.667%">14:15</span><span style="--x:33.333%">14:30</span><span style="--x:50%">14:45</span><span style="--x:66.667%">15:00</span><span style="--x:83.333%">15:15</span><span style="--x:100%">15:30</span></div>
+    <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:89.111%"><span>지금 15:20</span></i></div>
+  </div>
+</figure><section class="c-detail" aria-label="T-1846-1 비용 확인"><div class="c-col"><div class="c-col-h"><span class="acct-tile" data-mode="write" aria-hidden="true">코</span><h3>코덱스-개발 과금</h3><p class="p-sub"><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></p></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="warn"></span><h4>과금</h4></div><dl class="kv">
   <div><dt>계정 설정</dt><dd><span class="tag tag-bill">구독 포함</span></dd></div>
   <div><dt>이번 실행</dt><dd><code class="c">T-1846-1</code> <span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></dd></div>
-</dl><p class="t-small t-2">실행할 때 추가 과금 여부를 확인하지 못하면 그 실행만 멈추고 승인을 받습니다. 계정 설정은 바뀌지 않습니다.</p></div><div class="sec"><h4 class="h4">사용 한도</h4><ul class="list-plain t-small">
+</dl><p class="t-small t-2">실행할 때 추가 과금 여부를 확인하지 못하면 그 실행만 멈추고 승인을 받습니다. 계정 설정은 바뀌지 않습니다.</p></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="queue"></span><h4>사용 한도</h4></div><ul class="list-plain t-small">
   <li>사용 한도에 닿으면 회복될 때까지 기다립니다.</li>
   <li>다른 계정으로 자동으로 바꾸지 않습니다.</li>
   <li>종량제 API로 자동으로 바꾸지 않습니다.</li>
-</ul></div></div><div class="c-col"><div class="approval" role="alert" aria-labelledby="ap-1846">
-  <div class="sec-h"><h4 id="ap-1846"><code class="c">T-1846-1</code> 실행 비용 확인</h4><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span></div>
+</ul></div></div><div class="c-col bare"><div class="approval" role="alert" aria-labelledby="ap-1846">
+  <div class="ap-head">
+    <div class="ap-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="hud"><b>ap-1846-c</b></span></div>
+    <h4 class="ap-title" id="ap-1846"><code class="c">T-1846-1</code> 실행 비용 확인</h4>
+  </div>
   <dl>
     <dt>작업</dt><dd>메시지 중복 수정, <code class="c">T-1846</code> ‘복원 성능을 재는 시험을 추가해 줘.’</dd>
     <dt>대상</dt><dd><code class="c">T-1846-1</code> 이번 실행 1회, 작업 사본 <code class="c">h:c52e8a9</code></dd>
     <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name" title="코덱스-개발">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
     <dt>내용</dt><dd>수정 단계에서 복원 성능 시험 추가</dd>
     <dt>비용</dt><dd><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span> 이번 실행의 추가 과금 여부를 확인하지 못했습니다. <code class="c">COST_UNKNOWN</code><span class="cost-sub">계정 설정: 구독 포함</span></dd>
-    <dt>만료</dt><dd class="num">15:50</dd>
-    <dt>요청 시각</dt><dd class="num">15:20:12</dd>
+    <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="2026-12-18T15:50+09:00">15:50</time><span class="countdown" aria-label="29분 48초 남음"><span class="num-xl">29<small>분</small>48<small>초 남음</small></span></span></dd>
+    <dt>요청 시각</dt><dd><time class="num" datetime="2026-12-18T15:20:12+09:00">15:20:12</time></dd>
   </dl>
-  <p class="t-small">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요. 승인 <code class="c">ap-1846-c</code>는 이 실행 한 번에만 쓰입니다.</p>
-  <div class="actions"><button class="btn btn-primary" type="button">실행 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button">근거 보기</button></div>
+  <p class="ap-note">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요. 승인 <code class="c">ap-1846-c</code>는 이 실행 한 번에만 쓰입니다.</p>
+  <div class="actions"><button class="btn btn-go" type="button">실행 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button"><span class="icon" data-icon="eye"></span>근거 보기</button></div>
 </div></div></section></div></div></div></div>
 </section>
 
@@ -418,20 +737,20 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list">실행 단계</a><a href="#assist" aria-current="page">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist" aria-current="page"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">비서 경로</h3><p class="t-small t-2">지시 보내기와 결과 받기를 각각 확인한 경로만 자동으로 넘깁니다.</p></div></div>
-    <div class="table-wrap" data-scroll><table class="matrix route" aria-label="비서별 지시와 결과 경로"><colgroup><col style="width:150px"><col style="width:140px"><col><col><col></colgroup>
-    <thead><tr><th scope="col">대상</th><th scope="col">지원 범위</th><th scope="col">지시 보내기</th><th scope="col">결과 받기</th><th scope="col">근거</th></tr></thead><tbody>
-    <tr><th scope="row"><b>코덱스-개발, 클로드-검토</b></th><td><span class="lbl">자동 인계 가능</span></td><td>실행기로 지시</td><td>결과 수신</td><td>실계정에서 지시와 결과 수신 검증</td></tr>
-    <tr><th scope="row"><b>닷츠</b></th><td><span class="lbl">미검증</span></td><td>이벤트 구독 시험 전</td><td>결과 제출 도구 시험 전</td><td>이벤트 구독과 결과 제출 시험 전</td></tr>
-    <tr><th scope="row"><b>뮤즈</b></th><td><span class="lbl">승인 필요</span></td><td>본인 메일, 보낼 때마다 승인</td><td>회신 식별 확인 전</td><td>본인 메일로 보낼 때마다 승인</td></tr>
-    <tr><th scope="row"><b>Claude Duet</b></th><td><span class="lbl">미검증</span></td><td>직접 호출 보류</td><td>듀엣에서 시작한 작업 수신 시험 전</td><td>듀엣에서 시작한 작업 수신 시험 전, 직접 호출 보류</td></tr>
-    <tr><th scope="row"><b>피클</b></th><td><span class="lbl">수동 처리</span></td><td>요청문만 준비, 공식 앱에서 처리</td><td>받지 않음</td><td>공식 앱에서 처리할 요청문만 준비</td></tr>
-    </tbody></table></div></div></div></div></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>비서 경로</h3><p class="t-small t-2">지시 보내기와 결과 받기를 각각 확인한 경로만 자동으로 넘깁니다.</p></div></div>
+  <div class="route-card"><div class="table-wrap" data-scroll><table class="table route" aria-label="비서별 지시와 결과 경로"><colgroup><col style="width:190px"><col style="width:140px"><col><col><col></colgroup>
+    <thead><tr><th scope="col">대상</th><th scope="col">지원 범위</th><th scope="col"><span class="icon" data-icon="send"></span>지시 보내기</th><th scope="col"><span class="icon" data-icon="handoff"></span>결과 받기</th><th scope="col">근거</th></tr></thead><tbody>
+    <tr><th scope="row"><b>코덱스-개발, 클로드-검토</b></th><td><span class="lbl">자동 인계 가능</span></td><td><span class="wire" data-dir="r" data-ok>실행기로 지시</span></td><td><span class="wire" data-dir="l" data-ok>결과 수신</span></td><td>실계정에서 지시와 결과 수신 검증</td></tr>
+    <tr><th scope="row"><b>닷츠</b></th><td><span class="lbl">미검증</span></td><td><span class="wire" data-dir="r">이벤트 구독 시험 전</span></td><td><span class="wire" data-dir="l">결과 제출 도구 시험 전</span></td><td>이벤트 구독과 결과 제출 시험 전</td></tr>
+    <tr><th scope="row"><b>뮤즈</b></th><td><span class="lbl">승인 필요</span></td><td><span class="wire" data-dir="r">본인 메일, 보낼 때마다 승인</span></td><td><span class="wire" data-dir="l">회신 식별 확인 전</span></td><td>본인 메일로 보낼 때마다 승인</td></tr>
+    <tr><th scope="row"><b>Claude Duet</b></th><td><span class="lbl">미검증</span></td><td><span class="wire" data-dir="r">직접 호출 보류</span></td><td><span class="wire" data-dir="l">듀엣에서 시작한 작업 수신 시험 전</span></td><td>듀엣에서 시작한 작업 수신 시험 전, 직접 호출 보류</td></tr>
+    <tr><th scope="row"><b>피클</b></th><td><span class="lbl">수동 처리</span></td><td><span class="wire" data-dir="r">요청문만 준비, 공식 앱에서 처리</span></td><td><span class="t-3">받지 않음</span></td><td>공식 앱에서 처리할 요청문만 준비</td></tr>
+    </tbody></table></div></div></div></div></div></div>
 </section>
 
 <section class="frame" id="retention" aria-labelledby="retention-h">
@@ -441,22 +760,22 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 iaser"><b title="iaser">iaser</b><code class="c">~/work/iaser</code></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list">실행 단계</a><a href="#assist">비서</a><a href="#retention" aria-current="page">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention" aria-current="page"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">iaser 기록의 단계</h3><p class="t-small t-2"><code class="c">~/work/iaser</code> 기준 <code class="c">main</code> <code class="c">a41c9e2</code>. 저장소 파일, 로그인 정보, 비밀값은 어느 단계에서도 서버로 보내지 않습니다.</p></div></div>
-    <div class="table-wrap" data-scroll><table class="matrix life" aria-label="기록 단계"><colgroup><col class="m-label"><col><col><col><col><col></colgroup>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>iaser 기록의 단계</h3><p class="t-small t-2"><code class="c">~/work/iaser</code> 기준 <code class="c">main</code> <code class="c">a41c9e2</code>. 저장소 파일, 로그인 정보, 비밀값은 어느 단계에서도 서버로 보내지 않습니다.</p></div></div>
+    <div class="life-card"><div class="table-wrap" data-scroll><table class="table life" aria-label="기록 단계"><colgroup><col class="m-label"><col><col><col><col><col></colgroup>
     <thead><tr><td><span class="sr-only">항목</span></td><th scope="col">접수</th><th scope="col">실행</th><th scope="col">완료</th><th scope="col" data-sel>보관</th><th scope="col">삭제</th></tr></thead><tbody>
     <tr><th scope="row">서버에 있는 것</th><td>지시문, 입력 버전</td><td>작업 상태, 인계 기록</td><td>결과 요약, 감사 기록</td><td data-sel>앞 단계 기록 전부</td><td>모두 지움(지시문, 작업 상태, 결과 요약, 인계 기록, 감사 기록)</td></tr>
     <tr><th scope="row">Mac에 있는 것</th><td>저장소</td><td>작업 사본, 로그</td><td>변경분, 검사 기록</td><td data-sel>그대로</td><td>그대로</td></tr>
     <tr><th scope="row">정하는 것</th><td>없음</td><td>없음</td><td>없음</td><td data-sel>보관 기간</td><td>지금 지우기</td></tr>
-    </tbody></table></div>
-    <section class="c-detail" aria-label="보관과 삭제"><div class="c-col"><div class="c-col-h"><h3>보관</h3></div><div class="field"><label class="label" for="keep-c">보관 기간</label>
-  <span class="select keep"><select id="keep-c"><option>30일</option><option selected>90일</option><option>1년</option></select></span>
+    </tbody></table></div></div>
+    <section class="c-detail" aria-label="보관과 삭제"><div class="c-col"><div class="c-col-h plain"><h3>보관</h3></div><fieldset class="field fs" id="keep-c"><legend class="label">보관 기간</legend>
+  <div class="keep-choice"><label><input type="radio" name="keep-c" value="30">30일</label><label><input type="radio" name="keep-c" value="90" checked>90일</label><label><input type="radio" name="keep-c" value="365">1년</label></div>
   <span class="hint">기간이 지난 기록은 서버에서 지웁니다. Mac의 저장소와 Git 기록은 그대로입니다.</span>
-</div></div><div class="c-col"><div class="c-del" role="group" aria-labelledby="del-c-h"><h3 class="h4" id="del-c-h">iaser 기록 삭제</h3>
+</fieldset></div><div class="c-col bare"><div class="del c-del" role="group" aria-labelledby="del-c-h"><h3 class="h4 del-h" id="del-c-h"><span class="icon" data-icon="warn"></span>iaser 기록 삭제</h3>
 <p class="t-small">서버에 있는 iaser의 지시문, 작업 상태, 결과 요약, 인계 기록, 감사 기록을 모두 지웁니다. 되돌릴 수 없습니다. <code class="c">~/work/iaser</code> 폴더와 Git 기록은 Mac에 남습니다.</p>
 <p class="t-small">끝나지 않은 작업 <code class="c">T-1842</code>(병합 보류)가 있습니다. 지우기 전에 이 작업을 닫고, 승인 요청 <code class="c">ap-1842-m</code>도 함께 없앱니다.</p>
 <div class="field"><label class="label" for="del-c">확인하려면 프로젝트 이름 <b>iaser</b>를 입력하세요</label><input class="input" id="del-c" autocomplete="off"></div><div class="actions"><button class="btn btn-danger" type="button">기록 삭제</button><button class="btn btn-quiet" type="button">취소</button></div></div></div></section></div></div></div></div>
@@ -469,50 +788,51 @@
   <div class="side-brand"><span class="logo" data-logo="horizontal" data-size="20"></span></div>
   <button class="proj" type="button" aria-label="프로젝트 바꾸기, 지금 사내-결제-정산-백오피스-모노레포-2026"><b title="사내-결제-정산-백오피스-모노레포-2026">사내-결제-정산-백오피스-모노레포-2026</b></button>
   <div class="nav">
-    <a href="#list">작업창</a>
+    <a href="#list"><span class="icon" data-icon="comment"></span>작업창</a>
     <span class="nav-grp">관리</span>
-    <a href="#list" aria-current="page">실행 단계</a><a href="#assist">비서</a><a href="#retention">프로젝트</a><a href="../S01/B.html#devices">기기</a>
+    <a href="#list" aria-current="page"><span class="icon" data-icon="queue"></span>실행 단계</a><a href="#assist"><span class="icon" data-icon="handoff"></span>비서</a><a href="#retention"><span class="icon" data-icon="branch"></span>프로젝트</a><a href="../S01/B.html#devices"><span class="icon" data-icon="mac"></span>기기</a>
   </div>
-  <div class="side-foot"><span class="dev"><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
-</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3 class="t-title">실행 단계</h3><p class="t-small t-2">프로젝트 사내-결제-정산-백오피스-모노레포-2026의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button">계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button">계정 추가</button></div></div><div class="table-wrap" data-scroll><table class="matrix" aria-label="실행 단계별 계정과 기기">
-  <colgroup><col class="m-label"><col><col><col></colgroup>
-  <thead><tr><td><span class="sr-only">항목</span></td><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="t-meta t-3">검사 포함</span></button></th><th scope="col" data-sel><button class="stage" type="button" aria-pressed="true"><b>검토</b><span class="t-meta t-3"></span></button></th><th scope="col"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b><span class="t-meta t-3"></span></button></th></tr></thead>
-  <tbody>
-    <tr><th scope="row">계정</th><td><div class="cell"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td><td data-sel><div class="cell"><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></div></td><td><div class="cell"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></div></td></tr>
-    <tr><th scope="row">실행 기기</th><td><span class="tag tag-loc">이 Mac</span></td><td data-sel><span class="tag tag-loc">이 Mac</span></td><td><span class="tag tag-loc">이 Mac</span></td></tr>
-    <tr><th scope="row">권한</th><td>작업 사본 수정, 테스트 실행</td><td data-sel>파일 쓰기 차단, 실행 전후 해시 확인</td><td>건별 승인, 대상 <code class="c">main</code></td></tr>
-    <tr><th scope="row">과금</th><td><span class="tag tag-bill">구독 포함</span></td><td data-sel><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></td><td><span class="tag tag-bill">구독 포함</span></td></tr>
-    <tr><th scope="row">인계</th><td><div class="cell"><span class="lbl">자동 인계 가능</span><span class="t-3" role="img" aria-label="코덱스-개발-결제모듈-리팩터링-야간작업용에서 클로드-검토-보안점검-외부감사대응-장기보관용로">코덱스-개발-결제모듈-리팩터링-야간작업용 → 클로드-검토-보안점검-외부감사대응-장기보관용</span></div></td><td data-sel><div class="cell"><span class="lbl">자동 인계 가능</span></div></td><td><div class="cell"><span class="t-3">인계 없음</span></div></td></tr>
-
-  </tbody></table></div><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
-  <div class="c-col-h"><h3 class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</h3><span class="acct-provider">Claude Code</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></div>
+  <div class="side-foot"><span class="dev"><span class="icon" data-icon="mac"></span><b>작업용 Mac</b><span class="lbl"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="clock"><span class="hud">12.18 KST</span><time class="num" datetime="2026-12-18T14:15+09:00">14:15</time></span></div>
+</nav><div class="main"><div class="c-main"><div class="c-head"><div><h3>실행 단계</h3><p class="t-small t-2">프로젝트 사내-결제-정산-백오피스-모노레포-2026의 단계마다 어떤 계정이 어느 기기에서 어떤 권한과 과금으로 실행하는지 봅니다. 단계 순서는 접수 → 수정(검사 포함) → 인계 → 검토 → 병합 승인이고, 계정을 쓰는 단계만 열로 둡니다.</p></div><div class="c-tools"><button class="btn" type="button"><span class="icon" data-icon="search"></span>계정 찾기 <kbd class="kbd">⌘K</kbd></button><button class="btn" type="button"><span class="icon" data-icon="add"></span>계정 추가</button></div></div><div class="plan" role="group" aria-label="실행 단계별 계정과 기기">
+  <div class="bd-row">
+    <div class="bd-lab"><button class="stage" type="button" aria-pressed="false"><b>수정</b><span class="mono-meta">검사 포함</span></button><span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span></div>
+    <div class="bd-lab"><span class="bd-meta"><span class="hud">권한</span><span>작업 사본 수정, 테스트 실행</span></span><span class="bd-meta"><span class="hud">인계</span><span><span class="lbl">자동 인계 가능</span> <span class="t-3" role="img" aria-label="코덱스-개발-결제모듈-리팩터링-야간작업용에서 클로드-검토-보안점검-외부감사대응-장기보관용로">코덱스-개발-결제모듈-리팩터링-야간작업용 → 클로드-검토-보안점검-외부감사대응-장기보관용</span></span></span></div>
+  </div>
+  <div class="bd-row" data-sel>
+    <div class="bd-lab"><button class="stage" type="button" aria-pressed="true"><b>검토</b></button><span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></span></span></div>
+    <div class="bd-lab"><span class="bd-meta"><span class="hud">권한</span><span>파일 쓰기 차단, 실행 전후 해시 확인</span></span><span class="bd-meta"><span class="hud">인계</span><span><span class="lbl">자동 인계 가능</span></span></span></div>
+  </div>
+  <div class="bd-row">
+    <div class="bd-lab"><button class="stage" type="button" aria-pressed="false"><b>병합 승인</b></button><span class="bd-acct"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name" title="코덱스-개발-결제모듈-리팩터링-야간작업용">코덱스-개발-결제모듈-리팩터링-야간작업용</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></span></div>
+    <div class="bd-lab"><span class="bd-meta"><span class="hud">권한</span><span>건별 승인, 대상 <code class="c">main</code></span></span><span class="bd-meta"><span class="hud">인계</span><span><span class="t-3">인계 없음</span></span></span></div>
+  </div>
+</div><section class="c-detail" aria-label="검토 단계 계정"><div class="c-col">
+  <div class="c-col-h"><span class="acct-tile" data-mode="read" aria-hidden="true">클</span><h3 class="acct-name" title="클로드-검토-보안점검-외부감사대응-장기보관용">클로드-검토-보안점검-외부감사대응-장기보관용</h3><p class="p-sub"><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></p></div>
   <dl class="kv">
   <div><dt>로그인</dt><dd><code class="c">k•••@example.com</code></dd></div>
-  <div><dt>설정 경로</dt><dd><code class="c">CLAUDE_CONFIG_DIR=~/.iaser/accounts/a4/claude</code></dd></div>
+  <div><dt>설정 경로</dt><dd><code class="c path-env">CLAUDE_CONFIG_DIR=<wbr>~/.iaser/accounts/<b>a4</b>/claude</code></dd></div>
   <div><dt>실행 기기</dt><dd>작업용 Mac(이 Mac), 실행기 0.1.0</dd></div>
   <div><dt>마지막 확인</dt><dd><span class="t-3">기록 없음</span></dd></div>
 </dl>
   <div class="uses"><span class="t-3">이 계정을 쓰는 단계</span><b>검토</b></div>
-  <div class="actions"><button class="btn" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div>
-  <p class="t-small">맡은 작업 <code class="c">T-1849-1</code> <span class="lbl" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span> <span class="num t-3">15:12:30 접수</span></p>
-</div><div class="c-col"><div class="c-col-h"><h3>검토 단계에서 이 계정은</h3></div><div class="sec"><h4 class="h4">과금</h4><dl class="kv">
+  <div class="actions"><button class="btn" type="button">연결 시험</button><button class="btn" type="button">다시 로그인</button><button class="btn" type="button">일시 정지</button><button class="btn btn-danger-q" type="button">연결 해제</button></div><p class="t-small">맡은 작업 <code class="c">T-1849-1</code> <span class="lbl" data-act><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span> <span class="num t-3">15:12:30 접수</span></p>
+</div><div class="c-col"><div class="c-col-h plain"><h3>검토 단계에서 이 계정은</h3></div><div class="sec"><div class="sec-h"><span class="icon" data-icon="warn"></span><h4>과금</h4></div><dl class="kv">
   <div><dt>계정 설정</dt><dd><span class="tag tag-bill tag-attn">추가 과금 확인 필요</span></dd></div>
-
 </dl><p class="t-small t-2">추가 과금 여부를 확인하지 못한 계정입니다. 실행할 때마다 비용 조건을 보여 주고 승인을 받습니다.</p></div><div class="sec">
-  <div class="sec-h"><h4>실행 전후 변경 확인</h4><span class="end t-small t-3"><code class="c">T-1849-1</code> 실행 전</span></div>
+  <div class="sec-h"><span class="icon" data-icon="review"></span><h4>실행 전후 변경 확인</h4><span class="end t-small t-3"><code class="c">T-1849-1</code> 실행 전</span></div>
   <p class="t-small t-2">읽기 전용은 공급자의 도구 제한과 파일 권한을 함께 적용하고, 실행 전후 해시로 파일 2개가 그대로인지 확인합니다. 비용을 승인해 실행하면 확인 결과가 여기에 붙습니다.</p>
-  <ul class="files"><li><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span></li><li><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span></li></ul>
+  <ul class="files"><li><span class="icon" data-icon="file"></span><span class="path" title="apps/web/src/features/conversation/restoreMessages.ts"><span class="path-dir">apps/web/src/features/conversation/</span><span class="path-file">restoreMessages.ts</span></span></li><li><span class="icon" data-icon="file"></span><span class="path" title="apps/web/src/features/workspace/conversation/restore/__tests__/restoreMessagesAfterReopenWithCachedTail.test.ts"><span class="path-dir">apps/web/src/features/workspace/conversation/restore/__tests__/</span><span class="path-file">restoreMessagesAfterReopenWithCachedTail.test.ts</span></span></li></ul>
 </div></div></section></div></div></div></div>
 </section>
+
 </main>
 <script src="../../system/logo.js"></script>
+<script src="../../system/icons.js"></script>
 <script>
-  // 테마 토글만 한다. 내용은 스크립트 없이도 모두 보인다.
-  for (const b of document.querySelectorAll('[data-theme-set]')) b.addEventListener('click', () => {
-    const v = b.dataset.themeSet;
-    if (v === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = v;
-    for (const x of document.querySelectorAll('[data-theme-set]')) x.setAttribute('aria-pressed', String(x === b));
-  });
+  // 테마 표시와 다른 안 링크에 지금 테마를 붙인다. 내용은 스크립트 없이도 모두 보인다.
+  const light = document.documentElement.dataset.theme === 'light';
+  for (const a of document.querySelectorAll('[data-theme-link]')) if ((a.dataset.themeLink === 'light') === light) a.setAttribute('aria-current', 'true');
+  if (light) for (const a of document.querySelectorAll('.opt-switch a')) a.search = '?theme=light';
 </script>
 </body>
 </html>
