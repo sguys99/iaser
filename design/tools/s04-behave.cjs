@@ -1,4 +1,4 @@
-// C의 줄 링크 전환과 단계 고르기, B 1024 전환 단추와 승인 알림 줄, B 의견 넘침(1101~1240)·입력 상자·알림 위치, A 알림 위치, ◆ 목록 행 색을 브라우저에서 확인한다
+// C의 줄 링크 전환과 단계 고르기, B 1024 전환 단추와 승인 알림 줄, B 의견 넘침·자리(1101~1300)·입력 상자·알림 위치, A 알림 위치, ◆ 목록 행 색을 브라우저에서 확인한다
 // 사용: NODE_PATH=<playwright-core> node design/tools/s04-behave.cjs [dark|light] (저장소 루트에서)
 const { chromium } = require('playwright-core');
 const path = require('path');

@@ -19,7 +19,7 @@
 ## 원본과 검사 도구
 
 - 각 범위의 `A.html`·`B.html`·`C.html`이 원본이다. 작업 중 쓴 생성기와 캡처는 그 세션의 임시 폴더(README에 적힌 `scratchpad/...`)에만 있었고 저장소에 없다. 생성기로 다시 만들지 않고 HTML을 직접 고친다.
-- 다시 돌릴 수 있는 검사는 `design/tools/`에 둔다. 모두 저장소 루트에서 실행하고, 브라우저 검사는 `NODE_PATH`로 playwright-core를 찾는다.
+- 다시 돌릴 수 있는 검사는 `design/tools/`에 둔다. 모두 저장소 루트에서 실행하고, 브라우저 검사는 `NODE_PATH`로 playwright-core를 찾고 설치된 Chrome(`channel: 'chrome'`)을 쓴다. 모두 위반이 있어도 종료 코드 0이라 출력으로 판정한다. 범위 README의 `behave.cjs`·`check.mjs`·`noanchor.cjs`·`segcheck`는 각각 `s04-behave.cjs`·`s04-check.mjs`·`s04-noanchor.cjs`·`seg-overflow.cjs`의 작업 당시 이름이다.
   - `shoot.cjs`: 폭별 전체 캡처, 가로 넘침·잘림
   - `check-cols.py`: S08 터미널 열 폭
   - `seg-overflow.cjs`: 분할 단추 `.seg` 칸 넘침
