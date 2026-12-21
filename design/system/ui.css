@@ -63,16 +63,16 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
 .hud b { color: var(--text-2); font-weight: var(--fw-heavy); }
 
 /* 큰 고정폭 숫자: 경과·남은 시간, 개수. 단위는 작은 본문 글자 */
-.num-l, .num-xl, .num-xxl { font-family: var(--font-hud); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--text); white-space: nowrap; }
-/* .num-l 24/28: 셸 안 계기 막대의 값, 좁은 승인 판의 남은 시간 */
-.num-l { font-size: var(--fs-num-s); line-height: var(--lh-num-s); font-variant-numeric: tabular-nums; }
+.num-s, .num-xl, .num-xxl { font-family: var(--font-hud); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--text); white-space: nowrap; }
+/* .num-s 24/28: 셸 안 계기 막대의 값, 좁은 승인 판의 남은 시간 */
+.num-s { font-size: var(--fs-num-s); line-height: var(--lh-num-s); font-variant-numeric: tabular-nums; }
 .num-xl { font-size: var(--fs-num); line-height: var(--lh-num); font-variant-numeric: tabular-nums; }
 .num-xxl { font-size: var(--fs-num-l); line-height: var(--lh-num-l); font-variant-numeric: tabular-nums; }
-.num-l small, .num-xl small, .num-xxl small { margin: 0 var(--space-2) 0 var(--space-1); font-family: var(--font-sans); font-size: var(--fs-small); font-weight: var(--fw-medium); letter-spacing: 0; color: var(--text-3); }
-.num-l small:last-child, .num-xl small:last-child, .num-xxl small:last-child { margin-right: 0; }
+.num-s small, .num-xl small, .num-xxl small { margin: 0 var(--space-2) 0 var(--space-1); font-family: var(--font-sans); font-size: var(--fs-small); font-weight: var(--fw-medium); letter-spacing: 0; color: var(--text-3); }
+.num-s small:last-child, .num-xl small:last-child, .num-xxl small:last-child { margin-right: 0; }
 /* 남은 시간: 살아 있는 신호. 어두운 면은 시트론 글자, 밝은 면은 차콜 글자 아래 형광펜 */
 .countdown { display: inline-flex; align-items: baseline; gap: var(--space-half); color: var(--live); }
-.countdown :is(.num-l, .num-xl, .num-xxl) { padding: 0 var(--space-half); color: inherit; background: var(--live-hl); }
+.countdown :is(.num-s, .num-xl, .num-xxl) { padding: 0 var(--space-half); color: inherit; background: var(--live-hl); }
 
 /* 점 격자 바탕: 계기 화면과 빈 상태에만 */
 .dotgrid { background-color: var(--bg); background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.2px); background-size: 8px 8px; }
@@ -212,7 +212,7 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
 .tab:hover { color: var(--text-2); }
 .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--live); }
 
-/* 분할 단추: 폭이 좁아 한쪽만 보일 때 ‘대화’·‘검토’를 바꾼다(2026-12-21 사용자 결정, S04 B). 묶음 높이 32, 칸 28.
+/* 분할 단추: 폭이 좁아 한쪽만 보일 때 ‘대화’·‘검토’를 바꾼다(2026-12-21 사용자 결정, S04 B). 묶음 높이 32, 칸 28. 고른 칸은 바탕만으로는 대비가 1.07~1.23이라 안쪽 1px --control을 두른다.
    칸은 라디오를 감싼 label이나 aria-pressed 단추. 안 보이는 쪽에 승인 판이 있으면 그 칸에 .seg-flag(◆ 승인 필요)를 단다 */
 .seg { display: inline-flex; flex: none; gap: var(--space-half); height: var(--h-control); padding: var(--space-half); border-radius: var(--radius-m); box-shadow: inset 0 0 0 var(--line-w) var(--control); }
 .seg > :is(label, button) {
@@ -220,7 +220,7 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
   font-size: var(--fs-small); line-height: 1; font-weight: var(--fw-medium); color: var(--text-2); white-space: nowrap; cursor: pointer;
 }
 .seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.seg > :is(label:has(input:checked), button[aria-pressed="true"]) { background: var(--raised); color: var(--text); font-weight: var(--fw-bold); }
+.seg > :is(label:has(input:checked), button[aria-pressed="true"]) { background: var(--raised); box-shadow: inset 0 0 0 var(--line-w) var(--control); color: var(--text); font-weight: var(--fw-bold); }
 .seg label:has(input:focus-visible) { outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
 .seg-flag { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); font-weight: var(--fw-bold); color: var(--text); }
 .seg-flag > .mk { color: var(--live); }

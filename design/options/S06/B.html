@@ -25,8 +25,8 @@
   .cnt { min-width: 18px; padding: 0 var(--space-1); border-radius: var(--radius-s); background: var(--raised); color: var(--text); font-family: var(--font-hud); font-size: var(--fs-meta); line-height: var(--lh-meta); text-align: center; }
   .cnt[data-act] { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1px var(--fill-edge); }
   .group { display: grid; gap: var(--space-2); }
-  /* 잠긴 판의 근거 보기는 비용 판의 근거 보기와 같은 자리(둘째 줄 왼쪽, 글자 폭) */
-  .approval-locked .actions > :nth-child(3) { justify-self: start; }
+  /* 근거 보기(셋째 단추)는 두 판 모두 둘째 줄 왼쪽, 글자 폭 */
+  .approval .actions > :nth-child(3) { justify-self: start; }
   .group-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-2); font-family: var(--font-hud); font-size: var(--fs-meta); line-height: var(--lh-meta); letter-spacing: var(--ls-hud); color: var(--text-3); }
   .group-h b { color: var(--text-2); font-weight: var(--fw-heavy); }
   .rec { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
@@ -103,7 +103,7 @@
       <div class="composer">
         <p class="ref"><span data-icon="link"></span>T-1842 검토 결과에 이어서</p>
         <textarea rows="2" aria-label="지시">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</textarea>
-        <div class="sendto"><button class="sendto-row" type="button" aria-expanded="false"><span class="sendto-k">보낼 곳</span><span class="sendto-v"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small t-2">실행 위치 이 Mac(연결되면 실행)</span><span class="t-small t-2">과금 구독 포함</span></span><span data-icon="chevron"></span></button></div>
+        <div class="sendto"><button class="sendto-row" type="button" aria-expanded="false"><span class="sendto-k">보낼 곳</span><span class="sendto-v"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small t-2">실행 위치 작업용 Mac(연결되면 실행)</span><span class="t-small t-2">과금 구독 포함</span></span><span data-icon="chevron"></span></button></div>
       </div>
       <p class="foot-line">작업용 Mac과 연결이 끊겨 있습니다. 서버가 먼저 접수하고 Mac이 다시 연결되면 실행합니다.</p>
       <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>보내기</button>
@@ -148,8 +148,8 @@
             <label class="pick"><input type="radio" name="b-acct"><span class="pick-body"><span class="acct"><span class="acct-name">클로드-검토-보안점검-외부감사대응-장기보관용</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-attn tag-bill">추가 과금 확인 필요</span></span></span></label>
           </fieldset>
           <fieldset><legend id="b-where-loc">실행 위치</legend>
-            <div class="loc-seg" role="radiogroup" aria-labelledby="b-where-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-where-why"><span data-icon="cloud"></span>클라우드</button></div>
-            <p class="note" id="b-where-why" style="margin-top: var(--space-2)">이 Mac은 19:05부터 연결이 끊겨 있어 다시 연결되면 실행합니다. 클라우드는 아직 검증하지 않아 고를 수 없습니다.</p>
+            <div class="loc-seg" role="radiogroup" aria-labelledby="b-where-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>작업용 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-where-why"><span data-icon="cloud"></span>클라우드</button></div>
+            <p class="note" id="b-where-why" style="margin-top: var(--space-2)">작업용 Mac은 19:05부터 연결이 끊겨 있어 다시 연결되면 실행합니다. 클라우드는 아직 검증하지 않아 고를 수 없습니다.</p>
           </fieldset>
         </div>
       </div>
@@ -187,7 +187,7 @@
         <div class="m-card">
           <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
           <p class="q">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
-          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
           <!-- 19:12:00~19:17:00(300초). 접수 19:12:40 = 13.33%, 버전 2 19:15:02 = 60.67% -->
           <div class="px-strip run" role="img" aria-label="19:12:40 접수, 19:15:02 버전 2로 수정, 지금까지 Mac 연결 대기">
             <div class="px-lane"><i class="px-gap" style="--a:13.33%"></i><i class="px-mark" style="--x:13.33%"></i><i class="px-mark" style="--x:60.67%"></i></div>
@@ -234,7 +234,7 @@
       <div class="composer"><textarea rows="3" aria-label="T-1850 지시">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</textarea></div>
       <dl class="facts">
         <dt>받는 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></dd>
-        <dt>실행 위치</dt><dd>이 Mac(연결되면 실행)</dd>
+        <dt>실행 위치</dt><dd>작업용 Mac(연결되면 실행)</dd>
         <dt>과금</dt><dd>구독 포함</dd>
       </dl>
       <p class="note">저장하면 버전 2로 다시 접수합니다. 버전 1은 새 버전으로 대체되어 실행하지 않습니다.</p>
@@ -259,7 +259,7 @@
         <div class="m-card">
           <p class="meta"><span class="key">T-1850</span><span>메시지 중복 수정</span><span>버전 2, <time datetime="2026-12-18T19:15:02+09:00" title="2026-12-18 19:15:02">19:15</time> 수정</span></p>
           <p class="q">메시지 중복 수정의 검토 의견 2건을 반영해 줘.</p>
-          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac(연결되면 실행)</span><span class="tag tag-bill">구독 포함</span></span></div>
           <div class="st-row"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기</span></div>
           <div class="acts"><button class="btn" type="button" aria-label="T-1850 지시 수정">지시 수정</button><button class="btn" type="button" aria-label="T-1850 대기 취소">대기 취소</button></div>
         </div>
@@ -310,14 +310,14 @@
           <div class="sheet-head"><div><h3 class="t-ui t-medium" id="b-cloud-g">보낼 곳</h3></div><button class="btn btn-quiet btn-touch" type="button" aria-expanded="true">접기</button></div>
           <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="sendto-v"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="t-small t-2">과금 구독 포함</span></span></div>
           <fieldset><legend id="b-cloud-loc">실행 위치</legend>
-            <div class="loc-seg" role="radiogroup" aria-labelledby="b-cloud-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>이 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-cloud-why"><span data-icon="cloud"></span>클라우드</button></div>
+            <div class="loc-seg" role="radiogroup" aria-labelledby="b-cloud-loc"><button type="button" role="radio" aria-checked="true"><span data-icon="mac"></span>작업용 Mac</button><button type="button" role="radio" aria-checked="false" aria-disabled="true" aria-describedby="b-cloud-why"><span data-icon="cloud"></span>클라우드</button></div>
           </fieldset>
           <div class="why-cloud" id="b-cloud-why" role="status"><p class="t-small t-medium">클라우드는 아직 검증하지 않아 고를 수 없습니다</p>
             <p class="note">Claude Code 클라우드 작업은 구독 한도와 결과 회수를, Codex 클라우드 환경은 실행과 결과 반환을 확인한 뒤 계정별로 엽니다.</p>
-            <p class="note">그전까지는 이 Mac에서 연결되면 실행하거나, 공식 앱에서 직접 실행하세요. 검증을 마치면 실행 중인 작업을 ‘클라우드 실행 중’으로 표시합니다.</p></div>
+            <p class="note">그전까지는 작업용 Mac에서 연결되면 실행하거나, 공식 앱에서 직접 실행하세요. 검증을 마치면 실행 중인 작업을 ‘클라우드 실행 중’으로 표시합니다.</p></div>
         </div>
       </div>
-      <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>이 Mac으로 보내기</button>
+      <button class="btn btn-primary btn-wide" type="button"><span data-icon="send"></span>작업용 Mac으로 보내기</button>
     </div>
     <nav class="tabbar" aria-label="화면"><button class="tb" type="button" aria-current="true"><span data-icon="comment"></span>대화</button><button class="tb" type="button"><span data-icon="review"></span>검토</button><button class="tb" type="button"><span data-icon="queue"></span>대기</button></nav>
   </div>
@@ -339,7 +339,7 @@
         <div class="m-card">
           <div class="card-hd"><p class="meta"><span class="key">T-1846</span><span>메시지 중복 수정</span></p><span class="hud">서버 요약</span></div>
           <p class="q">복원 성능을 재는 시험을 추가해 줘.</p>
-          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></div>
+          <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac</span></span></div>
           <!-- 15:20:00~15:21:00(60초). 접수 15:20:05 = 8.33%, 비용 승인 요청 15:20:12 = 20% -->
           <div class="px-strip run" role="img" aria-label="15:20:05 접수, 15:20:12부터 비용 승인 대기">
             <div class="px-lane"><i class="px-bar" style="--a:8.33%;--b:20%"></i><i class="px-wait" style="--a:20%"></i></div>
@@ -354,15 +354,15 @@
           <dl>
             <dt>작업</dt><dd>메시지 중복 수정 작업창<span class="sub"><span class="key">T-1846</span> ‘복원 성능을 재는 시험을 추가해 줘.’</span></dd>
             <dt>대상</dt><dd><span class="key">T-1846-1</span> 실행, 작업 사본 <code>h:c52e8a9</code></dd>
-            <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
+            <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac</span></span></dd>
             <dt>내용</dt><dd>이번 실행 1회. 실행기가 구독 포함 여부를 확인하지 못했습니다.</dd>
             <dt>비용</dt><dd><span class="tag tag-attn">추가 과금 확인 필요</span><span class="sub">계정 설정: 구독 포함</span></dd>
             <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="2026-12-18T15:50:00+09:00">15:50</time><span class="countdown"><span class="num-xxl">29<small>분 남음</small></span></span></dd>
             <dt>요청 시각</dt><dd><time class="num" datetime="2026-12-18T15:20:12+09:00">15:20:12</time></dd>
           </dl>
           <p class="ap-note">비용 조건을 확인하고 이번 실행을 승인하거나 거절하세요.</p>
-          <div class="actions"><button class="btn btn-go" type="button"><span data-icon="play"></span>실행 승인</button><button class="btn" type="button">거절</button></div>
-          <div class="ap-why"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-ap-why"><span data-icon="lock"></span>근거 보기</button><p id="b-ap-why">실행기 확인 기록은 작업용 Mac에서만 열립니다.</p></div>
+          <div class="actions"><button class="btn btn-go" type="button"><span data-icon="play"></span>실행 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button" aria-disabled="true" aria-describedby="b-ap-why"><span data-icon="lock"></span>근거 보기</button></div>
+          <p class="ap-locked" id="b-ap-why"><span data-icon="lock"></span><span>실행기 확인 기록은 작업용 Mac에서만 열립니다. 실행 승인과 거절은 이 휴대폰에서 할 수 있습니다.</span></p>
         </section>
       </div>
       <div class="group">
@@ -429,7 +429,7 @@
             <p class="note">파일 이름, 변경분, 검토 결론과 의견 원문은 휴대폰으로 오지 않습니다. Mac의 작업창에서 확인하세요.</p></div>
           <div class="review-sec"><h4 class="h-sec">결과</h4><p class="say">검토 완료. 병합을 막을 의견 없음.</p></div>
           <div class="review-sec"><h4 class="h-sec">검토 계정</h4>
-            <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
+            <div class="acct-line"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">작업용 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
             <p class="meta"><span>검토할 버전 <code>h:7f3d2c1</code></span><span>파일 변경 없음 확인</span></p></div>
         </div>
       </div>
@@ -444,13 +444,13 @@
             <dl>
               <dt>작업</dt><dd>메시지 중복 수정 작업창<span class="sub"><span class="key">T-1842</span> ‘작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.’</span></dd>
               <dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합</dd>
-              <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd>
+              <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac</span></span></dd>
               <dt>내용</dt><dd>요약만 있음. 변경 파일 2개, 검사 2건 통과, 검토 의견 2건(차단 0건)</dd>
               <dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd>
               <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="2026-12-18T15:10:00+09:00">15:10</time><span class="countdown"><span class="num-xl">56<small>분 남음</small></span></span></dd>
               <dt>요청 시각</dt><dd><time class="num" datetime="2026-12-18T14:13:40+09:00">14:13:40</time></dd>
             </dl>
-            <div class="actions"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why"><span data-icon="lock"></span>병합 승인</button><button class="btn" type="button">거절</button><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why"><span data-icon="lock"></span>근거 보기</button></div>
+            <div class="actions"><button class="btn" type="button" aria-disabled="true" aria-describedby="b-mg-why"><span data-icon="lock"></span>병합 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button" aria-disabled="true" aria-describedby="b-mg-why"><span data-icon="lock"></span>근거 보기</button></div>
             <p class="ap-locked" id="b-mg-why"><span data-icon="lock"></span><span>Mac에서 내용을 확인한 뒤 승인할 수 있습니다. 변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다. 거절은 이 휴대폰에서도 할 수 있습니다.</span></p>
           </section>
         </div>

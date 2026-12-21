@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S07 macOS B안 분할 검토 · iaser D02 시안</title>
-<meta name="description" content="iaser macOS 앱 시안 B안. 주 창 왼쪽은 대화, 오른쪽은 검토(변경 파일, 변경분, 의견)이고 검토는 따로 창으로 뗀다.">
+<meta name="description" content="iaser macOS 앱 시안 B안. 주 창 왼쪽은 검토(변경 파일, 변경분, 의견), 오른쪽은 대화이고 검토는 따로 창으로 뗀다.">
 <script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
 <style>
   /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md v2 */
-  /* B안 전용: 대화 옆 검토 영역, 떼어 낸 검토 창 3열, 처음 설정 2칸, 변경 막대 */
-  .rv { flex: none; width: 600px; min-height: 0; display: flex; flex-direction: column; background: var(--surface); border-left: var(--line-w) solid var(--line); }
+  /* B안 전용: 왼쪽 검토 영역 + 오른쪽 대화 열 400(S03 B 기준, DESIGN.md 플랫폼 기준), 떼어 낸 검토 창 3열, 처음 설정 2칸, 변경 막대 */
+  .rv { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
+  .body-row > .col { flex: none; width: var(--w-panel); border-left: var(--line-w) solid var(--line); }
+  /* 대화 열 400 안: 본문 14/22와 여백 20(S03 B 대화 열과 같음), 입력 상자 아래 칩은 두 줄로 접는다. 승인 판은 1열(data-wide 없음) */
+  .body-row > .col :is(.thread-in, .composer-wrap) { padding-inline: var(--space-5); }
+  .body-row > .col .msg-body { font-size: var(--fs-body-s); line-height: var(--lh-body-s); }
+  .body-row > .col .composer .composer-bar { flex-wrap: wrap; }
   .rv-head { flex: none; display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-3); border-bottom: var(--line-w) solid var(--line); }
   .rv-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
   .rv-title h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
@@ -74,7 +79,7 @@
   .os-prompt { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); background: var(--surface); border-radius: var(--radius-l); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
   .os-prompt b { color: var(--text); font-size: var(--fs-ui); }
   .col-rel { position: relative; }
-  .toast-slot { position: absolute; left: 50%; bottom: 120px; z-index: 2; transform: translateX(-50%); }
+  .toast-slot { position: absolute; left: var(--space-5); right: var(--space-5); bottom: 160px; z-index: 2; }  /* 대화 열 400 안, 두 줄 입력 상자(152) 바로 위 */
   .thread-toast .thread-in { padding-bottom: 72px; }
   .wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .sysline { display: flex; align-items: center; gap: var(--space-2); margin-left: var(--space-10); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
@@ -82,7 +87,7 @@
   .sbar [data-icon], .sbar .icon { color: var(--text-2); }
   @container win (max-width: 1100px) {
     .rv[data-fold] { display: none; }
-    .rv[data-full] { flex: 1; width: auto; border-left: 0; }
+    .body-row > .col { flex: 1; width: auto; border-left: 0; }
   }
   @container win (max-width: 860px) {
     .rv3 { grid-template-columns: minmax(0, 1fr) 248px; }
@@ -98,7 +103,7 @@
     <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html">A안</a><a href="B.html" aria-current="page">B안</a><a href="C.html">C안</a></nav>
     <button class="btn btn-s theme-btn" type="button">라이트로 보기</button>
   </div>
-  <p class="opt-sum">주 창은 왼쪽 대화와 오른쪽 검토(변경 파일, 변경분, 검토 의견)를 나란히 둡니다. 검토 영역은 ‘검토 창으로 분리’로 떼어 다른 화면에 둘 수 있습니다. 실행기와 계정 상태는 주 창 아래 상태 막대에 늘 보입니다. 승인은 주 창에서만 받습니다.</p>
+  <p class="opt-sum">주 창은 왼쪽 검토(변경 파일, 변경분, 검토 의견)와 오른쪽 대화 열(폭 400)을 나란히 둡니다. 검토 영역은 ‘검토 창으로 분리’로 떼어 다른 화면에 둘 수 있습니다. 실행기와 계정 상태는 주 창 아래 상태 막대에 늘 보입니다. 승인은 주 창에서만 받습니다.</p>
   <nav class="opt-states" aria-label="상태로 이동"><a href="#s-icon">앱 아이콘</a><a href="#s-first">처음 실행</a><a href="#s-restore">작업창 복원</a><a href="#s-detach">창 분리</a><a href="#s-runner">실행기 상태</a><a href="#s-cancel">대기 취소</a><a href="#s-close">창 닫기와 실행기 중지</a></nav>
 </header>
 
@@ -224,7 +229,7 @@
 <section class="state" id="s-restore" aria-labelledby="h-restore">
   <div class="state-head">
     <h2 id="h-restore">작업창 복원 <span class="size">1280×800 · 14:32</span></h2>
-    <p>다시 열면 대화와 검토가 나란히 돌아오고, 고르던 파일과 줄(restoreMessages.ts 15행 의견)도 그대로 선택됩니다. 닫을 때 검토를 떼어 두었다면 검토 창도 같은 화면 위치로 돌아옵니다. 마지막 메시지(14:13:40 클로드-검토)는 한 번만 보입니다. 검토 머리에는 수정과 검토가 이어진 작은 실행 줄과 변경 숫자가 붙습니다. 다음 행동은 병합 승인 또는 거절입니다.</p>
+    <p>다시 열면 왼쪽 검토와 오른쪽 대화가 나란히 돌아오고, 고르던 파일과 줄(restoreMessages.ts 15행 의견)도 그대로 선택됩니다. 닫을 때 검토를 떼어 두었다면 검토 창도 같은 화면 위치로 돌아옵니다. 마지막 메시지(14:13:40 클로드-검토)는 한 번만 보입니다. 검토 머리에는 수정과 검토가 이어진 작은 실행 줄과 변경 숫자가 붙습니다. 병합 승인 판과 지시 입력은 대화 열을 따라 오른쪽에 있고, 폭 400 안이라 판은 1열로 놓입니다. 다음 행동은 병합 승인 또는 거절입니다.</p>
   </div>
   <div class="stage" data-scroll>
     <div class="desk" inert role="img" aria-label="작업창 복원 화면 모형">
@@ -237,48 +242,16 @@
             <button class="btn btn-s push">검토 창으로 분리 <kbd class="kbd">⇧⌘R</kbd></button><button class="btn btn-quiet btn-s">계정 찾기 <kbd class="kbd">⌘K</kbd></button></div>
           <div class="restored" role="status"><span data-icon="check"></span><span>창 1개와 파일 탭 2개를 복원했습니다. 실행기는 그동안 켜져 있었습니다.</span><button class="btn btn-quiet btn-s push">닫기</button></div>
           <div class="body-row">
-            <div class="col">
-              <div class="thread"><div class="thread-in" style="gap: var(--space-4)">
-                <article class="msg msg-mine">
-                  <span class="acct-tile me-tile" aria-hidden="true">나</span>
-                  <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
-                  <div class="msg-body"><p><span class="mention">코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="mention">클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
-                </article>
-                <article class="msg">
-                  <span class="acct-tile" data-mode="write" aria-hidden="true">코</span>
-                  <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time>14:10:05</time></header>
-                  <dl class="dl"><dt>요약</dt><dd>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</dd><dt>검사</dt><dd>2건 통과 14:09:52</dd></dl>
-                </article>
-                <details class="handoff">
-                  <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b><span data-icon="handoff" data-size="14"></span><b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
-                </details>
-                <article class="msg">
-                  <span class="acct-tile" data-mode="read" aria-hidden="true">클</span>
-                  <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time>14:13:40</time></header>
-                  <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
-                  <p class="meta">의견 2건은 검토 영역의 해당 줄에 붙어 있습니다.</p>
-                </article>
-                <section class="approval" data-wide aria-label="병합 승인 ap-1842-m">
-                  <div class="ap-head"><span class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b class="t-title-s">병합 승인</b></span><span class="hud"><b>ap-1842-m</b></span></div>
-                  <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842<span class="sub">다시 열면 마지막 메시지가 두 번 보이는 문제 수정</span></dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2<span class="sub">검사 2건 통과, 검토 완료</span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분 남음</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
-                  <div class="actions"><button class="btn btn-go"><span data-icon="merge"></span>병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet"><span data-icon="eye"></span>근거 보기</button></div>
-                </section>
-              </div></div>
-              <div class="composer-wrap"><div class="composer">
-                <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
-                <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
-              </div></div>
-            </div>
             <section class="rv" data-fold aria-label="검토">
               <div class="rv-head">
                 <div class="rv-title"><span data-icon="review"></span><h3>검토 T-1842-2</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="hud push"><b>h:7f3d2c1</b></span></div>
                 <div class="rv-who"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="meta push">14:13:40</span></div>
                 <div class="rv-nums">
                   <div class="readouts">
-                    <div class="readout"><span class="hud">변경 파일</span><span class="num-l">2</span></div>
-                    <div class="readout"><span class="hud">줄</span><span class="num-l">+22 −2</span></div>
-                    <div class="readout"><span class="hud">의견</span><span class="num-l">2</span></div>
-                    <div class="readout"><span class="hud">차단</span><span class="num-l">0</span></div>
+                    <div class="readout"><span class="hud">변경 파일</span><span class="num-s">2</span></div>
+                    <div class="readout"><span class="hud">줄</span><span class="num-s">+22 −2</span></div>
+                    <div class="readout"><span class="hud">의견</span><span class="num-s">2</span></div>
+                    <div class="readout"><span class="hud">차단</span><span class="num-s">0</span></div>
                   </div>
                   <div class="rv-strip"><span class="px-strip" role="img" aria-label="T-1842 실행 줄. 14:02:15부터 14:10:05까지 코덱스-개발 수정, 14:10:07 인계, 14:10:09부터 14:13:40까지 클로드-검토 검토"><span class="px-lane"><i class="px-bar" style="--a:2.1%;--b:67.4%"></i><i class="px-bar" data-mode="read" style="--a:67.9%;--b:97.2%"></i></span></span>
                     <div class="rv-axis" aria-hidden="true"><span style="--x:0%">14:02 수정</span><span style="--x:67.6%">14:10 인계</span><span style="--x:100%">14:13</span></div></div>
@@ -306,6 +279,38 @@
                 <div class="checks"><span class="hud"><span>검사 <b>2건 통과</b></span><span>14:09:52</span></span><code>pnpm test reopen</code><span class="num">12건 통과</span><span class="num">3.84초</span><code>pnpm run typecheck</code><span></span><span class="num">6.21초</span></div>
               </div>
             </section>
+            <div class="col">
+              <div class="thread"><div class="thread-in" style="gap: var(--space-4)">
+                <article class="msg msg-mine">
+                  <span class="acct-tile me-tile" aria-hidden="true">나</span>
+                  <header class="msg-head"><b>나</b><span class="meta">웹에서 접수 입력 버전 1</span><time>14:02:11</time></header>
+                  <div class="msg-body"><p><span class="mention">코덱스-개발</span> 작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘. 테스트를 통과하면 <span class="mention">클로드-검토</span>에 변경분을 넘겨줘. 병합은 보류해.</p></div>
+                </article>
+                <article class="msg">
+                  <span class="acct-tile" data-mode="write" aria-hidden="true">코</span>
+                  <header class="msg-head"><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><time>14:10:05</time></header>
+                  <dl class="dl"><dt>요약</dt><dd>복원할 때 캐시와 서버 응답을 순번 기준으로 합쳐 같은 메시지를 한 번만 남긴다.</dd><dt>검사</dt><dd>2건 통과 14:09:52</dd></dl>
+                </article>
+                <details class="handoff">
+                  <summary><span class="joint" aria-hidden="true"></span><span class="handoff-route" role="img" aria-label="코덱스-개발에서 클로드-검토로"><b>코덱스-개발</b><span data-icon="handoff" data-size="14"></span><b>클로드-검토</b></span><span>변경 파일 2개</span><time class="meta push">14:10:07 인계</time></summary>
+                </details>
+                <article class="msg">
+                  <span class="acct-tile" data-mode="read" aria-hidden="true">클</span>
+                  <header class="msg-head"><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><time>14:13:40</time></header>
+                  <div class="msg-body"><p>수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
+                  <p class="meta">의견 2건은 검토 영역의 해당 줄에 붙어 있습니다.</p>
+                </article>
+                <section class="approval" aria-label="병합 승인 ap-1842-m">
+                  <div class="ap-head"><span class="wrap"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><b class="t-title-s">병합 승인</b></span><span class="hud"><b>ap-1842-m</b></span></div>
+                  <dl><dt>작업</dt><dd>메시지 중복 수정 작업창의 T-1842<span class="sub">다시 열면 마지막 메시지가 두 번 보이는 문제 수정</span></dd><dt>대상</dt><dd><code>main</code> 버전 <code>h:7f3d2c1</code></dd><dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">이 Mac</span></span></dd><dt>내용</dt><dd>변경 파일 2개 +22 −2<span class="sub">검사 2건 통과, 검토 완료</span></dd><dt>비용</dt><dd>구독 포함<span class="sub">계정 설정: 구독 포함</span></dd><dt>만료</dt><dd class="ap-exp"><time class="num">15:10</time><span class="countdown" aria-label="38분 남음"><span class="num-xl">38<small>분 남음</small></span></span></dd><dt>요청 시각</dt><dd><time class="num">14:13:40</time></dd></dl>
+                  <div class="actions"><button class="btn btn-go"><span data-icon="merge"></span>병합 승인</button><button class="btn">거절</button><button class="btn btn-quiet"><span data-icon="eye"></span>근거 보기</button></div>
+                </section>
+              </div></div>
+              <div class="composer-wrap"><div class="composer">
+                <textarea aria-label="지시 입력" rows="1" placeholder="지시 입력"></textarea>
+                <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
+              </div></div>
+            </div>
           </div>
           <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
         </div>
@@ -317,7 +322,7 @@
 <section class="state" id="s-restore-min" aria-labelledby="h-restore-min">
   <div class="state-head">
     <h2 id="h-restore-min">작업창 복원, 최소 크기와 긴 이름 <span class="size">960×600 · 14:32</span></h2>
-    <p>창 폭이 1100px 이하이면 대화와 검토를 나란히 두지 않고 위쪽 ‘대화 | 검토’ 단추로 번갈아 봅니다. 마지막에 보던 쪽이 검토였으므로 검토가 열린 채 돌아옵니다. 안 보이는 대화 쪽에 병합 승인 판이 있어 ‘대화’ 칸에 ◆ 승인 필요 깃발을 달고, 검토 맨 위 알림 줄로 한 번 더 알립니다. 긴 이름 시험값은 계정 표기 자리(넘긴 계정)와 파일 목록에만 넣었고, 파일 이름은 끝까지 남기고 폴더부터 줄입니다.</p>
+    <p>창 폭이 1100px 이하이면 검토와 대화를 나란히 두지 않고 위쪽 ‘검토 | 대화’ 단추로 번갈아 봅니다. 마지막에 보던 쪽이 검토였으므로 검토가 열린 채 돌아옵니다. 안 보이는 대화 쪽에 병합 승인 판이 있어 ‘대화’ 칸에 ◆ 승인 필요 깃발을 달고, 검토 맨 위 알림 줄로 한 번 더 알립니다. 긴 이름 시험값은 계정 표기 자리(넘긴 계정)와 파일 목록에만 넣었고, 파일 이름은 끝까지 남기고 폴더부터 줄입니다.</p>
   </div>
   <div class="stage" data-scroll>
     <div class="desk desk-min" inert role="img" aria-label="최소 크기 작업창 복원 화면 모형">
@@ -327,7 +332,7 @@
         <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="main">
           <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>사내-결제-정산-백오피스-모노레포-2026</span></div>
-            <span class="seg push" role="group" aria-label="보기"><button aria-pressed="false">대화<span class="seg-flag"><span class="mk mk-act" data-act aria-hidden="true"></span>승인 필요</span></button><button aria-pressed="true">검토</button></span><button class="btn btn-s">검토 창으로 분리</button></div>
+            <span class="seg push" role="group" aria-label="보기"><button aria-pressed="true">검토</button><button aria-pressed="false">대화 <span class="seg-flag"><span class="mk mk-act" data-act aria-hidden="true"></span>승인 필요</span></button></span><button class="btn btn-s">검토 창으로 분리</button></div>
           <section class="rv" data-full aria-label="검토">
             <p class="apline"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span>대화 쪽에 병합 승인 <code class="c">ap-1842-m</code> 판이 있습니다. 만료 15:10</span></p>
             <div class="rv-head">
@@ -362,7 +367,7 @@
 <section class="state" id="s-detach" aria-labelledby="h-detach">
   <div class="state-head">
     <h2 id="h-detach">창 분리 <span class="size">1280×800 + 920×360 · 14:32</span></h2>
-    <p>‘검토 창으로 분리’(<kbd class="kbd">⇧⌘R</kbd>)를 누르면 검토 영역이 따로 창이 되고, 주 창은 검토 칸을 접어 대화와 입력 상자만 보여 줍니다. 검토 창은 파일 목록, 변경분, 의견 3열이고, 제목 막대에 검토 계정과 버전을 늘 적어 둡니다. 지시 입력과 병합 승인은 주 창에만 있어 두 창에서 같은 승인이 겹치지 않습니다. 검토 창 아래 상태 막대는 실행기 상태도 보여 줍니다. 다음 행동은 의견을 읽고 주 창에서 승인하거나 ‘주 창에 붙이기’입니다.</p>
+    <p>‘검토 창으로 분리’(<kbd class="kbd">⇧⌘R</kbd>)를 누르면 검토 영역이 따로 창이 되고, 주 창은 왼쪽 검토 칸을 접고 대화와 입력 상자만 보여 줍니다. 검토 창은 파일 목록, 변경분, 의견 3열이고, 제목 막대에 검토 계정과 버전을 늘 적어 둡니다. 지시 입력과 병합 승인은 주 창에만 있어 두 창에서 같은 승인이 겹치지 않습니다. 검토 창 아래 상태 막대는 실행기 상태도 보여 줍니다. 다음 행동은 의견을 읽고 주 창에서 승인하거나 ‘주 창에 붙이기’입니다.</p>
   </div>
   <div class="stage" data-scroll>
     <div class="desk" inert role="img" aria-label="창 분리 화면 모형">
@@ -513,7 +518,7 @@
 <section class="state" id="s-runner" aria-labelledby="h-runner">
   <div class="state-head">
     <h2 id="h-runner">실행기 상태 <span class="size">1280×800, 메뉴 막대 메뉴 344px, 14:05</span></h2>
-    <p>창이 열려 있으면 아래 상태 막대에 실행기와 계정 상태가 늘 보입니다. 창을 닫았을 때는 메뉴 막대 아이콘에서 같은 내용을 봅니다. B안의 메뉴는 ‘검토’ 묶음을 따로 두어 검토할 변경분이 생기면 바로 검토 창을 엽니다. 14:05에는 아직 검토할 변경분이 없어 검토 영역이 빈 상태 안내를 보여 줍니다.</p>
+    <p>창이 열려 있으면 아래 상태 막대에 실행기와 계정 상태가 늘 보입니다. 창을 닫았을 때는 메뉴 막대 아이콘에서 같은 내용을 봅니다. B안의 메뉴는 ‘검토’ 묶음을 따로 두어 검토할 변경분이 생기면 바로 검토 창을 엽니다. 14:05에는 아직 검토할 변경분이 없어 왼쪽 검토 영역이 빈 상태 안내를 보여 줍니다. 메뉴는 메뉴 막대 아이콘 아래에 열려 오른쪽 대화 열 위에 겹칩니다.</p>
   </div>
   <div class="stage" data-scroll>
     <div class="desk" inert role="img" aria-label="실행기 상태 화면 모형, 실행 중">
@@ -543,6 +548,9 @@
         <div class="main">
           <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div></div>
           <div class="body-row">
+            <section class="rv" data-fold aria-label="검토">
+              <div class="rv-empty"><span class="hud">검토 <b>T-1842-2</b> 시작 전</span><h3>검토할 변경분이 아직 없습니다</h3><p>T-1842-1 수정이 끝나고 검사를 통과하면 변경 파일과 변경분이 여기에 열립니다. 클로드-검토가 읽기 전용으로 검토합니다.</p><div class="actions"><button class="btn btn-s">진행 보기</button></div></div>
+            </section>
             <div class="col">
               <div class="thread"><div class="thread-in">
                 <article class="msg msg-mine">
@@ -562,9 +570,6 @@
                 <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
               </div></div>
             </div>
-            <section class="rv" data-fold aria-label="검토">
-              <div class="rv-empty"><span class="hud">검토 <b>T-1842-2</b> 시작 전</span><h3>검토할 변경분이 아직 없습니다</h3><p>T-1842-1 수정이 끝나고 검사를 통과하면 변경 파일과 변경분이 여기에 열립니다. 클로드-검토가 읽기 전용으로 검토합니다.</p><div class="actions"><button class="btn btn-s">진행 보기</button></div></div>
-            </section>
           </div>
           <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">실행 중 1건</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
         </div>
@@ -633,6 +638,7 @@
           <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div>
             <button class="btn btn-s push">검토 창으로 분리 <kbd class="kbd">⇧⌘R</kbd></button><button class="btn btn-quiet btn-s">계정 찾기 <kbd class="kbd">⌘K</kbd></button></div>
           <div class="body-row">
+            <section class="rv" data-fold aria-label="검토"><div class="rv-empty"><span class="hud">검토</span><h3>검토할 새 변경분이 없습니다</h3><p>T-1850을 실행해 새 버전이 나오면 여기서 검토합니다.</p></div></section>
             <div class="col col-rel">
               <div class="thread thread-toast"><div class="thread-in" style="gap: var(--space-4)">
                 <p class="sysline"><span class="mk mk-end" aria-hidden="true"></span><span><time class="num">15:05:20</time> 작업 사본이 <code class="mono">h:c52e8a9</code>로 바뀌어 병합 승인 <span class="mono">ap-1842-m</span>은 ■ 폐기됨(대상 바뀜)입니다.</span></p>
@@ -656,7 +662,6 @@
                 <div class="composer-bar"><span class="target"><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct" data-compact><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span></span><span class="tag">이 Mac(연결되면 실행)</span><span class="tag">구독 포함</span><span class="push"><kbd class="kbd">⌘↩</kbd><button class="btn btn-primary btn-s">보내기</button></span></div>
               </div></div>
             </div>
-            <section class="rv" data-fold aria-label="검토"><div class="rv-empty"><span class="hud">검토</span><h3>검토할 새 변경분이 없습니다</h3><p>T-1850을 실행해 새 버전이 나오면 여기서 검토합니다.</p></div></section>
           </div>
           <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-end" aria-hidden="true"></span>꺼짐</span><span class="dim">19:05:00부터</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac</span><i class="sb-wire" aria-hidden="true"></i><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>Mac 연결 대기 1건</span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span></span><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>인증 만료</span></span><button class="btn btn-s push"><span data-icon="play"></span>실행기 켜기</button></div>
         </div>
@@ -701,6 +706,7 @@
         <div class="main">
           <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>iaser ~/work/iaser</span></div></div>
           <div class="body-row">
+            <section class="rv" data-fold aria-label="검토"><div class="rv-empty"><span class="hud">검토 <b>T-1842-2</b> 시작 전</span><h3>검토할 변경분이 아직 없습니다</h3></div></section>
             <div class="col"><div class="thread"><div class="thread-in">
               <article class="msg">
                 <span class="acct-tile" data-mode="write" aria-hidden="true">코</span>
@@ -708,7 +714,6 @@
                 <ol class="steps"><li><time>14:03:02</time><span>오류 재현 <code class="c">pnpm test reopen</code> 종료 코드 1</span></li></ol>
               </article>
             </div></div></div>
-            <section class="rv" data-fold aria-label="검토"><div class="rv-empty"><span class="hud">검토 <b>T-1842-2</b> 시작 전</span><h3>검토할 변경분이 아직 없습니다</h3></div></section>
           </div>
           <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">실행 중 1건</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="status"><span class="mk mk-run" aria-hidden="true"></span>실행 중</span></span><i class="sb-wire" aria-hidden="true"></i><span><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
         </div>

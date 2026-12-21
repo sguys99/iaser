@@ -100,6 +100,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .ws-div { flex: none; width: 1px; height: 20px; background: var(--line); }
 .ws-proj { display: flex; align-items: baseline; gap: var(--space-3); min-width: 0; flex: 0 1 auto; white-space: nowrap; }
 .ws-proj b { font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
+.ws-proj .mono-meta { font-family: var(--font-mono); } /* 프로젝트 경로라 계기 글꼴이 아니라 고정폭 */
 .ws-branch { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); }
 .ws-branch .icon { align-self: center; color: var(--text-3); }
 .ws-tabs { display: flex; align-self: stretch; gap: var(--space-1); min-width: 0; border-bottom: 0; }

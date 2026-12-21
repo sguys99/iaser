@@ -155,7 +155,7 @@ legend { padding: 0; margin-bottom: var(--space-1); font-family: var(--font-hud)
 .approval .actions { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
 .approval:not(.approval-lit) .actions > .btn { min-height: var(--h-touch); }
 /* 이 기기에서 할 수 없는 단추는 ui.css .btn[aria-disabled="true"] + 자물쇠. B안 잠긴 판은 단추 줄 아래 ui.css .ap-locked 하나에 이유를 모은다(2026-12-21 D03 잠긴 판 결정).
-   .ap-why·.ap-lock(단추 옆 이유)은 미채택 A·C와 B의 비용 판 근거 보기가 쓴다 */
+   .ap-why·.ap-lock(단추 옆 이유)은 미채택 A·C만 쓴다. B는 두 판 모두 .ap-locked(D03 검토 뒤) */
 .ap-why { display: flex; align-items: center; gap: var(--space-3); }
 .ap-why .btn { flex: none; min-height: var(--h-touch); }
 .ap-why p, .ap-lock { min-width: 0; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); text-wrap: pretty; }

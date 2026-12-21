@@ -292,4 +292,4 @@
 .strip-axis { display: flex; justify-content: space-between; margin-top: var(--space-1); font-family: var(--font-hud); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
 
 /* ── 알림(대기 취소) ── */
-.toast .btn { height: 28px; }
+.toast .btn { height: var(--h-control); }

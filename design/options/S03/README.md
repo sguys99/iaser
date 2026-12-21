@@ -84,17 +84,18 @@ D02에서 사용자가 **B**를 골랐다. D03 결정에 맞춰 **B.html과 공�
 
 - **한쪽 보기(결정 1)**: 컨테이너 폭 1100px 이하에서 검토 면과 대화를 한쪽씩 본다. 좁아질 때는 마지막에 보던 쪽(장면마다 고른 칸)을 연다. 칸 안 둘째 줄에 있던 읽던 위치는 쪽마다 맨 위 한 줄 `.b-pos`(S04 B와 같은 줄)로 옮겼다. 읽던 위치가 없는 장면(빈 화면, 계정·파일 선택, 좌우 분할)과 쪽에는 이 줄을 두지 않았다. ‘계정 2개 연결됨’, ‘입력 중: …’처럼 위치가 아닌 칸 설명은 뺐다. 같은 내용이 그 쪽 화면에 이미 보인다. S03 B 시간선(14:10:09까지, 19:16:20)에는 승인 판이 없어서 ◆ 깃발과 알림 줄을 단 장면은 없다. `#s-narrow` 설명에 규칙만 적었고, 깃발을 단 모습은 S04 B `#s-review` 1024 화면에 있다.
 - **전환 단추(결정 2)**: 본문 위 두 줄 칸 `.b-seg`(아래 2px `--live`)를 지우고, 머리 막대의 작업창 탭 바로 뒤에 체계 `.seg`(묶음 32, 칸 28)를 둔다. 칸 이름은 ‘검토 | 대화’로 고정했다. 좌우 분할만 탭 표시와 같은 ‘왼쪽 | 오른쪽’이다. 범위 CSS에는 ‘1100px 이하에서만 보임’만 남겼다. `label`이 라디오를 감싸게 되어 라디오 id와 `for`는 지웠다.
-- **계기 글꼴(결정 4)**: `options.css`의 `.mono-meta` 재정의(고정폭)를 지워 체계 `.mono-meta`(`--font-hud`)를 쓴다. 작업창 탭 번호 `.tab-id`와 시계 `.ws-clock time`도 `--font-hud`로 바꿨고, 시계 자간 0.02em은 지웠다. 가지·해시 `.ws-branch`, 코드, 경로 `.path`, 단축키는 `--font-mono` 그대로다. 머리 막대의 프로젝트 경로 `~/work/iaser`는 `.mono-meta`라서 이제 `--font-hud`다. 글자가 모두 ASCII라 그려지는 글자는 D2Coding 그대로다.
+- **계기 글꼴(결정 4)**: `options.css`의 `.mono-meta` 재정의(고정폭)를 지워 체계 `.mono-meta`(`--font-hud`)를 쓴다. 작업창 탭 번호 `.tab-id`와 시계 `.ws-clock time`도 `--font-hud`로 바꿨고, 시계 자간 0.02em은 지웠다. 가지·해시 `.ws-branch`, 코드, 경로 `.path`, 단축키는 `--font-mono` 그대로다. 머리 막대의 프로젝트 경로 `~/work/iaser`는 경로라서 `.ws-proj .mono-meta`에 `--font-mono`를 다시 주었다(D03 검토 뒤).
 - **표 밖 값(결정 5)**:
   - 대화 열 지시·결과 본문 14/22 → `--fs-body-s`/`--lh-body-s`
   - ‘두 답이 가리킨 줄’의 계정 타일 16px·글자 10px → 체계 작은 타일 `.acct-tile-s`(20px, 글자 12px). 코드 줄 높이 20 안에 들어간다.
   - 2px 간격 → `--space-half`. `.side-list`, `.menu-list`, `.readout dd.mono-meta`, `.ws .fchip` 위아래 여백이다.
   - 입력 상자 초점 테두리 `--text` → `--text-2`(체계 `.composer:focus-within`과 같은 값)
 - **공유 `options.css`의 영향**: A·C도 `.mono-meta`, 탭 번호, 시계가 `--font-hud`가 되고 초점 테두리가 `--text-2`가 된다. shoot와 A `s-tabs` 1440 어두운, C `s-tabs` 1024 라이트 캡처로만 확인했다.
-- **남은 것**: C.html 안 `<style>`의 2px 간격 두 곳(`.c-list .row`의 row-gap, `.stg-s`의 gap)이 `--space-half`가 생기면서 sloplint FAIL 24a로 잡힌다. 미채택 안이라 고치지 않았다. 범위 CSS의 높이 28·24(`.ws-sess`, `.fchip`, `.ibtn`, 시안 머리 `.opt-switch`·`.opt-theme`)는 D03 체계 밖 값 표에 S03이 없어 그대로 두었다.
+- **남은 것**: C.html 안 `<style>`의 2px 간격 두 곳(`.c-list .row`의 row-gap, `.stg-s`의 gap)은 이후 `--space-half`로 바뀌어 sloplint FAIL이 남지 않는다. 범위 CSS의 높이 28·24 중 `.ws-sess`·`.fchip`(칩)과 `.ibtn`(칩 안 지우기 단추)은 D03 검토 뒤 DESIGN.md 체계 밖 값 표에 예외로 올렸다(칩은 누를 수 없는 표기, 칩 안 단추는 칩 높이를 따름). 시안 머리 `.opt-switch`·`.opt-theme`는 비교본 도구라 그대로다.
+- **D03 검토 반영(2026-12-21)**: 프로젝트 경로를 `--font-mono`로 되돌렸다(위 계기 글꼴 항목). 전환 단추의 고른 칸은 체계 `.seg`에 안쪽 1px `--control`이 더해져 바뀌었다. 대화 위치(오른쪽)와 칸 순서(‘검토 | 대화’)는 사용자에게 묻는 중이라 그대로 두었다.
 - **D03 검사**:
   - `shoot.cjs` 1440·1024 × 어두운·`?theme=light`: A·B·C 12회 모두 ‘문제 없음’, 종료 코드 0
-  - `sloplint --scope app`: A·B FAIL 0(WARN 1건은 `ui.css` `.num-l` 숫자 폭, 체계 파일). C는 위 2px 두 곳으로 FAIL 2
+  - `sloplint --scope app`: D03 검토 뒤 다시 재니 A·B·C 모두 FAIL 0이다. 처음 잰 C FAIL 2(위 2px 두 곳)와 B WARN 1(`ui.css` 숫자 폭)은 남지 않는다. C에는 WARN F7 1건이 있다
   - `impeccable detect --no-advisory design/options/S03`: 0건, 종료 코드 0
   - 같은 id 0건, B의 `aria-controls`·`aria-labelledby`·`for` 대상 누락 0건, `git diff --check` 통과
   - 눈으로 본 장면: B `s-narrow` 1440 두 테마, B `s-compare` 1440 어두운, B `s-pick`·`s-cancel` 1440 라이트, B `s-cancel`·`s-ask` 1024 어두운, B `s-tabs`·`s-split` 1024 라이트. 계기 줄 안에서 한글은 본문 글꼴, 숫자·영문은 D2Coding으로 나뉘는지, 전환 단추 자리와 고른 칸, 읽던 위치 줄, 가리킨 줄의 20px 타일, 초점 테두리를 봤다. 좌우 분할 1024는 처음에 칸 이름을 ‘새 작업창 | 메시지 중복 수정’으로 두었다가 탭 이름이 ‘원인 …’까지 줄어들어 ‘왼쪽 | 오른쪽’으로 바꿨다.
