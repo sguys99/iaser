@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>S03 웹 작업창 B안 분할 검토</title>
-<meta name="description" content="iaser D02 S03 웹 작업창 B안. 가운데는 실행 추적과 변경분·비교를 읽는 검토 면, 오른쪽은 대화와 입력 상자다. 폭 1100px 이하에서는 둘을 한쪽씩 본다.">
+<meta name="description" content="iaser D02 S03 웹 작업창 B안. 왼쪽은 실행 추적과 변경분·비교를 읽는 검토 면, 오른쪽은 대화와 입력 상자다. 폭 1100px 이하에서는 둘을 한쪽씩 본다.">
 <script src="../../system/theme.js"></script>
 <link rel="stylesheet" href="../../system/tokens.css">
 <link rel="stylesheet" href="../../system/ui.css">
 <link rel="stylesheet" href="options.css">
 <style>
   /* Hallmark · checked form: Floor rules only (sloplint --scope app), not a Hallmark build, no dealt theme · world pinned by DESIGN.md v2 and design/directions/D2 */
-  /* B안: D2 기준 장면의 배치. 가운데 검토 면(작업 머리 → 실행 추적 → 패널) + 오른쪽 대화 열 400(대화 → 입력 상자) + 바닥 연결 사슬. */
+  /* B안: D2 기준 장면의 배치. 왼쪽 검토 면(작업 머리 → 실행 추적 → 패널) + 오른쪽 대화 열 400(대화 → 입력 상자) + 바닥 연결 사슬. */
   .b-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--w-panel); }
   .b-body[data-split] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .b-main { display: grid; align-content: start; gap: var(--space-4); min-width: 0; padding: var(--space-5) var(--space-5) var(--space-6); }
@@ -73,7 +73,7 @@
     <nav class="opt-switch" aria-label="같은 범위의 다른 안"><a href="A.html">A안</a><a href="B.html" aria-current="page">B안</a><a href="C.html">C안</a></nav>
     <nav class="opt-theme" aria-label="테마"><a href="?" data-t="dark">어두운</a><a href="?theme=light" data-t="light">라이트</a></nav>
   </div>
-  <p class="opt-sum">가운데는 읽는 자리, 오른쪽은 쓰는 자리입니다. 가운데 검토 면에 실행 추적과 변경분·검토 의견·답 비교가 열리고, 오른쪽 대화 열 맨 아래 입력 상자로 지시합니다. 계정과 파일도 가운데 표에서 고릅니다. 폭 1100px 이하(1024 등)에서는 머리 막대의 분할 단추로 한쪽씩 보고, 마지막에 보던 쪽을 엽니다. 쪽마다 읽던 위치를 남깁니다.</p>
+  <p class="opt-sum">왼쪽은 읽는 자리, 오른쪽은 쓰는 자리입니다. 왼쪽 검토 면에 실행 추적과 변경분·검토 의견·답 비교가 열리고, 오른쪽 대화 열 맨 아래 입력 상자로 지시합니다. 계정과 파일도 왼쪽 표에서 고릅니다. 폭 1100px 이하(1024 등)에서는 머리 막대의 분할 단추로 한쪽씩 보고, 마지막에 보던 쪽을 엽니다. 쪽마다 읽던 위치를 남깁니다.</p>
   <nav class="opt-states" aria-label="상태로 이동"><a href="#s-empty">빈 화면</a><a href="#s-pick">계정·파일 선택</a><a href="#s-tabs">탭과 창 분리</a><a href="#s-split">좌우 분할</a><a href="#s-compare">병렬 비교</a><a href="#s-ask">선택 답변 재질문</a><a href="#s-narrow">1024에서 접힘</a><a href="#s-cancel">대기 취소 직후</a></nav>
 </header>
 
@@ -81,7 +81,7 @@
 
 <!-- 1. 빈 화면 (시간선 밖: 처음 연 작업창) -->
 <section class="frame" id="s-empty" aria-labelledby="s-empty-h">
-  <div class="frame-head"><h2 id="s-empty-h">빈 화면</h2><p>처음 연 작업창입니다. 가운데에 부를 수 있는 계정이 표로 열려 있고, 실행 추적은 꺼진 화면으로 기다립니다. 변경분과 검토 의견 탭은 인계가 생길 때까지 비활성입니다.</p></div>
+  <div class="frame-head"><h2 id="s-empty-h">빈 화면</h2><p>처음 연 작업창입니다. 왼쪽 검토 면에 부를 수 있는 계정이 표로 열려 있고, 실행 추적은 꺼진 화면으로 기다립니다. 변경분과 검토 의견 탭은 인계가 생길 때까지 비활성입니다.</p></div>
   <div class="ws">
     <header class="ws-top">
       <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
@@ -97,7 +97,7 @@
           <figcaption class="trace-head"><p class="hud hud-row" id="s-empty-tr"><b>실행 추적</b><span>지시 없음</span></p></figcaption>
           <div class="trace-screen"><div class="trace-empty"><p>지시를 보내면 접수, 수정, 인계, 검토가 이 화면의 시간축에 한 줄씩 쌓입니다.</p></div></div>
         </figure>
-        <section class="pnl" aria-label="가운데 패널: 계정과 파일">
+        <section class="pnl" aria-label="검토 면: 계정과 파일">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-empty-t10" aria-controls="s-empty-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-empty-t11" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-empty-t12" aria-controls="s-empty-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div></div>
           <div class="pnl-strip"><span class="t-2">변경분과 검토 의견은 인계가 끝나면 이 패널에 나란히 열립니다.</span></div>
           <div class="pnl-bd" role="tabpanel" id="s-empty-p1" aria-labelledby="s-empty-t10">
@@ -120,7 +120,7 @@
       </div>
       <section class="b-rail" aria-label="대화">
         <p class="hud hud-row"><b>대화</b><span>새 작업창</span></p>
-        <p class="b-empty">이 작업창은 <b>iaser</b> 프로젝트에서 실행합니다. 가운데 표에서 계정을 고르거나 입력 상자에 @를 쓰세요.</p>
+        <p class="b-empty">이 작업창은 <b>iaser</b> 프로젝트에서 실행합니다. 계정 표에서 계정을 고르거나 입력 상자에 @를 쓰세요.</p>
         <div class="b-compose">
           <div class="composer">
             <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">지시를 쓰세요</div>
@@ -141,7 +141,7 @@
 
 <!-- 2. 계정·파일 선택 (시간선 밖: 첫 지시를 쓰는 중) -->
 <section class="frame" id="s-pick" aria-labelledby="s-pick-h">
-  <div class="frame-head"><h2 id="s-pick-h">계정·파일 선택</h2><p>가운데 검색란에 ‘클’을 쓰면 표가 좁혀지고, 모드·실행 위치·과금 열을 보며 고릅니다. 파일도 같은 패널에서 검색해 붙입니다. 고른 결과는 오른쪽 입력 상자 아래 ‘수정’·‘검토’ 줄로 바로 붙습니다.</p></div>
+  <div class="frame-head"><h2 id="s-pick-h">계정·파일 선택</h2><p>왼쪽 검색란에 ‘클’을 쓰면 표가 좁혀지고, 모드·실행 위치·과금 열을 보며 고릅니다. 파일도 같은 패널에서 검색해 붙입니다. 고른 결과는 오른쪽 입력 상자 아래 ‘수정’·‘검토’ 줄로 바로 붙습니다.</p></div>
   <div class="ws">
     <header class="ws-top">
       <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
@@ -153,7 +153,7 @@
     <div class="ws-body b-body" role="tabpanel" id="s-pick-p0" aria-labelledby="s-pick-t00">
       <div class="b-main">
         <div class="task-hd"><div class="task-title"><h3>새 작업창</h3></div><p class="task-sub t-small">첫 지시를 쓰는 중입니다.</p></div>
-        <section class="pnl" aria-label="가운데 패널: 계정과 파일">
+        <section class="pnl" aria-label="검토 면: 계정과 파일">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-pick-t10" aria-controls="s-pick-p1" aria-selected="true" type="button">계정과 파일</button><button class="tab" role="tab" id="s-pick-t11" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">변경분</button><button class="tab" role="tab" id="s-pick-t12" aria-controls="s-pick-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button></div></div>
           <div class="pnl-bd" role="tabpanel" id="s-pick-p1" aria-labelledby="s-pick-t10">
             <div class="sec">
@@ -245,7 +245,7 @@
             <div class="trace-over" aria-hidden="true"><i class="trace-link" style="--x:81.167%;--t:72px;--h:54px"></i><i class="trace-now" style="--x:81.5%"><span>지금 14:10:09</span></i></div>
           </div>
         </figure>
-        <section class="pnl" aria-label="가운데 패널: 변경분">
+        <section class="pnl" aria-label="검토 면: 변경분">
           <div class="pnl-hd">
             <div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-tabs-t10" aria-controls="s-tabs-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-tabs-t11" aria-controls="s-tabs-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-tabs-t12" aria-controls="s-tabs-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-tabs-t13" aria-controls="s-tabs-p1" aria-selected="false" type="button">전달본</button></div>
             <div class="pnl-end"><details><summary class="btn btn-quiet"><span data-icon="open" data-size="14"></span>창으로 분리</summary>
@@ -297,7 +297,7 @@
 
 <!-- 4. 좌우 분할 (14:10:09) -->
 <section class="frame" id="s-split" aria-labelledby="s-split-h">
-  <div class="frame-head"><h2 id="s-split-h">좌우 분할</h2><p>가운데 검토 면 자리에 다른 작업창을 엽니다. 면 머리에서 ‘검토’와 ‘작업창’ 중 무엇을 둘지 고르고, 분할하면 두 자리가 같은 폭이 됩니다. 두 작업창은 입력 상자와 대상 계정을 따로 가집니다.</p></div>
+  <div class="frame-head"><h2 id="s-split-h">좌우 분할</h2><p>왼쪽 검토 면 자리에 다른 작업창을 엽니다. 면 머리에서 ‘검토’와 ‘작업창’ 중 무엇을 둘지 고르고, 분할하면 두 자리가 같은 폭이 됩니다. 두 작업창은 입력 상자와 대상 계정을 따로 가집니다.</p></div>
   <div class="ws">
     <header class="ws-top">
       <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
@@ -352,7 +352,7 @@
 
 <!-- 5. 병렬 비교 (13:59, 작업창 w2. w1에는 아직 작업이 없다: T-1842 접수는 14:02:11) -->
 <section class="frame" id="s-compare" aria-labelledby="s-compare-h">
-  <div class="frame-head"><h2 id="s-compare-h">병렬 비교</h2><p>13:59, 같은 질문을 두 계정에 보냈습니다. 대화에는 질문과 답의 상태만 남고, 두 답은 가운데 ‘비교’ 탭에 나란히 열립니다. 두 답이 가리킨 줄을 아래에 함께 엽니다. 이번 질문은 두 계정 모두 읽기 전용으로 실행했습니다.</p></div>
+  <div class="frame-head"><h2 id="s-compare-h">병렬 비교</h2><p>13:59, 같은 질문을 두 계정에 보냈습니다. 대화에는 질문과 답의 상태만 남고, 두 답은 검토 면의 ‘비교’ 탭에 나란히 열립니다. 두 답이 가리킨 줄을 아래에 함께 엽니다. 이번 질문은 두 계정 모두 읽기 전용으로 실행했습니다.</p></div>
   <div class="ws">
     <header class="ws-top">
       <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
@@ -364,7 +364,7 @@
     <div class="ws-body b-body" role="tabpanel" id="s-compare-p0" aria-labelledby="s-compare-t01">
       <div class="b-main">
         <div class="task-hd"><p class="hud hud-row"><b>작업창 w2</b><span>같은 질문</span><span>계정 2개</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><div class="task-title"><h3>원인 비교</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div></div>
-        <section class="pnl" aria-label="가운데 패널: 비교">
+        <section class="pnl" aria-label="검토 면: 비교">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-compare-t10" aria-controls="s-compare-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-compare-t11" aria-controls="s-compare-p1" aria-selected="false" type="button">계정과 파일</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button"><span data-icon="open" data-size="14"></span>창으로 분리</button></div></div>
           <div class="pnl-strip"><span class="t-2">같은 질문, 13:59</span><span class="tag tag-read">둘 다 읽기 전용</span><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div>
           <div class="pnl-bd" role="tabpanel" id="s-compare-p1" aria-labelledby="s-compare-t10">
@@ -396,12 +396,12 @@
             <li><span class="mk mk-done" aria-hidden="true"></span><span><b>코덱스-개발</b> 답변 완료</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
             <li><span class="mk mk-done" aria-hidden="true"></span><span><b>클로드-검토</b> 답변 완료</span><time class="mono-meta" datetime="2026-12-18T13:59+09:00">13:59</time></li>
           </ul>
-          <p class="note">두 답은 가운데 ‘비교’ 탭에 열려 있습니다.</p>
+          <p class="note">두 답은 ‘비교’ 탭에 열려 있습니다.</p>
         </div>
         <div class="b-compose">
           <div class="composer">
             <div class="ce ce-ph" role="textbox" aria-multiline="true" aria-label="지시" tabindex="0">@계정 이름 다음에 이어서 물으세요</div>
-            <div class="compose-meta"><span class="scope-line t-3">가운데에서 답을 고르면 그 답만 넘깁니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
+            <div class="compose-meta"><span class="scope-line t-3">비교 탭에서 답을 고르면 그 답만 넘깁니다</span><button class="btn btn-primary" type="button" aria-disabled="true">보내기 <span class="kbd">⌘↩</span></button></div>
           </div>
         </div>
       </section>
@@ -418,7 +418,7 @@
 
 <!-- 6. 선택 답변 재질문 (13:59, 작업창 w2) -->
 <section class="frame" id="s-ask" aria-labelledby="s-ask-h">
-  <div class="frame-head"><h2 id="s-ask-h">선택 답변 재질문</h2><p>13:59, 가운데에서 클로드-검토의 답을 고르면 오른쪽 입력 상자에 인용으로 붙습니다. 대상 계정과 넘기는 범위는 입력 상자 아래에서 확인합니다.</p></div>
+  <div class="frame-head"><h2 id="s-ask-h">선택 답변 재질문</h2><p>13:59, 비교 탭에서 클로드-검토의 답을 고르면 오른쪽 입력 상자에 인용으로 붙습니다. 대상 계정과 넘기는 범위는 입력 상자 아래에서 확인합니다.</p></div>
   <div class="ws">
     <header class="ws-top">
       <span class="logo" data-logo="horizontal" data-size="20"></span><span class="ws-div" aria-hidden="true"></span>
@@ -431,7 +431,7 @@
       <div class="b-main">
         <p class="b-pos t-small">읽던 위치: 비교, 고른 답 클로드-검토</p>
         <div class="task-hd"><p class="hud hud-row"><b>작업창 w2</b><span>같은 질문</span><span>계정 2개</span><time datetime="2026-12-18T13:59+09:00">13:59</time></p><div class="task-title"><h3>원인 비교</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>둘 다 완료</span></div></div>
-        <section class="pnl" aria-label="가운데 패널: 비교">
+        <section class="pnl" aria-label="검토 면: 비교">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-ask-t10" aria-controls="s-ask-p1" aria-selected="true" type="button">비교</button><button class="tab" role="tab" id="s-ask-t11" aria-controls="s-ask-p1" aria-selected="false" type="button">계정과 파일</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button">고르기 취소 <span class="kbd">Esc</span></button></div></div>
           <div class="pnl-strip"><span class="t-2">답변 2개 중 1개 고름</span></div>
           <div class="pnl-bd" role="tabpanel" id="s-ask-p1" aria-labelledby="s-ask-t10">
@@ -494,7 +494,7 @@
       <div class="b-main">
         <p class="b-pos t-small">읽던 위치: 변경분, restoreMessages.ts 15행</p>
         <div class="task-hd"><p class="hud hud-row"><b>T-1842</b><span>작업창 w1</span><span>입력 버전 1</span></p><div class="task-title"><h3>메시지 중복 수정</h3><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span></div></div>
-        <section class="pnl" aria-label="가운데 패널: 변경분">
+        <section class="pnl" aria-label="검토 면: 변경분">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-narrow-t10" aria-controls="s-narrow-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-narrow-t11" aria-controls="s-narrow-p1" aria-selected="false" type="button">검토 의견</button><button class="tab" role="tab" id="s-narrow-t12" aria-controls="s-narrow-p1" aria-selected="false" type="button">검사 기록</button><button class="tab" role="tab" id="s-narrow-t13" aria-controls="s-narrow-p1" aria-selected="false" type="button">전달본</button></div><div class="pnl-end"><button class="btn btn-quiet" type="button"><span data-icon="open" data-size="14"></span>창으로 분리</button></div></div>
           <div class="pnl-strip"><span class="t-3">검토 계정</span><span class="acct" data-compact><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span></span><code class="inl">h:7f3d2c1</code><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><button class="btn push" type="button" aria-label="T-1842-2 대기 취소">대기 취소</button></div>
           <div class="pnl-bd" role="tabpanel" id="s-narrow-p1" aria-labelledby="s-narrow-t10">
@@ -557,7 +557,7 @@
             <div class="trace-over" aria-hidden="true"><i class="trace-now" style="--x:88.095%"><span>지금 19:16:20</span></i></div>
           </div>
         </figure>
-        <section class="pnl" aria-label="가운데 패널: T-1851">
+        <section class="pnl" aria-label="검토 면: T-1851">
           <div class="pnl-hd"><div class="tabs" role="tablist" aria-label="패널 탭"><button class="tab" role="tab" id="s-cancel-t10" aria-controls="s-cancel-p1" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" id="s-cancel-t11" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검토 의견</button><button class="tab" role="tab" id="s-cancel-t12" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">검사 기록</button><button class="tab" role="tab" id="s-cancel-t13" aria-controls="s-cancel-p1" aria-selected="false" aria-disabled="true" type="button">전달본</button></div></div>
           <div class="pnl-strip"><span class="t-3">수정 계정</span><span class="acct" data-compact><span class="acct-tile acct-tile-s" data-mode="write" aria-hidden="true">코</span><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span></span><span class="mono-meta">T-1851</span><span class="status"><span class="mk mk-end" aria-hidden="true"></span>취소됨</span><time class="mono-meta" datetime="2026-12-18T19:16:20+09:00" title="19:16:20">19:16</time></div>
           <div class="pnl-bd" role="tabpanel" id="s-cancel-p1" aria-labelledby="s-cancel-t10"><p class="note">실행하기 전에 취소해 변경분과 검사 기록이 없습니다.</p></div>

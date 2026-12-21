@@ -34,7 +34,7 @@
 .side-acct .row-meta { white-space: normal; }
 
 .at { font-weight: var(--fw-bold); white-space: nowrap; }
-code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: var(--radius-s); font-size: 0.875em; }
+code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: var(--radius-s); font-size: max(var(--fs-meta), 0.875em); } /* 13px 글 안에서도 12px 아래로 내려가지 않게 */
 
 /* 작업 기록: 시각, 표식, 한 줄 */
 .log { display: grid; border-top: var(--line-w) solid var(--line); }
@@ -210,10 +210,12 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 /* 알림: 입력 상자 위에 둔다(범위 공통 규칙 1: 입력 상자·대상 줄·보내기를 가리지 않는다) */
 .toast-slot { display: grid; justify-items: start; }
 
+/* 바닥 연결 사슬은 한 줄(nowrap)이라 보조 글까지 다 쓰면 컨테이너 약 1197px이 필요하다. 1240 이하에서 보조 글을 접는다(여유 약 40px) */
+@container (max-width: 1240px) { .ws-bot .sb-dim { display: none; } }
+
 /* 좁은 화면(컨테이너 1100 이하) 공통: 경로·가지·세션 설명과 사슬의 보조 글을 접는다 */
 @container (max-width: 1100px) {
   .ws-proj .mono-meta, .ws-branch, .ws-sess-more, .ws-clock .hud { display: none; }
-  .ws-bot .sb-dim { display: none; }
   .list-btn { display: inline-flex; }
   .cmp { grid-template-columns: minmax(0, 1fr); }
   .ans + .ans { padding-left: 0; border-left: 0; border-top: var(--line-w) solid var(--line); }

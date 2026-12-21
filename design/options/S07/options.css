@@ -78,6 +78,7 @@
 .wtitle { display: grid; min-width: 0; }
 .wtitle b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-ui); line-height: 18px; font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
 .wtitle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-hud); font-size: var(--fs-meta); line-height: 16px; color: var(--text-3); }
+.wtitle .mono { font-family: var(--font-mono); font-size: inherit; }  /* 경로는 계기 글꼴 아닌 고정폭(DESIGN.md 글자) */
 .win:not([data-front]) .wtitle b { color: var(--text-2); }
 .push { margin-left: auto; }
 .btn-s { height: var(--h-control); padding: 0 var(--space-2); font-size: var(--fs-small); gap: var(--space-1); }
