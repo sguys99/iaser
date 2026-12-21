@@ -23,14 +23,13 @@
 .frame-head h2 { font-size: var(--fs-title); line-height: var(--lh-title); letter-spacing: -0.01em; }
 .frame-head p { max-width: 72ch; color: var(--text-2); }
 
-.mono-meta { font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pane-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; }
 .pane-title h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); min-width: 0; }
 
 /* 왼쪽 목록 */
 .side-sec { display: grid; gap: var(--space-1); }
 .side-h { padding: 0 var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-medium); color: var(--text-3); }
-.side-list { display: grid; gap: 2px; }
+.side-list { display: grid; gap: var(--space-half); }
 .side-acct { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); }
 .side-acct .row-meta { white-space: normal; }
 
@@ -50,7 +49,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 /* 떠 있는 선택 목록(계정·파일 검색) */
 .menu { display: grid; width: min(100%, 560px); padding: var(--space-1); background: var(--surface); border-radius: var(--radius-l); box-shadow: var(--shadow-float); }
 .menu-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
-.menu-list { display: grid; gap: 2px; }
+.menu-list { display: grid; gap: var(--space-half); }
 .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); min-height: 40px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); cursor: pointer; }
 .pick:hover { background: var(--raised); }
 .pick[aria-selected="true"], .pick[data-hi] { background: var(--raised); }
@@ -62,7 +61,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 /* 입력 상자 보조: 붙인 파일, 정적 입력 글 */
 .ce { min-height: calc(var(--lh-body) * 2); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text); }
 .ce:focus-visible { outline: none; }
-.composer:has(.ce:focus-visible), .composer.is-focus { border-color: var(--text); outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
+.composer:has(.ce:focus-visible), .composer.is-focus { border-color: var(--text-2); outline: var(--focus-w) solid var(--focus); outline-offset: 2px; }
 .ce .caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: var(--text); }
 .ce-ph { color: var(--text-3); }
 .fchip { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; max-width: 100%; height: 28px; padding: 0 var(--space-1) 0 var(--space-2); background: var(--bg); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); }
@@ -106,14 +105,14 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 .ws-tabs { display: flex; align-self: stretch; gap: var(--space-1); min-width: 0; border-bottom: 0; }
 .ws-tabs .tab { height: auto; min-width: 0; margin-bottom: -1px; font-size: var(--fs-small); }
 .ws-tabs .tab .truncate { max-width: 180px; }
-.tab-id { font-family: var(--font-mono); font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--text-3); }
+.tab-id { font-family: var(--font-hud); font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--text-3); }
 .tab .tag { height: 18px; }
 .ws-end { display: flex; align-items: center; gap: var(--space-4); margin-left: auto; flex: none; }
 .ws-sess { display: inline-flex; align-items: center; gap: var(--space-2); height: 28px; padding: 0 var(--space-3); border: var(--line-w) solid var(--line); border-radius: var(--radius-m); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-2); white-space: nowrap; }
 .ws-sess > .icon { color: var(--text); }
 .ws-sess-more { padding-left: var(--space-2); border-left: var(--line-w) solid var(--line); }
 .ws-clock { display: flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; }
-.ws-clock time { font-family: var(--font-mono); font-size: var(--fs-ui); line-height: var(--lh-ui); letter-spacing: 0.02em; color: var(--text); }
+.ws-clock time { font-family: var(--font-hud); font-size: var(--fs-ui); line-height: var(--lh-ui); color: var(--text); }
 .list-btn { display: none; }
 
 /* 연결 사슬: 이 Mac 실행기 ─ 계정 ─ 계정 … 휴대폰. 로그인 식별자는 넣지 않는다(범위 공통 규칙 6) */
@@ -196,7 +195,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 
 /* 실행 추적 보조(ui.css .trace에 더함) */
 .trace-head .hud-row { align-self: start; }
-.readout dd.mono-meta { margin-top: 2px; }
+.readout dd.mono-meta { margin-top: var(--space-half); }
 /* 대기 구간: 켜진 화소보다 흐린 화소(쓰기·읽기 막대와 다르고, 승인 대기의 시트론과도 다르다) */
 .px-queue { position: absolute; top: 0; bottom: 0; left: var(--a); width: calc(var(--b) - var(--a)); background: var(--hollow); }
 /* 종결 표시: 멈춤·종결 표식(■)과 같은 정사각 */
@@ -222,7 +221,7 @@ code.inl { padding: 0 var(--space-1); background: var(--raised); border-radius: 
 
 /* 붙인 파일 칩: 좁은 입력 상자에서는 폴더를 먼저 줄이고, 그래도 넘치면 파일 이름을 줄바꿈한다(이름은 자르지 않는다) */
 .ws .chips { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
-.ws .fchip { height: auto; min-height: 28px; padding-block: 2px; }
+.ws .fchip { height: auto; min-height: 28px; padding-block: var(--space-half); }
 .ws .fchip .path-file { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 
 /* 상태가 아직 없는 행: 표식 자리만 비운다(맨 .mk는 ■ 멈춤·종결과 같아 보이므로 쓰지 않는다) */

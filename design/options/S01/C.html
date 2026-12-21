@@ -13,10 +13,10 @@
 /* C안: 처음 연결은 4단계 화소 막대, 등록한 뒤에는 브라우저 → 서버 → Mac 실행기 → 계정의 연결 사슬(계기)로 본다 */
 /* 처음 연결 단계 막대: 셸 위라 단색 선분. 끝난 단계만 채우고, 지금 단계는 ◐ 표식과 굵기로만 표시한다 */
 .prog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); width: 100%; }
-.prog > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px var(--space-2); padding-top: var(--space-3); border-top: 2px solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
+.prog > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: var(--space-half) var(--space-2); padding-top: var(--space-3); border-top: 2px solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
 .prog > li[data-s="done"] { border-top-color: var(--text-3); }
 .prog > li[aria-current="step"] { color: var(--text); font-weight: var(--fw-bold); }
-.prog .sub { grid-column: 2; font-family: var(--font-mono); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); font-weight: var(--fw-regular); }
+.prog .sub { grid-column: 2; font-family: var(--font-hud); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); font-weight: var(--fw-regular); }
 .c-auth { display: grid; justify-items: center; align-content: start; gap: var(--space-12); min-height: 720px; padding: var(--space-6) var(--space-8) var(--space-12); }
 .c-auth-top { display: grid; grid-template-columns: auto minmax(0, 560px); align-items: end; justify-content: space-between; gap: var(--space-4) var(--space-10); width: min(100%, 960px); padding-bottom: var(--space-5); border-bottom: var(--line-w) solid var(--line); }
 .c-auth-brand { display: grid; gap: var(--space-2); }
@@ -26,7 +26,7 @@
 
 /* 세로 단계: 단계 사이 단색 선은 지금 단계까지만 진하게 */
 .vsteps { display: grid; align-content: start; }
-.vsteps > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: 2px var(--space-3); padding: var(--space-2) 0 var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); }
+.vsteps > li { position: relative; display: grid; grid-template-columns: 12px minmax(0, 1fr); align-items: center; gap: var(--space-half) var(--space-3); padding: var(--space-2) 0 var(--space-3); font-size: var(--fs-small); line-height: var(--lh-small); }
 .vsteps > li::before, .vsteps > li::after { content: ""; position: absolute; left: 5px; width: 2px; background: var(--line); }
 .vsteps > li::before { top: 0; height: var(--space-2); }
 .vsteps > li::after { top: var(--space-6); bottom: 0; }
@@ -48,7 +48,7 @@
 .ci-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4) var(--space-8); padding-bottom: var(--space-4); border-bottom: var(--line-w) solid var(--line); }
 .ci-id { display: grid; gap: var(--space-2); min-width: 0; }
 .ci-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
-.chain-inst .readout dd + dd { font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+.chain-inst .readout dd + dd { font-family: var(--font-hud); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
 .chain { --rail: 64px; --tx: 16px; --sx: 32px; --ny: 24px; position: relative; display: grid; }
 .chain::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--rail); border-radius: var(--radius-m); background-color: var(--bg); background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.2px); background-size: 8px 8px; box-shadow: inset 0 0 0 1px var(--line); }
 .chain > li { position: relative; display: grid; grid-template-columns: var(--rail) minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: start; gap: var(--space-2) var(--space-4); min-height: 48px; padding: var(--space-3) var(--space-3) var(--space-3) 0;
@@ -66,7 +66,7 @@
 .chain > .sub > .node { margin-left: var(--sx); }
 .chain > .sub > .node::before { content: ""; position: absolute; top: calc(50% - 2px); right: 100%; width: calc(var(--sx) - var(--tx)); height: 4px; background: var(--text-2); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
 .chain > .sub[data-stub="off"] > .node::before { background: var(--px-off); }
-.chain .who { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.chain .who { display: grid; justify-items: start; gap: var(--space-half); min-width: 0; }
 .chain .who b { font-weight: var(--fw-bold); }
 .chain .who .t-3 { font-size: var(--fs-small); line-height: var(--lh-small); }
 .chain .state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: 24px; font-size: var(--fs-small); }
@@ -82,7 +82,7 @@
 .c-col h4 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
 .impact { display: grid; border-top: var(--line-w) solid var(--line); }
 .impact > li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
-.impact > li > .icon { margin-top: 2px; color: var(--text-3); }
+.impact > li > .icon { margin-top: var(--space-half); color: var(--text-3); }
 
 @container (max-width: 1199px) {
   .c-app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

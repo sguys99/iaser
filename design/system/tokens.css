@@ -21,6 +21,24 @@
   font-display: swap;
   src: url("https://cdn.jsdelivr.net/npm/d2coding@1.3.2/fonts/d2coding-bold-full.woff2") format("woff2");
 }
+/* 계기 글꼴(--font-hud)용: 같은 파일에서 영문·숫자·기호만 받고 한글은 본문 글꼴로 넘긴다(2026-12-21 사용자 결정, D03 결정 8).
+   공백(U+0020, U+00A0, U+2000~200F)은 빼서 낱말 사이를 본문과 같은 폭으로 둔다. 계기 안 글은 공백으로 열을 맞추지 않는다(터미널·코드는 --font-mono) */
+@font-face {
+  font-family: "D2Coding HUD";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/d2coding@1.3.2/fonts/d2coding-full.woff2") format("woff2");
+  unicode-range: U+0021-007E, U+00A1-024F, U+2010-2BFF;
+}
+@font-face {
+  font-family: "D2Coding HUD";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/d2coding@1.3.2/fonts/d2coding-bold-full.woff2") format("woff2");
+  unicode-range: U+0021-007E, U+00A1-024F, U+2010-2BFF;
+}
 
 :root {
   /* ① 브랜드 고정값 */
@@ -90,18 +108,21 @@
 
   /* ④ 글꼴 */
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  --font-mono: "D2Coding", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-mono: "D2Coding", ui-monospace, "SF Mono", Menlo, Consolas, monospace; /* 코드·경로·명령·터미널. 한글도 두 칸 */
+  --font-hud: "D2Coding HUD", var(--font-sans); /* 계기 라벨·숫자: 숫자·영문·기호는 D2Coding, 한글과 공백은 본문 글꼴 */
 
   /* 글자 크기/행간 (고정 px, 화면 폭에 따라 바꾸지 않는다) */
   --fs-meta: 12px;     --lh-meta: 16px;
   --fs-small: 13px;    --lh-small: 20px;
   --fs-ui: 14px;       --lh-ui: 20px;
+  --fs-body-s: 14px;   --lh-body-s: 22px; /* 좁은 열의 읽는 글(대화·메일 본문) */
   --fs-body: 16px;     --lh-body: 26px;
   --fs-title-s: 17px;  --lh-title-s: 24px;
   --fs-title: 26px;    --lh-title: 32px;
   --fs-display: 36px;  --lh-display: 40px;
   --fs-code: 12.5px;   --lh-code: 20px;
-  --fs-hud: 12px;      --lh-hud: 16px;   --ls-hud: 0.03em; /* 고정폭 계기 라벨 */
+  --fs-hud: 12px;      --lh-hud: 16px;   --ls-hud: 0; /* 계기 라벨. 한글이 본문 글꼴이 되어 0.03em을 뺐다(.mono-meta·.t-meta와 같은 0) */
+  --fs-num-s: 24px;    --lh-num-s: 28px; /* 셸 안 계기 막대의 값(검토 계기, 좁은 승인 판의 남은 시간) */
   --fs-num: 36px;      --lh-num: 36px;   /* 큰 고정폭 숫자(데스크톱) */
   --fs-num-l: 44px;    --lh-num-l: 40px; /* 큰 고정폭 숫자(휴대폰 남은 시간) */
   --fw-regular: 400;
@@ -109,7 +130,8 @@
   --fw-bold: 600;
   --fw-heavy: 700;
 
-  /* 간격: 4px 단위 */
+  /* 간격: 4px 단위. 2px(half)는 이름과 보조 줄 사이, 촘촘한 목록·분할 단추 안에만 */
+  --space-half: 2px;
   --space-1: 4px;  --space-2: 8px;   --space-3: 12px;  --space-4: 16px;  --space-5: 20px;
   --space-6: 24px; --space-8: 32px;  --space-10: 40px; --space-12: 48px; --space-16: 64px;
 

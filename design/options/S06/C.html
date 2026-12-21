@@ -26,7 +26,7 @@
   .item[aria-current="true"] { border-radius: var(--radius-m); border-bottom-color: transparent; background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
   .item > .icon { align-self: center; color: var(--text-3); }
   /* 행 왼쪽 단계 칸: 표식과 단계 이름. 사람이 할 일이 있으면(data-act) 표식이 --live */
-  .stage-cell { display: grid; justify-items: center; gap: var(--space-1); padding-top: 2px; font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+  .stage-cell { display: grid; justify-items: center; gap: var(--space-1); padding-top: var(--space-half); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
   .item[data-act] .stage-cell .mk { color: var(--live); }
   .item-main { display: grid; gap: var(--space-1); min-width: 0; }
   .item-title { font-weight: var(--fw-bold); text-wrap: pretty; }

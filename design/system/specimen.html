@@ -23,9 +23,6 @@
   .notice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: var(--line-w) solid var(--control); border-radius: var(--radius-m); background: var(--surface); max-width: 76ch; }
   .notice .mk { margin-top: var(--space-1); }
   .toc { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--fs-small); }
-  .seg { display: inline-flex; border: var(--line-w) solid var(--control); border-radius: var(--radius-m); padding: 2px; gap: 2px; }
-  .seg .btn { height: 28px; border-color: transparent; }
-  .seg .btn[aria-pressed="true"] { background: var(--raised); color: var(--text); }
   section { display: grid; gap: var(--space-6); scroll-margin-top: var(--space-6); }
   .sec-head { display: grid; gap: var(--space-2); max-width: 76ch; }
   .sub { display: grid; gap: var(--space-3); min-width: 0; }
@@ -88,7 +85,7 @@
     .page { padding: var(--space-6) var(--space-4) var(--space-12); gap: var(--space-12); }
     .type-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
     .logo-sizes { gap: var(--space-4); }
-    .seg .btn { height: 40px; }
+    .top .seg { height: var(--h-touch); }
   }
 </style>
 </head>
@@ -99,8 +96,8 @@
     <img class="logo-file logo-on-dark" src="../assets/logo/iaser-horizontal-dark.svg" alt="iaser" width="104" height="32">
     <img class="logo-file logo-on-light" src="../assets/logo/export/iaser-horizontal-mono-1f201c.svg" alt="iaser" width="104" height="32">
     <div class="seg" role="group" aria-label="테마">
-      <button class="btn" type="button" data-set-theme="dark" aria-pressed="true">어둡게(기본)</button>
-      <button class="btn" type="button" data-set-theme="light" aria-pressed="false">밝게(L-B)</button>
+      <button type="button" data-set-theme="dark" aria-pressed="true">어둡게(기본)</button>
+      <button type="button" data-set-theme="light" aria-pressed="false">밝게(L-B)</button>
     </div>
   </div>
   <h1 class="t-display">디자인 체계 견본</h1>
@@ -201,18 +198,19 @@
 
 <section id="type" aria-labelledby="type-h">
   <div class="sec-head"><h2 class="t-title" id="type-h">글자</h2>
-  <p class="t-ui t-2">본문은 Pretendard, 시각·ID·숫자·코드·계기 라벨은 D2Coding이다. 크기는 화면 폭에 따라 바꾸지 않는다. 대문자 라벨과 넓은 자간은 쓰지 않는다.</p></div>
+  <p class="t-ui t-2">본문은 Pretendard, 코드·경로·명령·터미널은 D2Coding이다. 시각·ID·숫자와 계기 라벨은 계기 글꼴(<code>--font-hud</code>)로 숫자·영문·기호만 D2Coding, 한글과 공백은 Pretendard다. 크기는 화면 폭에 따라 바꾸지 않는다. 대문자 라벨과 넓은 자간은 쓰지 않는다.</p></div>
   <div>
     <div class="type-row"><span class="mono-meta">.t-display 36/40 700 −0.03em</span><p class="t-display">메시지 중복 수정</p></div>
     <div class="type-row"><span class="mono-meta">.t-title 26/32 700 −0.025em</span><p class="t-title">병합 승인</p></div>
     <div class="type-row"><span class="mono-meta">.t-title-s 17/24 600 −0.01em</span><p class="t-title-s">수정 방향이 맞습니다. 병합을 막을 문제는 없습니다.</p></div>
     <div class="type-row"><span class="mono-meta">.t-body 16/26</span><p class="t-body">작업창을 다시 열면 마지막 메시지가 두 번 보이는 문제를 고쳐 줘.</p></div>
+    <div class="type-row"><span class="mono-meta">.t-body-s 14/22</span><p class="t-body-s">좁은 열의 대화·메일 본문. 여러 줄이 이어져도 줄 사이가 빽빽하지 않다.</p></div>
     <div class="type-row"><span class="mono-meta">.t-ui 14/20</span><p class="t-ui">변경 파일 2개, 검사 2건 통과</p></div>
     <div class="type-row"><span class="mono-meta">.t-small 13/20</span><p class="t-small">작업 사본이 바뀌면 다시 승인해야 합니다.</p></div>
     <div class="type-row"><span class="mono-meta">.t-meta 12/16</span><p class="t-meta t-3">T-1842-1 수정</p></div>
     <div class="type-row"><span class="mono-meta">.t-code 12.5/20 D2Coding</span><code class="t-code">pnpm test reopen → 12건 통과, 0건 실패, 3.84초</code></div>
-    <div class="type-row"><span class="mono-meta">.hud 12/16 0.03em</span><span class="hud">경과 <b>13:49</b> 요청 <b>14:13:40</b></span></div>
-    <div class="type-row"><span class="mono-meta">.num-xl 36/36, .num-xxl 44/40</span><span class="demo-row"><span class="num-xl">13<small>분</small>49<small>초</small></span><span class="num-xxl">54<small>분</small></span></span></div>
+    <div class="type-row"><span class="mono-meta">.hud 12/16 계기 글꼴</span><span class="hud">경과 <b>13:49</b> 요청 <b>14:13:40</b> 검사 통과 <b>2/2</b> 줄 <b>+22 −2</b></span></div>
+    <div class="type-row"><span class="mono-meta">.num-l 24/28, .num-xl 36/36, .num-xxl 44/40</span><span class="demo-row"><span class="num-l">2<small>건</small></span><span class="num-xl">13<small>분</small>49<small>초</small></span><span class="num-xxl">54<small>분</small></span></span></div>
   </div>
   <div class="sub"><h3 class="t-title-s">한글이 섞인 고정폭</h3><p class="t-small t-2">D2Coding은 영문 0.5em, 한글 1em이라 한글 한 글자가 정확히 두 칸이다.</p>
   <div class="term" data-scroll>계정          공급자        모드        위치
@@ -225,7 +223,7 @@
   <p class="t-ui t-2">간격은 4px 단위. 모서리는 다섯 단계, 그림자는 떠 있는 층(<code>--shadow-float</code>)과 판(<code>--shadow-plate</code>) 두 가지다.</p></div>
   <div class="two">
     <div class="card"><span class="hud">간격</span><div class="bars">
-      <div class="bar-row"><span class="mono-meta">space-1 4</span><i style="--w:4px"></i></div><div class="bar-row"><span class="mono-meta">space-2 8</span><i style="--w:8px"></i></div><div class="bar-row"><span class="mono-meta">space-3 12</span><i style="--w:12px"></i></div><div class="bar-row"><span class="mono-meta">space-4 16</span><i style="--w:16px"></i></div><div class="bar-row"><span class="mono-meta">space-6 24</span><i style="--w:24px"></i></div><div class="bar-row"><span class="mono-meta">space-8 32</span><i style="--w:32px"></i></div><div class="bar-row"><span class="mono-meta">space-12 48</span><i style="--w:48px"></i></div><div class="bar-row"><span class="mono-meta">space-16 64</span><i style="--w:64px"></i></div></div></div>
+      <div class="bar-row"><span class="mono-meta">space-half 2</span><i style="--w:2px"></i></div><div class="bar-row"><span class="mono-meta">space-1 4</span><i style="--w:4px"></i></div><div class="bar-row"><span class="mono-meta">space-2 8</span><i style="--w:8px"></i></div><div class="bar-row"><span class="mono-meta">space-3 12</span><i style="--w:12px"></i></div><div class="bar-row"><span class="mono-meta">space-4 16</span><i style="--w:16px"></i></div><div class="bar-row"><span class="mono-meta">space-6 24</span><i style="--w:24px"></i></div><div class="bar-row"><span class="mono-meta">space-8 32</span><i style="--w:32px"></i></div><div class="bar-row"><span class="mono-meta">space-12 48</span><i style="--w:48px"></i></div><div class="bar-row"><span class="mono-meta">space-16 64</span><i style="--w:64px"></i></div></div></div>
     <div class="card"><span class="hud">모서리</span><div class="shapes">
       <div class="shape"><div style="border-radius:var(--radius-s)"></div><span class="mono-meta">s 3 태그</span></div><div class="shape"><div style="border-radius:var(--radius-m)"></div><span class="mono-meta">m 6 단추·행</span></div><div class="shape"><div style="border-radius:var(--radius-well)"></div><span class="mono-meta">well 10 우물</span></div><div class="shape"><div style="border-radius:var(--radius-l)"></div><span class="mono-meta">l 14 패널·판</span></div><div class="shape"><div style="border-radius:var(--radius-xl)"></div><span class="mono-meta">xl 18 휴대폰 판</span></div></div></div>
   </div>
@@ -318,7 +316,7 @@
         <div class="m-task"><div class="demo-row"><span class="t-ui t-medium">T-1846 복원 성능 시험 추가</span><span class="mono-meta">15:21</span></div>
           <div class="px-strip" role="img" aria-label="15:20:05 접수, 15:20:12부터 비용 확인 대기"><div class="px-lane"><i class="px-bar" style="--a:0%;--b:4%"></i><i class="px-wait" style="--a:5%"></i></div></div>
           <p class="t-meta t-3">접수, 비용 확인 대기</p></div>
-        <!-- 휴대폰은 원문이 필요한 병합·발송 승인을 하지 못한다(범위 공통 규칙 2). 휴대폰 견본은 모든 기기에서 할 수 있는 비용 승인으로 든다. -->
+        <!-- 휴대폰은 원문이 필요한 병합·발송 승인을 하지 못한다(DESIGN.md 공통 동작 규칙 2). 휴대폰 견본은 모든 기기에서 할 수 있는 비용 승인으로 든다. -->
         <section class="approval approval-lit" aria-labelledby="apm-h">
           <div class="ap-head"><div class="demo-row"><span class="status" data-act role="alert"><span class="mk mk-act" aria-hidden="true"></span>비용 확인 필요</span><span class="hud">ap-1846-c</span></div><h3 class="t-title" id="apm-h">비용 승인</h3></div>
           <dl>
@@ -330,6 +328,21 @@
           <div class="actions"><button class="btn btn-go" type="button">실행 승인</button><button class="btn" type="button">거절</button></div>
         </section>
       </div></div>
+    <div class="sub"><h3 class="t-title-s">다른 기기의 잠긴 승인 판</h3><p class="t-small t-2">원문이 필요한 병합 승인을 다른 기기에서 본 모습이다(<code>.approval.approval-locked</code>). 단추 줄은 누를 수 있는 판과 같은 자리·순서이고, 이유는 아래 점선 상자(<code>.ap-locked</code>) 하나에 모은다. 라이트에서는 종이 카드가 된다.</p>
+      <section class="approval approval-locked" aria-labelledby="apl-h">
+        <div class="ap-head"><div class="demo-row"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span class="hud">ap-1842-m</span></div><h3 class="t-title" id="apl-h">병합 승인</h3></div>
+        <dl>
+          <dt>작업</dt><dd>T-1842 병합, 작업창 메시지 중복 수정</dd>
+          <dt>대상</dt><dd><code>main</code>에 버전 <code>h:7f3d2c1</code> 병합(기준 <code>a41c9e2</code>)</dd>
+          <dt>실행 계정</dt><dd><span class="acct"><span class="acct-name">코덱스-개발</span><span class="acct-provider">Codex</span><span class="tag tag-write">쓰기</span><span class="tag tag-loc">작업용 Mac</span></span></dd>
+          <dt>내용</dt><dd>변경 파일 2개, 검사 2건 통과, 검토 완료, 의견 2건(차단 0건)</dd>
+          <dt>비용</dt><dd>구독 포함</dd>
+          <dt>만료</dt><dd class="ap-exp"><time class="num" datetime="15:10">15:10</time><span class="countdown"><span class="num-xl">54<small>분 남음</small></span></span></dd>
+          <dt>요청 시각</dt><dd><time class="num" datetime="14:13:40">14:13:40</time></dd>
+        </dl>
+        <div class="actions"><button class="btn" type="button" aria-disabled="true" aria-describedby="apl-why"><span class="icon" data-icon="lock"></span>병합 승인</button><button class="btn" type="button">거절</button><button class="btn btn-quiet" type="button" aria-disabled="true" aria-describedby="apl-why"><span class="icon" data-icon="lock"></span>근거 보기</button></div>
+        <p class="ap-locked" id="apl-why"><span class="icon" data-icon="lock"></span><span>Mac에서 내용을 확인한 뒤 승인할 수 있습니다. 변경분과 검토 의견 원문은 작업용 Mac에서만 열립니다. 거절은 이 기기에서도 할 수 있습니다.</span></p>
+      </section></div>
     <div class="sub"><h3 class="t-title-s">결정 단추의 빛</h3><p class="t-small t-2">빛(<code>--glow</code>)은 어두운 면 위 결정 단추에만 생긴다. 밝은 면에서는 같은 단추가 차콜 1px 가장자리를 두르고 빛이 없다. 한 화면에 결정 단추는 하나다.</p>
       <div class="card"><div class="demo-row"><button class="btn btn-go" type="button">병합 승인 <span class="kbd">⌘↩</span></button><button class="btn btn-primary" type="button">보내기</button><button class="btn" type="button">거절</button></div><span class="mono-meta">셸 위(어두운: 빛, 라이트: 가장자리)</span></div>
       <div class="inst inst-demo"><div class="demo-row"><button class="btn btn-go" type="button">병합 승인</button><button class="btn" type="button">거절</button></div><span class="mono-meta">계기 위(늘 어두운 면: 빛)</span></div>
@@ -353,6 +366,9 @@
         <div class="composer-bar" style="justify-content: space-between"><span class="t-meta t-3">병합 보류, 테스트 실패 시 정지</span><button class="btn btn-primary" type="button">보내기 <span class="kbd">⌘</span><span class="kbd">↩</span></button></div></div></div>
     <div class="comp"><h3>탭</h3>
       <div class="tabs" role="tablist" aria-label="결과"><button class="tab" role="tab" aria-selected="true" type="button">변경분</button><button class="tab" role="tab" aria-selected="false" type="button">검사</button><button class="tab" role="tab" aria-selected="false" type="button">검토 의견 <span class="t-3 num">2</span></button></div></div>
+    <div class="comp"><h3>분할 단추(폭 1100 이하 한쪽 보기)</h3>
+      <div class="demo-row"><div class="seg" role="radiogroup" aria-label="보이는 영역"><label><input type="radio" name="seg-a">대화</label><label><input type="radio" name="seg-a" checked>검토</label></div><div class="seg" role="radiogroup" aria-label="보이는 영역, 승인 대기"><label><input type="radio" name="seg-b">대화 <span class="seg-flag"><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span></label><label><input type="radio" name="seg-b" checked>검토</label></div></div>
+      <p class="t-meta t-3">마지막에 보던 쪽을 연다. 안 보이는 쪽에 승인 판이 있으면 그 칸에 ◆ 승인 필요를 단다.</p></div>
     <div class="comp"><h3>목록 행</h3>
       <div><a class="row" href="#comp"><span class="status"><span class="mk mk-done" aria-hidden="true"></span>완료</span><span class="acct"><span class="acct-name">수정</span><span class="acct-provider">코덱스-개발</span><span class="tag tag-write">쓰기</span></span><span class="row-meta">T-1842-1 14:10</span></a><a class="row" href="#comp" aria-current="true"><span class="status"><span class="mk mk-wait" aria-hidden="true"></span>검토 대기</span><span class="acct"><span class="acct-name">검토</span><span class="acct-provider">클로드-검토</span><span class="tag tag-read">읽기 전용</span></span><span class="row-meta">T-1842-2 14:10</span></a></div></div>
     <div class="comp"><h3>표</h3>

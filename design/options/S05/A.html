@@ -13,7 +13,7 @@
 /* A안 대화 중심: 작업창 목록 + 대화 기록. 기록 한 줄마다 왼쪽 시각 열과 사슬 표식 */
 .a-shell { flex: 1; display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 0; }
 .a-side { display: grid; align-content: start; gap: var(--space-6); padding: var(--space-5) var(--space-4); background: var(--surface); border-right: var(--line-w) solid var(--line); min-width: 0; }
-.a-proj { display: grid; gap: 2px; padding: 0 var(--space-2); }
+.a-proj { display: grid; gap: var(--space-half); padding: 0 var(--space-2); }
 .a-proj b { font-size: var(--fs-ui); font-weight: var(--fw-heavy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a-side .hud { padding: 0 var(--space-2) var(--space-2); }
 .a-ws { display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-2) 0 var(--space-3); border-radius: var(--radius-m); background: var(--raised); color: var(--text); font-weight: var(--fw-bold); }
@@ -36,7 +36,7 @@
 .a-e { position: relative; display: grid; grid-template-columns: 52px 20px minmax(0, 1fr); column-gap: var(--space-3); padding-bottom: var(--space-5); }
 .a-e::before { content: ""; position: absolute; left: calc(52px + var(--space-3) + 9.5px); top: 16px; bottom: 0; width: 1px; background: var(--line); }
 .a-e:last-child::before { display: none; }
-.a-t { padding-top: 2px; text-align: right; font-family: var(--font-mono); font-size: var(--fs-meta); line-height: 18px; color: var(--text-3); white-space: nowrap; }
+.a-t { padding-top: var(--space-half); text-align: right; font-family: var(--font-mono); font-size: var(--fs-meta); line-height: 18px; color: var(--text-3); white-space: nowrap; }
 .a-pt { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
 .a-pt .mk { width: 10px; height: 10px; }
 .a-e[data-act] .a-pt { background: var(--live-bg); color: var(--live-fg); box-shadow: inset 0 0 0 1px var(--fill-edge); }

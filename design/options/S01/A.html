@@ -26,7 +26,7 @@
 .code-read .num { font-size: var(--fs-ui); }
 .impact { display: grid; border-top: var(--line-w) solid var(--line); }
 .impact > li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
-.impact > li > .icon { margin-top: 2px; color: var(--text-3); }
+.impact > li > .icon { margin-top: var(--space-half); color: var(--text-3); }
 
 /* 작업창: 왼쪽 메뉴 + 대화 */
 .ws { display: grid; grid-template-columns: var(--w-sidebar) minmax(0, 1fr); min-height: 720px; }
@@ -42,7 +42,7 @@
 .composer-wrap { display: grid; gap: var(--space-3); width: min(100%, 940px); margin: 0 auto; padding: 0 var(--space-6) var(--space-6); }
 .composer-bar .send { margin-left: auto; }
 /* 좁은 폭에서 긴 별칭이 두 줄이 되면 대상 칩도 같이 늘린다(N1 수정 유지) */
-.composer-bar .target { height: auto; min-height: 28px; padding-block: 2px; }
+.composer-bar .target { height: auto; min-height: 28px; padding-block: var(--space-half); }
 .toast-in { justify-self: start; }
 
 /* 대화 안 블록: 만료·결과. 왼쪽은 이 계정, 오른쪽은 그대로 두는 계정 */

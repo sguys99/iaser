@@ -15,7 +15,7 @@
   .c-body { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
   .c-list { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; padding: var(--space-4) var(--space-3); border-right: var(--line-w) solid var(--line); }
   .c-list > .btn { justify-content: space-between; }
-  .c-list .row { grid-template-columns: 12px minmax(0, 1fr) auto; row-gap: 2px; }
+  .c-list .row { grid-template-columns: 12px minmax(0, 1fr) auto; row-gap: var(--space-half); }
   .c-list .row-sub { grid-column: 2 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
   .c-list .row[data-act] .row-sub { color: var(--text); font-weight: var(--fw-bold); }
   .c-listmenu { width: 100%; margin: var(--space-1) 0 var(--space-2); }
@@ -41,7 +41,7 @@
   .stg-a { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; min-height: 20px; font-size: var(--fs-small); line-height: var(--lh-small); }
   .stg-a .acct-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .stg-a .tag { flex: none; }
-  .stg-s { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .stg-s { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half) var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); }
   .stg-s .status { height: 22px; }
   .stg-c > .px-lane { height: 12px; }
   .stg-c > .px-lane .px-queue { background: var(--hollow); }

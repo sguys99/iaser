@@ -18,18 +18,17 @@
   .rv-title h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
   .rv-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: var(--fs-small); line-height: var(--lh-small); }
   .rv-nums { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3) var(--space-5); }
-  .rv-nums .n { font-family: var(--font-mono); font-size: 22px; line-height: 24px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .rv-strip { flex: 1 1 200px; max-width: 248px; }
-  .rv-axis { position: relative; height: 16px; margin-top: var(--space-1); font-family: var(--font-mono); font-size: var(--fs-meta); line-height: 16px; color: var(--text-3); }
+  .rv-axis { position: relative; height: 16px; margin-top: var(--space-1); font-family: var(--font-hud); font-size: var(--fs-meta); line-height: 16px; color: var(--text-3); }
   .rv-axis span { position: absolute; left: var(--x); transform: translateX(-50%); white-space: nowrap; }
   .rv-axis span:first-child { transform: none; }
   .rv-axis span:last-child { transform: translateX(-100%); }
-  .rv-files { flex: none; display: grid; gap: 2px; padding: var(--space-2) var(--space-3); border-bottom: var(--line-w) solid var(--line); }
+  .rv-files { flex: none; display: grid; gap: var(--space-half); padding: var(--space-2) var(--space-3); border-bottom: var(--line-w) solid var(--line); }
   .file { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 72px; align-items: center; gap: var(--space-2) var(--space-3); min-height: 32px; padding: 0 var(--space-2); border-radius: var(--radius-m); color: var(--text-3); font-size: var(--fs-small); }
   .file[aria-current="true"] { background: var(--raised); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--control); }
   .file[aria-current="true"] .path-file { color: var(--text); }
   .file .path { font-size: var(--fs-meta); }
-  .file .delta { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .file .delta { font-family: var(--font-hud); font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .file .delta small { margin-left: var(--space-2); font-family: var(--font-sans); color: var(--text-3); }
   .file[data-nobar] { grid-template-columns: 16px minmax(0, 1fr) auto; }
   .diffbar { position: relative; height: 8px; background: var(--px-off); -webkit-mask: var(--px-mask); mask: var(--px-mask); }
@@ -39,19 +38,18 @@
   .rv-body .ln, .rv3-diff .ln { grid-template-columns: 4ch 4ch 2ch minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
   .ln[data-sel] { box-shadow: inset 2px 0 0 var(--text), inset 0 0 0 1px var(--control); }
   .inline-note { display: grid; gap: var(--space-1); margin: var(--space-1) var(--space-3) var(--space-2) calc(10ch + var(--space-3)); padding: var(--space-2) var(--space-3); background: var(--surface); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--control); font-family: var(--font-sans); font-size: var(--fs-small); line-height: var(--lh-small); white-space: normal; color: var(--text); }
-  .checks { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px var(--space-4); align-items: baseline; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
+  .checks { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-half) var(--space-4); align-items: baseline; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
   .checks .hud { grid-column: 1 / -1; display: flex; justify-content: space-between; }
   .checks code { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text); }
   .checks .num { font-size: var(--fs-meta); color: var(--text-2); text-align: right; }
   .rv-empty { flex: 1; display: grid; align-content: center; justify-items: start; gap: var(--space-3); padding: var(--space-8) var(--space-10); background-color: var(--bg); background-image: radial-gradient(circle at 1px 1px, var(--dot) 1px, transparent 1.2px); background-size: 8px 8px; }
   .rv-empty h3 { font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
   .rv-empty p { max-width: 44ch; font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
-  .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--control); }
-  .seg button { height: 24px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-s); background: transparent; color: var(--text-2); font: inherit; font-size: var(--fs-small); cursor: pointer; }
-  .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: var(--fw-bold); box-shadow: inset 0 0 0 1px var(--control); }
+  /* 한쪽 보기(창 1100 이하)에서 안 보이는 대화 쪽의 승인 판을 알리는 맨 위 한 줄(S04 B .b-apline과 같은 역할) */
+  .apline { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-5); border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
   .rv3 { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr) 280px; }
   .rv3 > * { min-width: 0; min-height: 0; overflow: hidden; }
-  .rv3-files { display: grid; align-content: start; gap: 2px; padding: var(--space-3) var(--space-2); background: var(--surface); border-right: var(--line-w) solid var(--line); }
+  .rv3-files { display: grid; align-content: start; gap: var(--space-half); padding: var(--space-3) var(--space-2); background: var(--surface); border-right: var(--line-w) solid var(--line); }
   .rv3-files .file { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-2) var(--space-2); }
   .rv3-files .file .path { grid-column: 1 / -1; font-size: var(--fs-meta); }
   .rv3-files .file .diffbar { grid-row: 2; grid-column: 1; width: 72px; }
@@ -68,7 +66,7 @@
   .steps-col ol { position: relative; display: grid; gap: var(--space-1); }
   .step-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2); border-radius: var(--radius-m); font-size: var(--fs-small); line-height: var(--lh-small); }
   .step-row[aria-current="step"] { background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
-  .step-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-3); }
+  .step-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); font-family: var(--font-hud); font-size: var(--fs-meta); color: var(--text-3); }
   .step-row[aria-current="step"] .step-no { background: var(--inverse); color: var(--on-inverse); box-shadow: none; font-weight: var(--fw-heavy); }
   .step-detail { flex: 1; min-width: 0; display: grid; align-content: start; gap: var(--space-5); max-width: 760px; padding: var(--space-10) var(--space-10) var(--space-8); }
   .step-detail h3 { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-heavy); letter-spacing: -0.025em; }
@@ -80,9 +78,9 @@
   .thread-toast .thread-in { padding-bottom: 72px; }
   .wait-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
   .sysline { display: flex; align-items: center; gap: var(--space-2); margin-left: var(--space-10); font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
-  .sbar .acct-tile { margin-right: -2px; }
+  .sbar .acct-tile { margin-right: calc(-1 * var(--space-half)); }
   .sbar [data-icon], .sbar .icon { color: var(--text-2); }
-  @container win (max-width: 1000px) {
+  @container win (max-width: 1100px) {
     .rv[data-fold] { display: none; }
     .rv[data-full] { flex: 1; width: auto; border-left: 0; }
   }
@@ -277,10 +275,10 @@
                 <div class="rv-who"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span><span class="meta push">14:13:40</span></div>
                 <div class="rv-nums">
                   <div class="readouts">
-                    <div class="readout"><span class="hud">변경 파일</span><span class="n">2</span></div>
-                    <div class="readout"><span class="hud">줄</span><span class="n">+22 −2</span></div>
-                    <div class="readout"><span class="hud">의견</span><span class="n">2</span></div>
-                    <div class="readout"><span class="hud">차단</span><span class="n">0</span></div>
+                    <div class="readout"><span class="hud">변경 파일</span><span class="num-l">2</span></div>
+                    <div class="readout"><span class="hud">줄</span><span class="num-l">+22 −2</span></div>
+                    <div class="readout"><span class="hud">의견</span><span class="num-l">2</span></div>
+                    <div class="readout"><span class="hud">차단</span><span class="num-l">0</span></div>
                   </div>
                   <div class="rv-strip"><span class="px-strip" role="img" aria-label="T-1842 실행 줄. 14:02:15부터 14:10:05까지 코덱스-개발 수정, 14:10:07 인계, 14:10:09부터 14:13:40까지 클로드-검토 검토"><span class="px-lane"><i class="px-bar" style="--a:2.1%;--b:67.4%"></i><i class="px-bar" data-mode="read" style="--a:67.9%;--b:97.2%"></i></span></span>
                     <div class="rv-axis" aria-hidden="true"><span style="--x:0%">14:02 수정</span><span style="--x:67.6%">14:10 인계</span><span style="--x:100%">14:13</span></div></div>
@@ -319,7 +317,7 @@
 <section class="state" id="s-restore-min" aria-labelledby="h-restore-min">
   <div class="state-head">
     <h2 id="h-restore-min">작업창 복원, 최소 크기와 긴 이름 <span class="size">960×600 · 14:32</span></h2>
-    <p>폭이 1000px보다 좁으면 대화와 검토를 나란히 두지 않고 위쪽 ‘대화 | 검토’ 단추로 번갈아 봅니다. 닫기 전 검토를 보고 있었으므로 검토가 열린 채 돌아옵니다. 긴 이름 시험값은 계정 표기 자리(넘긴 계정)와 파일 목록에만 넣었고, 파일 이름은 끝까지 남기고 폴더부터 줄입니다.</p>
+    <p>창 폭이 1100px 이하이면 대화와 검토를 나란히 두지 않고 위쪽 ‘대화 | 검토’ 단추로 번갈아 봅니다. 마지막에 보던 쪽이 검토였으므로 검토가 열린 채 돌아옵니다. 안 보이는 대화 쪽에 병합 승인 판이 있어 ‘대화’ 칸에 ◆ 승인 필요 깃발을 달고, 검토 맨 위 알림 줄로 한 번 더 알립니다. 긴 이름 시험값은 계정 표기 자리(넘긴 계정)와 파일 목록에만 넣었고, 파일 이름은 끝까지 남기고 폴더부터 줄입니다.</p>
   </div>
   <div class="stage" data-scroll>
     <div class="desk desk-min" inert role="img" aria-label="최소 크기 작업창 복원 화면 모형">
@@ -329,8 +327,9 @@
         <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="main">
           <div class="titlebar" data-lights><div class="wtitle"><b>메시지 중복 수정</b><span>사내-결제-정산-백오피스-모노레포-2026</span></div>
-            <span class="seg push" role="group" aria-label="보기"><button aria-pressed="false">대화</button><button aria-pressed="true">검토</button></span><button class="btn btn-s">검토 창으로 분리</button></div>
+            <span class="seg push" role="group" aria-label="보기"><button aria-pressed="false">대화<span class="seg-flag"><span class="mk mk-act" data-act aria-hidden="true"></span>승인 필요</span></button><button aria-pressed="true">검토</button></span><button class="btn btn-s">검토 창으로 분리</button></div>
           <section class="rv" data-full aria-label="검토">
+            <p class="apline"><span class="status" data-act><span class="mk mk-act" aria-hidden="true"></span>승인 필요</span><span>대화 쪽에 병합 승인 <code class="c">ap-1842-m</code> 판이 있습니다. 만료 15:10</span></p>
             <div class="rv-head">
               <div class="rv-title"><span data-icon="review"></span><h3>검토 T-1842-2</h3><span class="status"><span class="mk mk-done" aria-hidden="true"></span>검토 완료</span><span class="hud push">버전 <b>h:7f3d2c1</b></span></div>
               <div class="rv-who"><span class="acct-tile acct-tile-s" data-mode="read" aria-hidden="true">클</span><span class="acct"><span class="acct-name">클로드-검토</span><span class="acct-provider">Claude Code</span><span class="tag tag-read">읽기 전용</span><span class="tag tag-loc">이 Mac</span><span class="tag tag-bill">구독 포함</span></span></div>
@@ -352,7 +351,7 @@
               </div>
             </div>
           </section>
-          <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span><span class="status push" data-act><span class="mk mk-act" aria-hidden="true"></span>병합 승인 필요, 대화에서 처리</span></div>
+          <div class="sbar" role="status"><span><span data-icon="terminal" data-size="14"></span><b>실행기</b><span class="status"><span class="mk mk-done" aria-hidden="true"></span>켜짐</span><span class="dim">0.1.0</span></span><i class="sb-wire" aria-hidden="true"></i><span><span data-icon="mac" data-size="14"></span>작업용 Mac<span class="status"><span class="mk mk-done" aria-hidden="true"></span>연결됨</span></span></div>
         </div>
       </div>
     </div>

@@ -10,7 +10,7 @@
 .opt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); min-width: 0; font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-heavy); letter-spacing: -0.01em; }
 .opt-title .opt-sub { font-size: var(--fs-ui); line-height: var(--lh-ui); font-weight: var(--fw-medium); letter-spacing: 0; color: var(--text-2); }
 .opt-nav { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); margin-left: auto; }
-.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); }
+.seg { display: inline-flex; gap: var(--space-half); padding: var(--space-half); border-radius: var(--radius-m); box-shadow: inset 0 0 0 1px var(--line); }
 .seg a { display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-s); color: var(--text-3); font-size: var(--fs-small); font-weight: var(--fw-bold); text-decoration: none; white-space: nowrap; }
 .seg a:hover { color: var(--text); background: var(--hover); }
 .seg a[aria-current] { color: var(--text); background: var(--raised); box-shadow: inset 0 0 0 1px var(--control); }
@@ -100,10 +100,10 @@
 /* 답한 항목을 한 줄씩 접어 두는 기록 */
 .ledger { display: grid; border-top: var(--line-w) solid var(--line); }
 .ledger > li { display: grid; grid-template-columns: 12px 6.5em minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-3); min-height: var(--h-control-l); padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
-.ledger > li > b { font-family: var(--font-mono); font-size: var(--fs-hud); letter-spacing: var(--ls-hud); font-weight: var(--fw-regular); color: var(--text-3); }
+.ledger > li > b { font-family: var(--font-hud); font-size: var(--fs-hud); letter-spacing: var(--ls-hud); font-weight: var(--fw-regular); color: var(--text-3); }
 .ledger .c { justify-self: start; }
 .ledger a { font-size: var(--fs-small); color: var(--text-2); }
-.next-line { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-mono); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); }
+.next-line { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-hud); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); }
 .next-line .mk { color: var(--text-3); }
 
 /* 휴대폰 틀 */
@@ -141,7 +141,7 @@
 .dev b { font-weight: var(--fw-bold); }
 .dev .icon { color: var(--text-2); }
 /* 탭처럼 쓰는 메뉴: 선택은 2px 밑줄(어두운 면 시트론, 밝은 면 차콜) */
-.topnav { display: flex; flex-wrap: wrap; align-self: stretch; gap: 2px; }
+.topnav { display: flex; flex-wrap: wrap; align-self: stretch; gap: var(--space-half); }
 .topnav a { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-3); color: var(--text-3); font-weight: var(--fw-bold); text-decoration: none; white-space: nowrap; }
 .topnav a:hover { color: var(--text-2); }
 .topnav a[aria-current="page"] { color: var(--text); }
@@ -150,10 +150,10 @@
 /* ── 왼쪽 메뉴(A·C): 1200 미만에서 위 띠로 접고, 768 미만에서는 기기 상태만 남긴다 ── */
 .side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-3); border-right: var(--line-w) solid var(--line); }
 .side-brand { display: flex; align-items: center; min-height: var(--h-control); padding: 0 var(--space-2); }
-.side .proj { display: grid; gap: 2px; max-width: none; padding: var(--space-2) var(--space-3); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.side .proj { display: grid; gap: var(--space-half); max-width: none; padding: var(--space-2) var(--space-3); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .side .proj .c { justify-self: start; }
-.nav { display: grid; gap: 2px; }
-.nav-grp { padding: var(--space-3) var(--space-2) var(--space-1); font-family: var(--font-mono); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); }
+.nav { display: grid; gap: var(--space-half); }
+.nav-grp { padding: var(--space-3) var(--space-2) var(--space-1); font-family: var(--font-hud); font-size: var(--fs-hud); line-height: var(--lh-hud); letter-spacing: var(--ls-hud); color: var(--text-3); }
 .nav a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--h-control); padding: 0 var(--space-2); border-radius: var(--radius-m); color: var(--text-2); font-weight: var(--fw-medium); text-decoration: none; white-space: nowrap; }
 .nav a .hud { color: var(--text-3); }
 .nav a:hover { background: var(--hover); color: var(--text); }
@@ -173,7 +173,7 @@
 /* ── 범위 부품: 기다리는 작업, 그대로 두는 계정, 단계 줄 ── */
 .jobs { display: grid; border-top: var(--line-w) solid var(--line); }
 .jobs > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-1) var(--space-4); min-width: 0; padding: var(--space-3) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
-.job-txt { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.job-txt { display: grid; justify-items: start; gap: var(--space-half); min-width: 0; }
 .job-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
 .job-h b { font-weight: var(--fw-bold); }
 .job-a { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -184,7 +184,7 @@
 .steps { display: grid; align-content: start; border-top: var(--line-w) solid var(--line); }
 .steps > li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: baseline; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-bottom: var(--line-w) solid var(--line); font-size: var(--fs-small); line-height: var(--lh-small); }
 .steps > li > .mk { align-self: center; }
-.steps .meta { font-family: var(--font-mono); font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
+.steps .meta { font-family: var(--font-hud); font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
 
 /* ── 계기: 연결 추적(실행 추적의 연결판) ──
    ui.css의 .trace 위에 Mac 실행기와 기다리는 작업 줄을 그린다. 연결된 구간은 채운 막대, 끊긴 구간은 꺼진 화소,
@@ -196,7 +196,7 @@
 .conn-id { display: grid; gap: var(--space-2); min-width: 0; max-width: 56ch; }
 .conn-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--fs-title-s); line-height: var(--lh-title-s); font-weight: var(--fw-bold); }
 .conn-id p:not(.hud) { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-2); }
-.conn .readout dd + dd { font-family: var(--font-mono); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
+.conn .readout dd + dd { font-family: var(--font-hud); font-size: var(--fs-meta); line-height: var(--lh-meta); color: var(--text-3); }
 .conn-body { display: grid; gap: var(--space-3); }
 .conn-foot { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--text-3); }
 .conn .trace-lab b { font-size: var(--fs-small); }
