@@ -50,5 +50,6 @@ enabled = false
 [analytics]
 enabled = false
 
-[edge_runtime]
-enabled = false
+# 로그인 전인 Mac이 부르므로 사용자 토큰을 요구하지 않는다. 요청 확인과 횟수 제한은 함수가 한다.
+[functions.start-pairing]
+verify_jwt = false

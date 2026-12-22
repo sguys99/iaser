@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 const exec = promisify(execFile);
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -111,6 +111,14 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
   interface Pairing { request_id: string; code: string; secret: string; expires_at: string }
   const startPairing = async (): Promise<Pairing> =>
     ok(await admin.rpc('start_pairing', { p_runner_version: '0.1.0' }).single()) as Pairing;
+  /** 로그인하지 않은 Mac의 요청. cf-connecting-ip는 실제 서비스에서 Cloudflare가 넣는 값이라 여기서는 시험이 대신 넣는다. */
+  const requestPairing = (ip: string, init: RequestInit = {}) =>
+    fetch(`${api}/functions/v1/start-pairing`, {
+      method: 'POST',
+      body: JSON.stringify({ runner_version: '0.1.0' }),
+      ...init,
+      headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': ip, ...(init.headers as Record<string, string>) },
+    });
   const approve = (client: SupabaseClient, code: string) =>
     client.rpc('approve_pairing', { p_code: code, p_name: '작업용 Mac' });
   const claim = (client: SupabaseClient, pairing: Pairing, value = pairing.secret) =>
@@ -204,7 +212,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect((await executable('authenticated')).split('\n')).toEqual([
         'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'project_allows', 'register_browser', 'revoke_device',
       ]);
-      expect(await executable('service_role')).toBe('start_pairing');
+      expect(await executable('service_role')).toBe('limit_pairing\nstart_pairing');
       expect(await sql(`select c.relname from pg_class c where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
         and c.relkind = 'r' and has_any_column_privilege('anon', c.oid, 'select,insert,update')`)).toBe('');
       expect(await sql(`select c.relname from pg_class c where c.relnamespace = 'private'::regnamespace
@@ -350,12 +358,18 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect(row).not.toContain(pairing.code.replace('-', ''));
       expect(row).not.toContain(pairing.secret);
       for (const client of [as(null), browser]) {
-        expect((await client.rpc('start_pairing', { p_runner_version: '0.1.0' })).error).not.toBeNull();
+        expect((await client.rpc('start_pairing', { p_runner_version: '0.1.0' })).error?.code).toBe('42501');
+        expect((await client.rpc('limit_pairing', { p_client_hash: '0'.repeat(64) })).error?.code).toBe('42501');
       }
     });
 
     test('코드, 비밀값, 승인, 같은 사용자의 다중 인증 가운데 하나라도 빠지면 등록되지 않는다', async () => {
-      const pairing = await startPairing();
+      // 공개 함수가 발급한 코드로 승인과 등록까지 잇는다.
+      const response = await requestPairing('192.0.2.1');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      const pairing = (await response.json()) as Pairing;
+      expect(Object.keys(pairing).sort()).toEqual(['code', 'expires_at', 'request_id', 'secret']);
       const session = as((await signInMfa(owner)).access_token);
       // 승인 전에는 비밀값이 맞아도 등록되지 않는다.
       expect((await claim(session, pairing)).error?.message).toBe('PAIRING_PENDING');
@@ -400,6 +414,74 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect((await approve(browser, pairing.code)).error?.message).toBe('TOO_MANY_ATTEMPTS');
       await sql(`update private.pairing_failures set failed_at = now() - interval '10 minutes'`);
       expect(ok(await approve(browser, pairing.code))).toBe(true);
+    });
+  });
+
+  describe('등록 시작 함수', () => {
+    const clearRequests = () => sql('delete from private.pairing_requests');
+    const count = () => sql('select count(*) from private.pairing_requests');
+    const statuses = async (requests: Promise<Response>[]) => (await Promise.all(requests)).map(({ status }) => status).sort();
+    beforeEach(clearRequests);
+
+    test('잘못된 방법·형식·크기·본문은 DB에 닿기 전에 거부한다', async () => {
+      const body = (value: unknown): RequestInit => ({ body: JSON.stringify(value) });
+      const cases: [string, RequestInit, number, string][] = [
+        ['GET', { method: 'GET', body: null }, 405, 'METHOD_NOT_ALLOWED'],
+        ['PUT', { method: 'PUT' }, 405, 'METHOD_NOT_ALLOWED'],
+        ['JSON이 아닌 형식', { headers: { 'Content-Type': 'text/plain' } }, 415, 'UNSUPPORTED_MEDIA_TYPE'],
+        ['큰 본문', { body: ' '.repeat(1025) }, 413, 'BODY_TOO_LARGE'],
+        ['빈 본문', { body: '' }, 400, 'INVALID_REQUEST'],
+        ['깨진 JSON', { body: '{' }, 400, 'INVALID_REQUEST'],
+        ['null', body(null), 400, 'INVALID_REQUEST'],
+        ['버전 없음', body({}), 400, 'INVALID_REQUEST'],
+        ['숫자 버전', body({ runner_version: 1 }), 400, 'INVALID_REQUEST'],
+        ['허용하지 않는 글자', body({ runner_version: '0.1.0 /Users' }), 400, 'INVALID_REQUEST'],
+        ['긴 버전', body({ runner_version: '1'.repeat(33) }), 400, 'INVALID_REQUEST'],
+        ['정하지 않은 필드', body({ runner_version: '0.1.0', path: 'x' }), 400, 'INVALID_REQUEST'],
+      ];
+      for (const [name, init, status, error] of cases) {
+        const response = await requestPairing('192.0.2.2', init);
+        expect([response.status, await response.json()], name).toEqual([status, { error }]);
+      }
+      expect(await count()).toBe('0');
+    });
+
+    test('동시에 보내거나 다른 헤더를 위조해도 한 곳에서 10번까지만 발급한다', async () => {
+      const forged = Array.from({ length: 15 }, (_, i) => {
+        const ip = `198.51.100.${i}`;
+        return requestPairing('192.0.2.3', { headers: { 'X-Forwarded-For': ip, 'X-Real-IP': ip, Forwarded: `for=${ip}`, 'Sb-Forwarded-For': ip } });
+      });
+      expect(await statuses(forged)).toEqual([...Array(10).fill(200), ...Array(5).fill(429)]);
+      const limited = await requestPairing('192.0.2.3');
+      expect([limited.headers.get('retry-after'), await limited.json()]).toEqual(['600', { error: 'TOO_MANY_REQUESTS' }]);
+      // 다른 곳은 막히지 않는다.
+      expect((await requestPairing('192.0.2.4')).status).toBe(200);
+      // IP는 HMAC으로만 남고 거부한 요청은 남지 않는다.
+      expect((await sql('select distinct client_hash from private.pairing_requests')).split('\n')).toEqual([
+        expect.stringMatching(/^[0-9a-f]{64}$/), expect.stringMatching(/^[0-9a-f]{64}$/),
+      ]);
+      expect(await count()).toBe('11');
+    });
+
+    test('같은 IPv6 /64와 주소가 아닌 값은 각각 한 곳으로 센다', async () => {
+      const v6 = Array.from({ length: 11 }, (_, i) => requestPairing(i % 2 ? `2001:db8::${i}` : `2001:0db8:0:0:${i}::1`));
+      expect(await statuses(v6)).toEqual([...Array(10).fill(200), 429]);
+      expect((await requestPairing('2001:db8:0:1::1')).status).toBe(200);
+      const unknown = Array.from({ length: 11 }, (_, i) => requestPairing(i ? `forged-${i}` : ''));
+      expect(await statuses(unknown)).toEqual([...Array(10).fill(200), 429]);
+    });
+
+    test('IP를 바꿔도 전체 1,000번에서 막히고, 10분이 지난 기록은 지워진다', async () => {
+      const fill = `insert into private.pairing_requests (client_hash) select encode(sha256(i::text::bytea), 'hex') from generate_series(1, 999) i`;
+      await sql(fill);
+      expect(await statuses([requestPairing('192.0.2.5'), requestPairing('192.0.2.6')])).toEqual([200, 429]);
+      await sql(`update private.pairing_requests set requested_at = now() - interval '10 minutes'`);
+      expect((await requestPairing('192.0.2.6')).status).toBe(200);
+      expect(await count()).toBe('1');
+      // 요청이 더 오지 않아도 예약 작업이 지운다.
+      await sql(`update private.pairing_requests set requested_at = now() - interval '10 minutes'`);
+      await sql(await sql(`select command from cron.job where jobname = 'pairing-requests-cleanup' and active`));
+      expect(await count()).toBe('0');
     });
   });
 

@@ -78,7 +78,7 @@ AI 비서 통합 솔루션 / v0.5 / 2026-12-18 / 코드 에이전트 역할 통�
 |---|---|
 | 웹 / PWA | TypeScript, React, Vite. 웹과 설치형 모바일 앱의 화면 코드 공유 |
 | macOS / CLI | [Tauri 2](https://v2.tauri.app/distribute/dmg/)로 macOS 앱 제작 후 [서명과 공증](https://v2.tauri.app/distribute/sign/macos/), DMG 배포. Node.js로 CLI와 상주 실행기 구현 |
-| 계정 / 동기화 | Supabase Auth, PostgreSQL, 비공개 Storage. Edge Functions에서 권한 검증, [Queues](https://supabase.com/docs/guides/queues)로 작업 보관, Realtime으로 변경 알림 |
+| 계정 / 동기화 | Supabase Auth, PostgreSQL, 비공개 Storage. 로그인 전 요청은 Edge Functions에서, 로그인 후 요청은 DB 함수와 행 단위 접근 정책에서 권한 검증, [Queues](https://supabase.com/docs/guides/queues)로 작업 보관, Realtime으로 변경 알림 |
 | 실행 / 도구 | 서버가 단계별로 클라우드 또는 Mac에 작업 배정. Mac 실행기는 서버에 직접 접속하며 앱 창을 닫아도 동작 |
 
 | 오픈소스 | 활용 가치 | 채택 판단 |
