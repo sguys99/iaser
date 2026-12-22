@@ -263,6 +263,33 @@
         ],
         "createdAt": "2026-12-21T04:35:44.000Z",
         "reason": "오케스트레이터 재판정 2026-12-21: 4px 격자 간격 토큰 반복으로 표본이 쏠린 집계. 처음 실행·메뉴 캡처에서 묶음 안·구역 사이 간격이 다르다"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-enroll/A.html"
+        ],
+        "createdAt": "2026-12-22T06:04:06.766Z",
+        "reason": "DESIGN.md 금지 목록 예외 1: 공통 ui.css의 결정 단추(.btn-go) 규칙이며 이 시안은 쓰지 않음"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-enroll/B.html"
+        ],
+        "createdAt": "2026-12-22T06:04:06.776Z",
+        "reason": "DESIGN.md 금지 목록 예외 1: 공통 ui.css의 결정 단추(.btn-go) 규칙이며 이 시안은 쓰지 않음"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-enroll/C.html"
+        ],
+        "createdAt": "2026-12-22T06:04:06.786Z",
+        "reason": "DESIGN.md 금지 목록 예외 1: 공통 ui.css의 결정 단추(.btn-go) 규칙이며 이 시안은 쓰지 않음"
       }
     ]
   }
