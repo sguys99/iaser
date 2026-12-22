@@ -56,6 +56,17 @@ test('인증 앱 코드 계산이 RFC 6238 시험값과 같다', () => {
   expect(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000)).toBe('287082');
 });
 
+/** README의 제목 아래에 있는 SQL 블록들. 적힌 절차를 그대로 실행해 확인한다. */
+const readmeSql = async (heading: string): Promise<string[]> => {
+  const section = (await readFile(join(repo, 'README.md'), 'utf8')).split(/^#{2,3} /m).find((part) => part.startsWith(`${heading}\n`));
+  return [...(section ?? '').matchAll(/```sql\n([\s\S]*?)```/g)].map(([, block]) => block!);
+};
+
+test('README에 로그인을 되찾는 SQL이 있다', async () => {
+  const headings = ['비밀번호만 잊었을 때', '인증 앱이 든 기기를 잃었을 때', '신뢰하는 인증 앱이 없을 때'];
+  expect(await Promise.all(headings.map(async (heading) => (await readmeSql(heading)).length))).toEqual([1, 2, 1]);
+});
+
 describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, () => {
   const TABLES = ['devices', 'projects', 'accounts', 'project_folders', 'project_accounts'] as const;
   const clients: SupabaseClient[] = [];
@@ -156,6 +167,11 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
   const add = async (client: SupabaseClient, table: string, row: Record<string, unknown>): Promise<string> =>
     (ok(await client.from(table).insert(row).select('*').single()) as { id: string }).id;
 
+  const expectOldPasswordRejected = async ({ email, password }: User) => {
+    const { error } = await createClient(api, key, { auth: { persistSession: false } }).auth.signInWithPassword({ email, password });
+    expect(error?.code).toBe('invalid_credentials');
+  };
+
   /** 정책이 막은 변경은 오류 없이 0행일 수도 있어, 응답 대신 테이블 전체를 비교한다. */
   const snapshot = () =>
     sql(TABLES.map((table) => `select '${table}', coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text), '[]') from public.${table} t`).join(' union all '));
@@ -248,6 +264,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect(ok(await browser.from('devices').select('id, revoked_at')).map(({ id, revoked_at }) => [id, revoked_at !== null]).sort()).toEqual(
         [[browserId, false], [macId, false], [revokedId, true]].sort(),
       );
+      expect(ok(await browser.rpc('live', { d: { id: browserId } }))).toBe(true);
       const id = await add(browser, 'projects', { name: '임시' });
       expect(ok(await browser.from('projects').update({ name: '바꾼 이름' }).eq('id', id).select('name'))).toEqual([{ name: '바꾼 이름' }]);
       expect(ok(await browser.from('projects').delete().eq('id', id).select('id'))).toEqual([{ id }]);
@@ -315,6 +332,8 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect((await client.rpc('trusted_factors')).data ?? []).not.toContain(owner.factorId);
       const allows = await client.rpc('project_allows', { p_project_id: ids.project, p_account_id: ids.account, p_folder_id: ids.folder, p_tool: 'read' });
       expect(allows.data ?? false).toBe(false);
+      // 계산 열을 함수로 직접 불러도 살아 있는 기기인지 알 수 없다.
+      expect((await client.rpc('live', { d: { id: browserId } })).data ?? false).toBe(false);
       expect(await snapshot()).toBe(before);
     });
 
@@ -655,15 +674,49 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect(error).toMatchObject({ code: '42501', message: 'FACTOR_NOT_TRUSTED' });
     });
 
-    test('README의 복구 절차를 거치면 소유자가 새 인증 앱으로 다시 시작한다', async () => {
-      const block = (await readFile(join(repo, 'README.md'), 'utf8')).match(/```sql\n([\s\S]*?)```/)![1]!;
-      await sql(block.replaceAll('사용자 ID', user.id));
+    test('README의 전체 복구를 거치면 소유자가 새 비밀번호와 새 인증 앱으로 다시 시작한다', async () => {
+      const [recover] = await readmeSql('신뢰하는 인증 앱이 없을 때');
+      const password = await sql(recover!.replaceAll('사용자 ID', user.id));
+      expect(password).toMatch(/^[0-9a-f]{32}$/);
+      await expectOldPasswordRejected(user);
+      user.password = password;
       const { auth } = await signIn(user);
       const { session, ...factor } = await enroll(auth);
       const client = as(session.access_token);
       await registerBrowser(client, '복구한 브라우저');
       expect(await trusted(client)).toEqual([factor.factorId]);
       expect(ok(await client.from('devices').select('id').is('revoked_at', null))).toHaveLength(1);
+    });
+
+    test('README대로 잃어버린 인증 앱만 지우면 남은 기기와 인증 앱을 계속 쓰고 새 인증 앱을 더한다', async () => {
+      const made = await createUser();
+      user = made.user;
+      const client = as(made.session.access_token);
+      await registerBrowser(client, '남은 브라우저');
+      const kept = await enroll(made.auth);
+      expect(await trust(client, kept)).toBeUndefined();
+      const laptop = await register(user);
+      const phone = await register(user);
+      ok(await client.rpc('revoke_device', { p_device_id: phone.id }));
+      const lost = as((await signInMfa(user)).access_token);
+
+      const [list, remove] = await readmeSql('인증 앱이 든 기기를 잃었을 때');
+      const rows = (await sql(list!.replaceAll('사용자 ID', user.id))).split('\n').map((row) => row.split('|'));
+      expect(rows.map((row) => [row[0], row.at(-1)])).toEqual([[user.factorId, 't'], [kept.factorId, 't']]);
+      await sql(remove!.replaceAll('사용자 ID', user.id).replaceAll('인증 앱 ID', user.factorId));
+      const [reset] = await readmeSql('비밀번호만 잊었을 때');
+      user.password = await sql(reset!.replaceAll('사용자 ID', user.id));
+
+      // 지운 인증 앱으로 로그인만 해 둔 세션은 나중에도 등록되지 않는다.
+      expect((await lost.rpc('register_browser', { p_name: '잃어버린 휴대폰' })).error?.message).toBe('FACTOR_NOT_TRUSTED');
+      // 지운 인증 앱으로 로그인해 둔 기기는 토큰을 갱신해도 남는다.
+      const refreshed = await laptop.auth.refreshSession();
+      expect(await trusted(as(refreshed.data.session!.access_token))).toEqual([kept.factorId]);
+      const again = await register(kept);
+      expect(again.error).toBeNull();
+      const added = await enroll(again.auth);
+      expect(await trust(again.client, added)).toBeUndefined();
+      expect(await trusted(again.client)).toEqual([kept.factorId, added.factorId].sort());
     });
   });
 
@@ -871,6 +924,26 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       }
       // 비밀번호를 바꾼 브라우저 자신은 남는다.
       expect(ok(await main.from('projects').select('id'))).toHaveLength(1);
+    });
+
+    test('README대로 비밀번호만 바꾸면 예전 비밀번호는 막히고 인증 앱과 기기는 남는다', async () => {
+      const [reset] = await readmeSql('비밀번호만 잊었을 때');
+      const password = await sql(reset!.replaceAll('사용자 ID', user.id));
+      expect(password).toMatch(/^[0-9a-f]{32}$/);
+      await expectOldPasswordRejected(user);
+      user.password = password;
+      expect(ok(await main.from('projects').select('id'))).toHaveLength(1);
+      await registerBrowser(as((await signInMfa(user)).access_token), '새 비밀번호로 로그인');
+    });
+
+    test('다중 인증을 마치기 전에 받은 토큰은 세션이 aal2가 된 뒤에도 거부된다', async () => {
+      const { auth, session } = await signIn(user);
+      const before = as(session.access_token);
+      const after = as((await verify(auth, user.factorId, user.totpSecret)).access_token);
+      expect((await before.rpc('register_browser', { p_name: '이전 토큰' })).error?.message).toBe('SESSION_NOT_ALLOWED');
+      await registerBrowser(after, '새 토큰');
+      expect(ok(await after.from('projects').select('id'))).toHaveLength(1);
+      expect(ok(await before.from('projects').select('id'))).toEqual([]);
     });
 
     test('해제가 진행되는 동안 온 등록·승인 요청은 해제가 끝난 뒤 다시 확인해 거부한다', async () => {

@@ -169,8 +169,11 @@ create policy "브라우저 변경" on public.project_accounts for all to authen
 grant select on public.devices to authenticated;
 
 -- devices의 계산 열. 로그아웃하거나 세션이 끝난 기기를 목록에서 구분하는 표시용이다. 권한 판단은 이 값을 쓰지 않는다.
+-- /rpc/live로 직접 부를 수도 있으므로 호출자가 볼 수 있는 기기만 답하고 나머지는 모두 false다.
 create function public.live(d public.devices) returns boolean
-language sql stable set search_path = '' as $$ select private.is_live(d.id) $$;
+language sql stable set search_path = '' as $$
+  select exists (select 1 from public.devices o where o.id = d.id and private.is_live(o.id))
+$$;
 grant execute on function public.live(public.devices) to authenticated;
 grant select, delete, insert (name), update (name) on public.projects to authenticated;
 grant select, delete, insert (device_id, provider, alias), update (alias) on public.accounts to authenticated;
@@ -216,11 +219,13 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- 본인의 인증 앱을 지금 신뢰하는지 답한다. 신뢰는 승인한 브라우저를 해제할 때 끝난다. 그 브라우저의 로그아웃은 상관없다.
+-- SQL로 지운 인증 앱은 세션이 aal2로 남으므로 인증 앱이 아직 있는지도 본다.
 create function private.factor_trusted(p_factor_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1
     from private.trusted_factors t
+    join auth.mfa_factors f on f.id = t.factor_id
     left join public.devices d on d.id = t.approved_by
     where t.factor_id = p_factor_id and t.user_id = auth.uid() and d.revoked_at is null
   )

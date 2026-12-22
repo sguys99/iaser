@@ -40,19 +40,83 @@ DB 권한 시험은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 �
 
 `apps/web/.env.example`을 `apps/web/.env.local`로 복사해 `VITE_SUPABASE_URL`(프로젝트 주소)과 `VITE_SUPABASE_PUBLISHABLE_KEY`(`sb_publishable_`로 시작하는 공개 키)를 채운다. `.env.local`은 Git에 올라가지 않는다. 두 값은 빌드 결과에 그대로 들어가므로 서버 관리자 키를 넣지 않는다. 회원가입은 막혀 있어 사용자는 Supabase 대시보드에서 만든다.
 
-## 인증 앱을 모두 잃었을 때
+## 로그인을 되찾을 때
 
-신뢰한 인증 앱을 모두 잃거나 누가 지우면 새 기기를 등록할 수 없다. 자동 복구는 없다. 프로젝트 소유자가 Supabase 대시보드에서 직접 푼다.
+웹에는 비밀번호 재설정 화면이 없고 대시보드의 복구 메일도 쓸 수 없다. 프로젝트 소유자가 Supabase 대시보드의 SQL Editor에서 직접 푼다. `사용자 ID`에는 Authentication > Users의 UID를 넣고, 블록마다 전체를 한 번에 실행한다.
 
-1. Authentication에서 비밀번호를 새로 정한다. 비밀번호를 아는 사람이 먼저 등록하는 일을 막는다.
-2. SQL Editor에서 사용자 ID를 넣어 아래를 한 번에 실행한다. 모든 기기가 해제된다.
-3. 바로 새로 로그인해 인증 앱을 등록한다. 이때 등록한 인증 앱이 다시 첫 인증 앱이 된다.
+| 상황 | 절차 |
+|---|---|
+| 비밀번호만 모르고 인증 앱은 쓸 수 있다 | 비밀번호만 잊었을 때 |
+| 인증 앱이 든 휴대폰을 잃었지만 다른 인증 앱이 남아 있다 | 인증 앱이 든 기기를 잃었을 때 |
+| 인증 앱을 모두 잃었거나 누가 지웠다 | 신뢰하는 인증 앱이 없을 때 |
+| 남은 인증 앱마다 ‘새 기기를 등록할 수 없습니다’가 나온다. 그 앱을 추가한 브라우저를 해제하면 생긴다 | 신뢰하는 인증 앱이 없을 때 |
+
+메일 계정을 남이 쓸 수 있다고 의심되면 메일 계정부터 되찾는다. 메일만으로도 로그인의 첫 단계를 통과할 수 있다.
+
+### 비밀번호만 잊었을 때
+
+결과에 새 비밀번호가 한 번만 나온다. 바로 비밀번호 관리자에 저장한다. 인증 앱, 등록한 기기와 열려 있는 로그인은 그대로다.
 
 ```sql
+with made as materialized (
+  select encode(extensions.gen_random_bytes(16), 'hex') as password
+)
+update auth.users
+  set encrypted_password = extensions.crypt(made.password, extensions.gen_salt('bf', 10))
+  from made
+  where id = '사용자 ID'
+  returning made.password as "새 비밀번호";
+```
+
+### 인증 앱이 든 기기를 잃었을 때
+
+대시보드의 ‘Remove MFA factors’는 남은 인증 앱까지 모두 지우므로 쓰지 않는다.
+
+1. 로그인된 브라우저의 연결 상태 화면에서 잃어버린 기기를 원격 해제한다. 목록에 없으면 넘어간다.
+2. 아래로 인증 앱 목록을 본다. 잃어버린 것 말고 `trusted`가 참인 인증 앱이 없으면 여기서 멈추고 ‘신뢰하는 인증 앱이 없을 때’로 간다.
+
+   ```sql
+   select f.id, f.friendly_name, f.created_at, exists (
+     select 1 from private.trusted_factors t left join public.devices d on d.id = t.approved_by
+     where t.factor_id = f.id and d.revoked_at is null
+   ) as trusted
+   from auth.mfa_factors f
+   where f.user_id = '사용자 ID' and f.status = 'verified'
+   order by f.created_at;
+   ```
+
+3. 잃어버린 인증 앱 하나만 지운다. 이 앱으로 로그인해 둔 다른 기기는 그대로 쓸 수 있다.
+
+   ```sql
+   delete from auth.mfa_factors where id = '인증 앱 ID' and user_id = '사용자 ID';
+   ```
+
+4. ‘비밀번호만 잊었을 때’의 SQL로 비밀번호를 바꾼다.
+5. 브라우저에서 로그아웃하고 새 비밀번호와 남은 인증 앱으로 로그인한다. 인증 앱이 하나뿐이면 예비 인증 앱을 등록하는 화면이 나온다. 앱이 두 개일 때는 이 화면이 나오지 않으므로 3번을 먼저 한다.
+
+### 신뢰하는 인증 앱이 없을 때
+
+모든 기기를 해제하고 처음부터 다시 시작한다. 자동 복구는 없다.
+
+1. 아래를 실행하고 결과에 나온 새 비밀번호를 저장한다. 예전 비밀번호를 아는 사람이 먼저 등록하지 못하게 비밀번호도 함께 바꾼다.
+2. 바로 새 비밀번호로 로그인해 인증 앱을 등록한다. 이 인증 앱이 다시 첫 인증 앱이 된다. 인증 앱 등록 대신 코드를 묻거나 등록이 거부되면 그사이 다른 로그인이 있었던 것이므로 1번부터 다시 한다.
+
+```sql
+begin;
+with made as materialized (
+  select encode(extensions.gen_random_bytes(16), 'hex') as password
+)
+update auth.users
+  set encrypted_password = extensions.crypt(made.password, extensions.gen_salt('bf', 10))
+  from made
+  where id = '사용자 ID'
+  returning made.password as "새 비밀번호";
+delete from auth.one_time_tokens where user_id = '사용자 ID';
 delete from auth.sessions where user_id = '사용자 ID';
 delete from auth.mfa_factors where user_id = '사용자 ID';
 update public.devices set revoked_at = now() where user_id = '사용자 ID' and revoked_at is null;
 delete from private.trusted_factors where user_id = '사용자 ID';
+commit;
 ```
 
 ## 폴더 경계
