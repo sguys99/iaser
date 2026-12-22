@@ -545,6 +545,18 @@ describe('중복 메시지 예제', () => {
     }
   });
 
+  test('기준 .gitignore를 폴더로 바꿔 규칙을 지울 수 없다', async () => {
+    const { workspace, git, write } = await prepare();
+    await write('.gitignore', '*.log\n');
+    await write('fixtures/.gitignore', '!*.log\n');
+    await git('add', '--all');
+    await git('commit', '--quiet', '--message=규칙');
+    await rm(join(workspace, 'fixtures/.gitignore'));
+    await write('fixtures/.gitignore/파일', '');
+    await write('fixtures/a.log', '');
+    await expect(workspaceVersion(workspace, 'HEAD')).rejects.toThrow('.gitignore');
+  });
+
   test('UTF-8이 아닌 이름이 있으면 버전을 만들지 않는다', async () => {
     const { workspace, git } = await prepare();
     const name = Buffer.from([0x66, 0xff]);

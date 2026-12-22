@@ -62,6 +62,10 @@ async function listFiles(root: string, ignored: (entries: Entry[]) => Promise<Se
           if (folder === '') continue;
           throw new Error(`하위 저장소(.git 항목)가 있으면 버전으로 식별할 수 없다: ${folder}`);
         }
+        // 무시 판정용 임시 폴더에 같은 이름의 폴더가 생기면 Git이 기준 커밋의 규칙을 읽지 않는다.
+        if (item.isDirectory() && name.toLowerCase() === '.gitignore') {
+          throw new Error(`.gitignore가 폴더면 버전으로 식별할 수 없다: ${folder}`);
+        }
         entries.push({ path: join(folder, name), isFolder: item.isDirectory() });
       }
     }
@@ -88,6 +92,7 @@ const blobHash = (data: Buffer, like: string) =>
  * 줄 끝 변환이나 필터 없이 파일의 바이트를 기준 커밋과 대조하고, 기준 커밋의 .gitignore만 따른다.
  * shortcut: 기준 커밋이 무시하는 파일과 최상위 `.git` 안의 내용은 보지 않으며, Git 객체 자체를 위조하면 알아채지 못한다. 신뢰하지
  * 않는 코드를 돌리는 C02·C03의 OS 격리에서 `.git` 쓰기를 막아야 한다.
+ * shortcut: 추적 파일이 든 무시된 폴더나 `*`가 든 이름은 Git이 무시로 답하지 않을 때가 있다. 버전에 더 넣거나 멈출 뿐 숨기지는 않는다.
  * shortcut: 부를 때마다 추적 파일을 모두 읽는다. 큰 저장소에서 검사 앞뒤가 느려지면 R03에서 캐시를 검토한다.
  */
 export async function workspaceVersion(workspace: string, base: string): Promise<string> {
