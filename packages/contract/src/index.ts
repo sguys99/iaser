@@ -27,6 +27,11 @@ const list =
   <T>(item: Guard<T>) =>
   (v: unknown): v is T[] =>
     Array.isArray(v) && v.every(item);
+/** 빈 검사 목록은 통과 근거가 아니다(3.4절). */
+const nonEmpty =
+  <T>(items: Guard<T[]>) =>
+  (v: unknown): v is T[] =>
+    items(v) && v.length > 0;
 const either =
   <A, B>(a: Guard<A>, b: Guard<B>) =>
   (v: unknown): v is A | B =>
@@ -276,7 +281,7 @@ const evidence = object({
   reproduction: object(checkRecord),
   checkSetRef: text,
   version: text,
-  checks: list(object(checkRecord)),
+  checks: nonEmpty(list(object(checkRecord))),
 });
 /** 3.4절의 쓰기 단계 증거. Mac에만 두고 서버로 보내지 않는다. */
 export type Evidence = Infer<typeof evidence>;

@@ -10,6 +10,9 @@ __pycache__/
 .env.*
 !.env.example
 *.pem
+auth.json
+.credentials.json
+.claude/settings.local.json
 
 # 편집기와 OS
 .idea/

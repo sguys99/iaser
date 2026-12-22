@@ -58,4 +58,4 @@ pnpm test reopen
 
 ## 라이선스
 
-비공개(UNLICENSED). 사용·복제·배포를 허가하지 않는다.
+UNLICENSED. 저장소는 공개돼 있지만 사용·복제·배포를 허가하지 않는다.

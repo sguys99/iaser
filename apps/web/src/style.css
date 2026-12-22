@@ -15,7 +15,7 @@ body {
 h1, p { margin: 0; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 
-/* 배치는 확정 시안 S01 C 첫 연결 화면의 머리 줄과 여백을 따른다. */
+/* B02 로그인과 W01 작업창이 들어올 때까지 쓰는 임시 화면(2026-12-22 사용자 승인). 머리 줄과 여백만 S01 C를 따른다. */
 .page { display: grid; gap: var(--space-12); width: min(100%, 1024px); margin-inline: auto; padding: var(--space-6) var(--space-8) var(--space-12); }
 .page-top { padding-bottom: var(--space-5); border-bottom: var(--line-w) solid var(--line); color: var(--logo-line); }
 /* 표준판 심볼은 25px 이상에서만 쓴다. 32px이면 타일과 홈이 화소에 맞는다. */

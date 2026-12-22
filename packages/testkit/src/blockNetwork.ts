@@ -48,5 +48,5 @@ export function blockNetwork(log: string): () => void {
   };
 }
 
-// 자식 프로세스에서는 NODE_OPTIONS의 --import로 이 파일이 먼저 실행된다.
+// 자식 프로세스와 워커에서는 --require로 이 파일이 먼저 실행된다.
 if (process.env.IASER_NETWORK_LOG) blockNetwork(process.env.IASER_NETWORK_LOG);

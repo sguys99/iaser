@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { chmod, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { Worker, type WorkerOptions } from 'node:worker_threads';
 import {
   ERROR_CODES,
   isEvidence,
@@ -50,6 +51,7 @@ describe('커넥터 계약 형식', async () => {
     const evidence = examples.filter((example) => !('request' in example));
     expect(evidence).toHaveLength(1);
     expect(isEvidence(evidence[0])).toBe(true);
+    expect(isEvidence({ ...evidence[0], checks: [] }), '빈 검사 목록').toBe(false);
   });
 
   test('시험표의 오류 코드와 규격의 오류 코드가 같다', () => {
@@ -155,6 +157,21 @@ describe('외부 네트워크 차단 장치', () => {
     const parent = `import { execFileSync } from 'node:child_process';
       execFileSync('node', ['--input-type=module', '-e', ${JSON.stringify(child)}]);`;
     expect(await during(() => node(parent))).toEqual(['192.0.2.1:8080']);
+  });
+
+  test('워커 스레드의 연결을 막고 센다', async () => {
+    const code = `require('node:net').connect(8080, '192.0.2.1')`;
+    const work = (options?: WorkerOptions) =>
+      new Promise((resolve, reject) => {
+        new Worker(code, { eval: true, ...options }).on('error', reject).on('exit', resolve);
+      });
+    for (const options of [{}, { env: {} }, { execArgv: [] }]) {
+      expect(await during(() => work(options)), JSON.stringify(options)).toEqual(['192.0.2.1:8080']);
+    }
+    const nested = `new (require('node:worker_threads').Worker)(${JSON.stringify(code)}, { eval: true })`;
+    expect(await during(() => exec('node', ['-e', nested], { env: guard.env }))).toEqual([
+      '192.0.2.1:8080',
+    ]);
   });
 
   test('Node가 아닌 프로그램의 연결도 막고 센다', async () => {
@@ -330,6 +347,108 @@ describe('중복 메시지 예제', () => {
     await changed();
   });
 
+  /** 사본에 준비 작업을 커밋한 뒤 그 커밋을 기준으로 삼는다. */
+  const prepare = async (files: Record<string, string> = {}) => {
+    const { workspace } = await copy();
+    const git = async (...args: string[]) => {
+      const identity = ['-c', 'user.name=iaser', '-c', 'user.email=iaser@example.com'];
+      return (await exec('git', [...identity, ...args], { cwd: workspace, env: guard.env })).stdout;
+    };
+    const write = async (path: string, content: string) => {
+      await mkdir(dirname(join(workspace, path)), { recursive: true });
+      await writeFile(join(workspace, path), content);
+    };
+    for (const [path, content] of Object.entries(files)) await write(path, content);
+    await git('add', '--all');
+    await git('commit', '--quiet', '--allow-empty', '--message=준비');
+    const base = (await git('rev-parse', 'HEAD')).trim();
+    const version = () => workspaceVersion(workspace, base);
+    expect(await version()).toBe(base);
+    return { workspace, base, git, write, version };
+  };
+  const hashed = /^h:[0-9a-f]{64}$/;
+
+  test('기준 커밋의 .gitignore만 따르고 새 규칙이 숨긴 파일은 버전에 드러난다', async () => {
+    const ignored = await prepare({ 'sub/.gitignore': 'out/\n*.tmp\n!keep.tmp\n' });
+    await ignored.write('sub/out/a.js', '');
+    await ignored.write('sub/deep/a.tmp', '');
+    expect(await ignored.version(), '기준 커밋의 하위 규칙이 무시하는 파일').toBe(ignored.base);
+    await ignored.write('sub/deep/keep.tmp', '');
+    const kept = await ignored.version();
+    expect(kept, '다시 포함한 파일').toMatch(hashed);
+    await ignored.write('new/.gitignore', '*\n');
+    const hidden = await ignored.version();
+    expect(hidden, '자신까지 숨긴 .gitignore').not.toBe(kept);
+    await ignored.write('new/evil.ts', '');
+    const evil = await ignored.version();
+    expect(evil, '새 .gitignore가 숨긴 파일').not.toBe(hidden);
+    await ignored.write('sub/.gitignore', '*\n');
+    const edited = await ignored.version();
+    await ignored.write('sub/evil.ts', '');
+    expect(await ignored.version(), '바꾼 .gitignore가 숨긴 파일').not.toBe(edited);
+  });
+
+  test('Git 속성과 관계없이 줄 끝 변경이 버전에 드러난다', async () => {
+    const crlf = await prepare({ '.gitattributes': '* text=auto\n' });
+    const text = await readFile(join(crlf.workspace, source), 'utf8');
+    await crlf.write(source, text.replaceAll('\n', '\r\n'));
+    expect(await crlf.version(), '줄 끝 변경').toMatch(hashed);
+  });
+
+  test('버전을 구할 때 저장소 설정의 훅·필터·fsmonitor를 실행하지 않는다', async () => {
+    const programs = await prepare();
+    const ran = join(programs.workspace, '.git/ran');
+    await programs.git('config', 'filter.hide.clean', `touch '${ran}'; cat .git/original`);
+    await programs.write('.git/original', await readFile(join(programs.workspace, source), 'utf8'));
+    await programs.write('.git/info/attributes', 'restoreMessages.ts filter=hide\n');
+    await programs.write(source, '// 변경\n');
+    expect(await programs.version(), '필터가 숨긴 변경').toMatch(hashed);
+
+    await programs.git('config', 'core.fsmonitor', `touch '${ran}'; false`);
+    await programs.git('config', 'hook.spy.command', `touch '${ran}'`);
+    await programs.git('config', 'hook.spy.event', 'post-index-change');
+    await programs.write('.git/hooks/post-index-change', `#!/bin/sh\ntouch '${ran}'\n`);
+    await chmod(join(programs.workspace, '.git/hooks/post-index-change'), 0o755);
+    expect(await programs.version()).toMatch(hashed);
+    await expect(access(ran), '훅·필터·fsmonitor 실행').rejects.toThrow('ENOENT');
+  });
+
+  test('중간 폴더가 링크로 바뀌면 버전에 드러난다', async () => {
+    // 추적 경로의 중간 폴더를 내용이 같은 바깥 폴더로 가는 링크로 바꾼다.
+    const linked = await prepare();
+    const outside = await prepare();
+    await rename(join(linked.workspace, 'apps'), join(linked.workspace, '.git/apps'));
+    await symlink(join(outside.workspace, 'apps'), join(linked.workspace, 'apps'));
+    expect(await linked.version(), '링크로 바뀐 중간 폴더').toMatch(hashed);
+  });
+
+  test('작업 사본이 저장소의 최상위 폴더가 아니면 버전을 만들지 않는다', async () => {
+    const moved = await prepare();
+    const outside = await prepare();
+    await moved.git('config', 'core.worktree', outside.workspace);
+    await moved.write(source, '// 변경\n');
+    await expect(moved.version(), '다른 작업 폴더').rejects.toThrow('최상위 폴더');
+    await expect(workspaceVersion(join(outside.workspace, 'apps'), outside.base)).rejects.toThrow(
+      '최상위 폴더',
+    );
+  });
+
+  test('하위 저장소가 있으면 버전을 만들지 않는다', async () => {
+    // 하위 저장소는 등록 여부와 관계없이 내용을 식별할 수 없으므로 멈춘다.
+    const nested = await prepare();
+    const outside = await prepare();
+    await exec('git', ['clone', '--quiet', outside.workspace, 'module'], {
+      cwd: nested.workspace,
+      env: guard.env,
+    });
+    await expect(nested.version(), '추적하지 않는 하위 저장소').rejects.toThrow('하위 저장소');
+    await nested.git('add', 'module');
+    await nested.git('config', 'submodule.module.ignore', 'all');
+    await nested.git('commit', '--quiet', '--message=하위 모듈');
+    const withModule = (await nested.git('rev-parse', 'HEAD')).trim();
+    await expect(workspaceVersion(nested.workspace, withModule)).rejects.toThrow('하위 저장소');
+  });
+
   test('버전 해시는 정해진 직렬화와 같다', async () => {
     const { workspace, base } = await copy();
     await writeFile(join(workspace, 'package.json'), '{}');
@@ -447,11 +566,33 @@ describe('저장소 경계', () => {
       ['apps/desktop/src/a.ts', "import '@iaser/runner/x';"],
       ['apps/runner/src/a.ts', "import '@iaser/testkit';"],
       ['apps/web/src/a.ts', "import '../../../packages/testkit/src/index.ts';"],
+      ['apps/web/src/a.ts', "type A = import('@iaser/runner').Connector;"],
+      ['apps/web/src/a.ts', 'await import(`@iaser/runner`);'],
+      ['apps/web/src/a.ts', "await import('@iaser/' + 'runner');"],
+      ['apps/web/src/a.ts', "import '@iaser/cli';"],
+      ['apps/web/src/a.ts', "import '../../cli/src/run.ts';"],
+      ['apps/runner/src/a.ts', "import '../../cli/src/run.ts';"],
+      ['apps/runner/src/a.ts', "import '@iaser/web';"],
+      ['apps/runner/src/a.ts', "import './../../web/src/App.tsx';"],
+      ['apps/cli/src/a.ts', "import '../../../apps/desktop/src/a.ts';"],
+      ['apps/runner/src/a.ts', "import { createRequire } from 'node:module';"],
+      ['packages/contract/src/a.ts', "import './../../testkit/src/clock.ts';"],
+      ['packages/contract/src/a.ts', "type A = import('node:fs').Stats;"],
+      ['apps/web/src/a.mts', "import '@iaser/runner';"],
+      ['apps/web/src/a.cts', "import '@iaser/runner';"],
+      ['apps/web/src/a.jsx', "import '@iaser/runner';"],
     ] as const) {
       expect(await boundary(file, code), `${file}: ${code}`).toBe(1);
     }
     expect(await boundary('apps/cli/src/a.ts', "import '@iaser/contract'; import './runner.ts';")).toBe(0);
     expect(await boundary('packages/testkit/src/a.ts', "import '@iaser/runner';")).toBe(0);
+    expect(await boundary('apps/desktop/src/a.ts', "import '@tauri-apps/cli'; import './web/a.ts';")).toBe(0);
+  });
+
+  test('로그인 정보와 개인 설정 파일을 Git이 무시한다', async () => {
+    const paths = ['a/auth.json', 'a/.credentials.json', '.claude/settings.local.json'];
+    const { stdout } = await exec('git', ['-c', 'core.excludesFile=/dev/null', 'check-ignore', '--no-index', ...paths], { cwd: repo });
+    expect(stdout.trim().split('\n')).toEqual(paths);
   });
 
   test('저장소 파일에 개인 경로, 이메일, 인증 파일과 비밀값이 없다', async () => {
