@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "화면은 아직 Tauri 명령을 쓰지 않으므로 아무 권한도 주지 않는다.",
+  "windows": ["main"],
+  "permissions": []
+}

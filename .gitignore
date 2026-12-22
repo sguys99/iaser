@@ -18,3 +18,11 @@ __pycache__/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Tauri 빌드 결과
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# 화면 시험 결과
+test-results/
+playwright-report/

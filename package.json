@@ -10,7 +10,7 @@
   "scripts": {
     "iaser": "node apps/cli/src/main.ts",
     "lint": "eslint .",
-    "typecheck": "tsc -p packages/contract && tsc -p .",
+    "typecheck": "tsc -p packages/contract && tsc -p . && tsc -p apps/web && tsc -p e2e",
     "test": "vitest run",
     "build": "pnpm -r --if-present run build"
   },
@@ -19,6 +19,7 @@
     "@iaser/contract": "workspace:*",
     "@iaser/runner": "workspace:*",
     "@iaser/testkit": "workspace:*",
+    "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "eslint": "10.17.0",
     "typescript": "6.0.3",

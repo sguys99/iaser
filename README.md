@@ -10,16 +10,28 @@ Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키�
 pnpm install --frozen-lockfile
 ```
 
+화면 시험을 돌리려면 브라우저를 한 번 받는다.
+
+```sh
+pnpm exec playwright install chromium
+```
+
+데스크톱 앱은 macOS에서만 확인했다. Xcode Command Line Tools(`xcode-select --install`)와 [rustup](https://rustup.rs)이 필요하고, `cargo`가 `PATH`에 있어야 한다. Rust 버전은 `apps/desktop/src-tauri/rust-toolchain.toml`에 고정돼 있어 첫 빌드 때 rustup이 받는다. 웹과 CLI만 쓸 때는 필요 없다.
+
 ## 실행과 검사
 
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --silent iaser --help` | CLI 실행. 지금은 `--help`와 `--version`만 있다 |
+| `pnpm --filter @iaser/web run dev` | 웹 개발 서버(`http://localhost:5173`). 서비스 워커는 빌드한 웹에만 있다 |
+| `pnpm --filter @iaser/desktop run dev` | 데스크톱 앱 개발 실행. 웹 개발 서버를 함께 띄우므로 위 명령은 먼저 끈다 |
+| `pnpm --filter @iaser/desktop run bundle:debug` | 웹을 빌드해 서명하지 않은 디버그 앱을 만든다. 결과는 `apps/desktop/src-tauri/target/debug/bundle/macos/iaser.app` |
 | `pnpm run lint` | ESLint와 패키지 경계 검사 |
 | `pnpm run typecheck` | 타입 검사 |
 | `pnpm test` | 전체 시험 |
 | `pnpm exec vitest run tests/B01.test.ts` | 작업 ID 하나의 시험 |
-| `pnpm run build` | `build` 스크립트가 있는 패키지만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않는다 |
+| `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
+| `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
 ## 폴더 경계
 
@@ -28,6 +40,8 @@ pnpm install --frozen-lockfile
 | `packages/contract` | [커넥터 계약](docs/connector-contract.md)의 형식과 요청 검사. 웹·Node·Deno 공용 | 없음 |
 | `apps/runner` | Mac 실행기. 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
 | `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
+| `apps/web` | React 웹과 PWA. 색·글자 토큰, 로고, 아이콘은 `design/`의 원본을 그대로 쓴다. 글꼴은 npm 패키지에서 빌드에 넣어 외부 요청이 없다 | `contract`, `design/system/tokens.css`, `design/assets/logo` |
+| `apps/desktop` | Tauri 2 macOS 앱. `apps/web`의 빌드 결과를 화면으로 쓴다. 실행기와 별도 프로세스이고 Tauri 권한은 비어 있다 | `apps/web/dist` |
 | `packages/testkit` | 가짜 공급자, 고정 시계, 예제 복사, 네트워크 차단. 시험 전용 | `contract`, `runner` |
 | `examples/duplicate-message` | 오류를 심어 둔 예제 저장소. 워크스페이스에 넣지 않는다 | 없음 |
 

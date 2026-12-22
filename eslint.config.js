@@ -24,7 +24,17 @@ const restrict = (...patterns) => ({
 });
 
 export default defineConfig(
-  globalIgnores(['.claude/', '.agents/', '.playwright-mcp/', 'design/', 'examples/', '**/dist/']),
+  globalIgnores([
+    '.claude/',
+    '.agents/',
+    '.playwright-mcp/',
+    'design/',
+    'examples/',
+    '**/dist/',
+    'apps/desktop/src-tauri/',
+    'test-results/',
+    'playwright-report/',
+  ]),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],

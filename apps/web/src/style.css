@@ -1,0 +1,30 @@
+/* 색·글자·간격은 design/system/tokens.css의 의미 토큰만 쓴다. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+h1, p { margin: 0; }
+::selection { background: var(--accent); color: var(--on-accent); }
+
+/* 배치는 확정 시안 S01 C 첫 연결 화면의 머리 줄과 여백을 따른다. */
+.page { display: grid; gap: var(--space-12); width: min(100%, 1024px); margin-inline: auto; padding: var(--space-6) var(--space-8) var(--space-12); }
+.page-top { padding-bottom: var(--space-5); border-bottom: var(--line-w) solid var(--line); color: var(--logo-line); }
+/* 표준판 심볼은 25px 이상에서만 쓴다. 32px이면 타일과 홈이 화소에 맞는다. */
+.page-top svg { display: block; width: auto; height: 32px; }
+.page-top .logo-accent { fill: var(--logo-accent); }
+.empty { display: grid; gap: var(--space-3); }
+.empty h1 { font-size: var(--fs-display); line-height: var(--lh-display); font-weight: var(--fw-heavy); letter-spacing: -0.03em; text-wrap: balance; }
+.empty p { max-width: var(--w-measure); font-size: var(--fs-body); line-height: var(--lh-body); color: var(--text-2); }
+
+@media (max-width: 767px) {
+  .page { gap: var(--space-8); padding: var(--space-5) var(--space-5) var(--space-8); }
+}
