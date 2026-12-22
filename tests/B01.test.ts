@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { chmod, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -142,6 +143,7 @@ describe('외부 네트워크 차단 장치', () => {
     expect(await during(() => fetch(target))).toEqual(['192.0.2.1:8080']);
     const udp = createSocket('udp4');
     expect(await during(async () => udp.send('x', 53, '192.0.2.1'))).toEqual(['192.0.2.1:udp']);
+    expect(await during(async () => udp.connect(53, '192.0.2.1'))).toEqual(['192.0.2.1:53']);
     udp.close();
   });
 
@@ -273,6 +275,10 @@ describe('중복 메시지 예제', () => {
     await fake.start({ runId: 'r1', accountId: 'a1', mode: 'write', instruction: '-', workspace: '-' });
     expect(fake.charges).toEqual([{ runId: 'r1', cost: 'unknown' }]);
     expect(await fake.lookup('r2')).toBe('unknown');
+    // 같은 실행을 다시 불러도 한 번으로 합치지 않아야 중복 실행이 드러난다.
+    await fake.start({ runId: 'r1', accountId: 'a1', mode: 'write', instruction: '-', workspace: '-' });
+    expect(fake.calls).toHaveLength(2);
+    expect(fake.charges).toHaveLength(2);
   });
 
   test('버전 해시는 추가·변경·삭제·모드·링크와 숨긴 변경을 모두 구분한다', async () => {
@@ -292,8 +298,13 @@ describe('중복 메시지 예제', () => {
     const original = await readFile(file, 'utf8');
     await writeFile(file, `${original}// 변경\n`);
     const modified = await changed();
+    await chmod(file, 0o755);
+    await changed();
+    await chmod(file, 0o644);
     await git('add', '--all');
     expect(await version(), '스테이징은 버전을 바꾸지 않는다').toBe(modified);
+    const staged = (await git('diff', '--cached', '--name-only')).stdout;
+    expect(staged, '버전을 구해도 사용자의 스테이징은 그대로다').toBe(`${source}\n`);
     await git('update-index', '--assume-unchanged', source);
     await writeFile(file, `${original}// 숨긴 변경\n`);
     await changed();
@@ -317,6 +328,44 @@ describe('중복 메시지 예제', () => {
     await changed();
     await writeFile(join(workspace, 'node_modules.log'), 'a');
     await changed();
+  });
+
+  test('버전 해시는 정해진 직렬화와 같다', async () => {
+    const { workspace, base } = await copy();
+    await writeFile(join(workspace, 'package.json'), '{}');
+    await rm(join(workspace, source));
+    // Git은 변경·삭제와 추가를 따로 알려 주므로 추가한 경로를 맨 앞에 둬 정렬까지 확인한다.
+    await symlink('package.json', join(workspace, 'a-link'));
+    await writeFile(join(workspace, 'b.sh'), 'b', { mode: 0o755 });
+    const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+    const fields = [
+      base,
+      ...['a-link', 'A', '120000', sha256('package.json')],
+      ...[source, 'D', '000000', ''],
+      ...['b.sh', 'A', '100755', sha256('b')],
+      ...['package.json', 'M', '100644', sha256('{}')],
+    ];
+    const expected = `h:${sha256(fields.map((field) => `${field}\0`).join(''))}`;
+    expect(await workspaceVersion(workspace, base)).toBe(expected);
+  });
+
+  test('신호로 끝난 검사는 통과가 아니고 부모의 환경 변수는 검사에 넘어가지 않는다', async () => {
+    const { workspace, base } = await copy();
+    process.env.IASER_TEST_LEAK = '1';
+    try {
+      const { checks } = await runChecks({
+        workspace,
+        base,
+        env: guard.env,
+        checks: [
+          ['node', '-e', "process.kill(process.pid, 'SIGKILL')"],
+          ['node', '-e', 'process.exit(process.env.IASER_TEST_LEAK ? 1 : 0)'],
+        ],
+      });
+      expect(checks.map((c) => c.exitCode)).toEqual([null, 0]);
+    } finally {
+      delete process.env.IASER_TEST_LEAK;
+    }
   });
 
   test('빈 검사 목록과 검사 중 바뀐 사본은 결과로 인정하지 않는다', async () => {
@@ -375,6 +424,12 @@ describe('CLI', () => {
 });
 
 describe('저장소 경계', () => {
+  test('줄 끝을 바꾸는 Git 설정에서도 커밋한 바이트 그대로 받는다', async () => {
+    const path = 'examples/duplicate-message/package.json';
+    const { stdout } = await exec('git', ['check-attr', 'text', '--', path], { cwd: repo });
+    expect(stdout).toBe(`${path}: text: unset\n`);
+  });
+
   test('패키지 경계를 넘는 import를 ESLint가 막는다', async () => {
     const eslint = new ESLint({ cwd: repo });
     const boundary = async (filePath: string, code: string) => {
