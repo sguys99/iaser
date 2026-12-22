@@ -1,0 +1,28 @@
+{
+  "name": "iaser",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "iaser": "node apps/cli/src/main.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc -p packages/contract && tsc -p .",
+    "test": "vitest run",
+    "build": "pnpm -r --if-present run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@iaser/contract": "workspace:*",
+    "@iaser/runner": "workspace:*",
+    "@iaser/testkit": "workspace:*",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}

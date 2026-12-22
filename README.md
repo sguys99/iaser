@@ -1,72 +1,47 @@
-# Simple Next.js Fullstack Template
+# iaser(이어서)
 
-Next.js 15 App Router, TailwindCSS v4, shadcn/ui, Vercel AI SDK가 미리 통합된 풀스택 스타터 템플릿입니다. 단일 Next.js 앱으로 UI와 API를 함께 개발할 수 있도록 구성되어 있습니다.
+여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01)만 있고 실제 계정에는 연결하지 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
 
-## 기술 스택
+## 설치
 
-- **Framework**: Next.js 15 (App Router) · React 19 · TypeScript
-- **Styling**: TailwindCSS v4 · shadcn/ui (new-york / zinc)
-- **AI**: Vercel AI SDK (Anthropic / OpenAI)
-- **Testing**: Vitest · React Testing Library
-- **Tooling**: ESLint · Prettier · Docker
+Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키는 쓰지 않는다.
 
-## 빠른 시작
-
-```bash
-# 1. 의존성 설치
-npm install
-
-# 2. 환경 변수 설정
-cp .env.example .env.local
-# .env.local 에 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY 입력
-
-# 3. 개발 서버 실행
-npm run dev
+```sh
+pnpm install --frozen-lockfile
 ```
 
-브라우저에서 [http://localhost:3000](http://localhost:3000) 접속.
+## 실행과 검사
 
-## 스크립트
+| 명령 | 하는 일 |
+|---|---|
+| `pnpm --silent iaser --help` | CLI 실행. 지금은 `--help`와 `--version`만 있다 |
+| `pnpm run lint` | ESLint와 패키지 경계 검사 |
+| `pnpm run typecheck` | 타입 검사 |
+| `pnpm test` | 전체 시험 |
+| `pnpm exec vitest run tests/B01.test.ts` | 작업 ID 하나의 시험 |
+| `pnpm run build` | `build` 스크립트가 있는 패키지만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않는다 |
 
-| 명령 | 설명 |
-|------|------|
-| `npm run dev` | 개발 서버 실행 |
-| `npm run build` | 프로덕션 빌드 (`output: standalone`) |
-| `npm run start` | 빌드된 앱 실행 |
-| `npm run lint` | ESLint 검사 |
-| `npm run format` | Prettier 포맷팅 |
-| `npm run typecheck` | TypeScript 타입체크 |
-| `npm test` | Vitest 1회 실행 |
-| `npm run test:watch` | Vitest watch 모드 |
+## 폴더 경계
 
-## 디렉토리 구조
+| 폴더 | 내용 | 가져올 수 있는 것 |
+|---|---|---|
+| `packages/contract` | [커넥터 계약](docs/connector-contract.md)의 형식과 요청 검사. 웹·Node·Deno 공용 | 없음 |
+| `apps/runner` | Mac 실행기. 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
+| `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
+| `packages/testkit` | 가짜 공급자, 고정 시계, 예제 복사, 네트워크 차단. 시험 전용 | `contract`, `runner` |
+| `examples/duplicate-message` | 오류를 심어 둔 예제 저장소. 워크스페이스에 넣지 않는다 | 없음 |
 
-```
-.
-├── src/
-│   ├── app/            # App Router (layout, page, api/*)
-│   ├── components/ui/  # shadcn/ui 컴포넌트
-│   ├── lib/            # 유틸, 경로 상수, 설정 로더
-│   └── __tests__/      # Vitest 테스트
-├── public/             # 정적 자산
-├── configs/            # 프롬프트/설정 파일
-├── data/               # 데이터 (raw, intermediate, processed)
-├── docs/               # PRD/가이드 템플릿
-└── img/                # 이미지
-```
+## 예제로 오류 재현
 
-## shadcn/ui 컴포넌트 추가
+작업창을 다시 열면 마지막 메시지가 두 번 보이는 오류다. 12건 중 1건이 실패하고 종료 코드는 1이다.
 
-```bash
-npx shadcn@latest add card input dialog
+```sh
+cd examples/duplicate-message
+pnpm test reopen
 ```
 
-## Docker
-
-```bash
-docker compose up --build
-```
+`tests/B01.test.ts`는 예제를 임시 폴더 두 곳에 복사해 같은 기준 커밋과 오류가 나오는지, 수정하면 통과하는지, 외부 연결과 과금이 0건인지 확인한다.
 
 ## 라이선스
 
-Apache 2.0. [LICENSE](LICENSE) 참고.
+비공개(UNLICENSED). 사용·복제·배포를 허가하지 않는다.

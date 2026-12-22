@@ -1,0 +1,12 @@
+{
+  "name": "@iaser/testkit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@iaser/contract": "workspace:*",
+    "@iaser/runner": "workspace:*"
+  }
+}

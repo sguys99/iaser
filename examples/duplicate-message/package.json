@@ -1,0 +1,10 @@
+{
+  "name": "duplicate-message",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "test": "f() { node --test --test-name-pattern=\"${1:-.}\"; }; f",
+    "typecheck": "tsc -p ."
+  }
+}
