@@ -26,6 +26,10 @@ Thumbs.db
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 
+# Supabase CLI가 만드는 연결 정보와 임시 파일
+supabase/.temp/
+supabase/.branches/
+
 # 화면 시험 결과
 test-results/
 playwright-report/

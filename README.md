@@ -30,8 +30,11 @@ pnpm exec playwright install chromium
 | `pnpm run typecheck` | 타입 검사 |
 | `pnpm test` | 전체 시험 |
 | `pnpm exec vitest run tests/B01.test.ts` | 작업 ID 하나의 시험 |
+| `pnpm exec vitest run tests/B02.test.ts` | DB 권한 시험. 이 기기에서는 이유를 표시하고 건너뛴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
+
+DB 권한 시험은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
 ## 폴더 경계
 
@@ -42,6 +45,7 @@ pnpm exec playwright install chromium
 | `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
 | `apps/web` | React 웹과 PWA. 색·글자 토큰, 로고, 아이콘은 `design/`의 원본을 그대로 쓴다. 글꼴은 npm 패키지에서 빌드에 넣어 외부 요청이 없다 | `contract`, `design/system/tokens.css`, `design/assets/logo` |
 | `apps/desktop` | Tauri 2 macOS 앱. `apps/web`의 빌드 결과를 화면으로 쓴다. 실행기와 별도 프로세스이고 Tauri 권한은 비어 있다 | `apps/web/dist` |
+| `supabase` | DB 구조와 접근 정책, 시험용 Supabase 설정. 로컬 경로는 저장하지 않는다 | 없음 |
 | `packages/testkit` | 가짜 공급자, 고정 시계, 예제 복사, 네트워크 차단. 시험 전용 | `contract`, `runner` |
 | `examples/duplicate-message` | 오류를 심어 둔 예제 저장소. 워크스페이스에 넣지 않는다 | 없음 |
 

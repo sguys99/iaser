@@ -23,7 +23,33 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
       - run: pnpm run typecheck
-      - run: pnpm test
+      # DB가 필요한 B02는 아래 db 작업에서 돌린다.
+      - run: pnpm test --exclude tests/B02.test.ts
       - run: pnpm run build
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm exec playwright test
+
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE: npx --yes supabase@3.7.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      # 필요한 서비스만 켜는 설정은 supabase/config.toml에 있다. 시작할 때 마이그레이션도 적용한다.
+      - run: $SUPABASE start
+      - run: |
+          vars=$($SUPABASE status -o env --override-name api.url=B02_API_URL,db.url=B02_DB_URL,auth.publishable_key=B02_KEY,auth.secret_key=B02_SECRET)
+          set -a
+          eval "$vars"
+          set +a
+          pnpm exec vitest run tests/B02.test.ts
+      - if: failure()
+        run: for name in db auth realtime storage rest; do docker logs --tail 80 "supabase_${name}_iaser" || true; done
