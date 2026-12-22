@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { leave, nextStep, setup, signIn, startEnroll, trustFactor, verifyCode, faultCode, type Step } from './server.ts';
-import { CodeForm, ErrorLine, focusOnMount, Logo, Mark, messageOf, onSubmit, Submit, useAction, When, type Go } from './ui.tsx';
+import { Button, CodeForm, ErrorLine, focusOnMount, Logo, Mark, messageOf, onSubmit, Submit, useAction, When, type Go } from './ui.tsx';
 
 const STAGES = ['로그인', '다중 인증', 'Mac 등록', '계정 연결'];
 
@@ -36,7 +36,7 @@ export function Frame({ stage, wide, children }: { stage?: number | false; wide?
 }
 
 const NOTICES = {
-  ended: '로그인이 만료됐습니다. 오래 쓰지 않았거나 다른 기기에서 이 기기를 해제한 경우입니다. 다시 로그인하세요.',
+  ended: '로그인이 끝났습니다. 오래 쓰지 않았거나, 다른 탭에서 로그아웃했거나, 다른 기기에서 이 기기를 해제한 경우입니다. 다시 로그인하세요.',
   refused: '서버가 이 기기의 로그인을 끝냈습니다. 다른 기기에서 원격 해제했을 수 있습니다. 계속 쓰려면 다시 로그인하세요.',
 };
 
@@ -78,9 +78,9 @@ export function Login({ notice, go }: { notice?: keyof typeof NOTICES; go: Go })
   );
 }
 
-const Back = ({ onBack }: { onBack: () => void }) => <button className="link" type="button" onClick={onBack}>이전 단계</button>;
+const Back = ({ onBack }: { onBack: () => Promise<void> }) => <Button className="link" onPress={onBack}>이전 단계</Button>;
 /** 서버의 세션만 끝내고 기기 등록은 남긴다. revoke_device로 해제하면 이 브라우저에서 추가한 예비 인증 앱도 신뢰를 잃는다. */
-export const signOut = (go: Go) => () => void go(async () => { await leave(); return nextStep(); });
+export const signOut = (go: Go) => () => go(async () => { await leave(); return nextStep(); });
 
 const EnrollHead = ({ email, spare }: { email: string; spare: boolean }) => (
   <div className="head">
@@ -108,7 +108,7 @@ export function Enroll({ email, spare, factorId, qr, secret, renewed, go }: Enro
     } catch (error) {
       const failed = faultCode(error);
       // 서버는 확인하지 않은 등록을 일정 시간 뒤 지운다. 화면의 QR 코드도 더는 쓸 수 없어 새로 받는다.
-      if (failed === 'mfa_factor_not_found') return void (await go(async () => ({ ...(await startEnroll()) as EnrollStep, renewed: true })));
+      if (failed === 'mfa_factor_not_found') return void (await go(async () => ({ ...(await startEnroll(spare)) as EnrollStep, renewed: true })));
       if (failed === 'mfa_verification_failed') return `${messageOf(failed)} 계속 맞지 않으면 인증 앱이 있는 기기의 시간을 자동 설정으로 바꾸세요.`;
       throw error;
     }
@@ -120,7 +120,7 @@ export function Enroll({ email, spare, factorId, qr, secret, renewed, go }: Enro
   };
   const form = <CodeForm legend="인증 앱의 6자리 코드" go={go} onCode={onCode} />;
   // 예비 등록에서 돌아가면 권유 화면이다. 첫 등록에서 돌아가면 로그인부터 다시 한다.
-  const back = <Back onBack={spare ? () => void go(() => nextStep(true)) : signOut(go)} />;
+  const back = <Back onBack={spare ? () => go(() => nextStep(true)) : signOut(go)} />;
   const again = renewed && (
     <p className="ok" role="status">
       <Mark as="act" /><span>마치지 않은 이전 등록은 더 쓸 수 없어 새로 만들었습니다. 인증 앱에 방금 추가한 iaser 항목이 있으면 지우고 다시 등록하세요.</span>
@@ -180,6 +180,9 @@ export function Code({ email, factorIds, untrusted, go }: Extract<Step, { name: 
   const [index, setIndex] = useState(0);
   const first = setup() === 'started';
   const several = factorIds.length > 1;
+  const next = (index + 1) % factorIds.length;
+  // 예비 앱이 여럿이면 번호로 구별한다.
+  const spareName = factorIds.length > 2 ? `예비 인증 앱 ${index}` : '예비 인증 앱';
   const onCode = async (code: string) => {
     try {
       await verifyCode(factorIds[index]!, code);
@@ -196,18 +199,18 @@ export function Code({ email, factorIds, untrusted, go }: Extract<Step, { name: 
         <h1 className="t-title">인증 앱 코드</h1>
         <p className="t-small t-2">{first && '4단계 중 2단계입니다. '}<code className="c">{email}</code>으로 로그인했습니다.</p>
       </div>
-      {untrusted && <ErrorLine>방금 쓴 인증 앱으로는 새 기기를 등록할 수 없습니다. 처음 등록한 인증 앱을 사용하세요.</ErrorLine>}
+      {untrusted && <ErrorLine>방금 쓴 인증 앱으로는 새 기기를 등록할 수 없습니다. 처음 등록한 인증 앱을 사용하세요. 그 앱도 쓸 수 없다면 README의 ‘로그인을 되찾을 때’를 따르세요.</ErrorLine>}
       <CodeForm
         key={index}
-        legend={index === 0 ? '인증 앱의 6자리 코드' : '예비 인증 앱의 6자리 코드'}
+        legend={index === 0 ? '인증 앱의 6자리 코드' : `${spareName}의 6자리 코드`}
         hint={several ? (index === 0 ? '첫 인증 앱의 코드를 입력하세요.' : undefined) : `${email} 계정에 연결한 인증 앱의 코드입니다.`}
         go={go}
         onCode={onCode}
       />
       <div className="links">
         {several && (
-          <button className="link" type="button" onClick={() => setIndex((index + 1) % factorIds.length)}>
-            {index === 0 ? '다른 인증 앱 사용' : '첫 인증 앱 사용'}
+          <button className="link" type="button" onClick={() => setIndex(next)}>
+            {next === 0 ? '첫 인증 앱 사용' : '다른 인증 앱 사용'}
           </button>
         )}
         <Back onBack={signOut(go)} />
@@ -218,7 +221,7 @@ export function Code({ email, factorIds, untrusted, go }: Extract<Step, { name: 
 
 export function Offer({ first, untrusted, go }: Extract<Step, { name: 'offer' }> & { go: Go }) {
   const trust = useAction(go);
-  const skip = <button className="btn" type="button" onClick={() => void go()}>{first ? '건너뛰고 Mac 등록' : '건너뛰고 연결 상태 보기'}</button>;
+  const skip = <Button onPress={() => go()}>{first ? '건너뛰고 Mac 등록' : '건너뛰고 연결 상태 보기'}</Button>;
   if (untrusted.length > 0) {
     return (
       <Frame stage={first && 2}>
@@ -231,17 +234,17 @@ export function Offer({ first, untrusted, go }: Extract<Step, { name: 'offer' }>
           {untrusted.map(({ id, at }) => (
             <li key={id} className="app-item">
               <span id={`app-${id}`}><When at={at} />에 추가한 인증 앱</span>
-              <button className="btn" type="button" aria-describedby={`app-${id}`} aria-busy={trust.busy}
-                onClick={() => void trust.run(async () => {
+              <Button aria-describedby={`app-${id}`}
+                onPress={() => trust.run(async () => {
                   await trustFactor(id);
                   await go(() => nextStep(true));
                 })}>
                 예비 인증 앱 등록 마치기
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
-        <p className="t-small t-2">추가한 기억이 없다면 다른 사람이 비밀번호를 알고 있을 수 있습니다. 건너뛴 뒤 Supabase 대시보드에서 그 인증 앱을 지우고 비밀번호를 바꾸세요.</p>
+        <p className="t-small t-2">추가한 기억이 없다면 등록을 마치지 말고 건너뛰세요. 다른 사람이 비밀번호를 알고 있을 수 있으니 비밀번호를 바꾸세요. 비밀번호를 바꾸고 그 인증 앱만 지우는 방법은 README의 ‘로그인을 되찾을 때’에 있습니다.</p>
         {trust.error && <ErrorLine>등록을 마치지 못했습니다. {messageOf(trust.error)}</ErrorLine>}
         <div className="part">{skip}</div>
       </Frame>
@@ -262,7 +265,7 @@ export function Offer({ first, untrusted, go }: Extract<Step, { name: 'offer' }>
         </ul>
       </div>
       <div className="part">
-        <button className="btn btn-primary" type="button" onClick={() => void go(startEnroll)}>예비 인증 앱 등록</button>
+        <Button className="btn btn-primary" onPress={() => go(() => startEnroll(true))}>예비 인증 앱 등록</Button>
         {skip}
       </div>
     </Frame>
@@ -276,7 +279,7 @@ export function Accounts({ first, mac, go }: { first: boolean; mac: string; go: 
         <h1 className="t-title" ref={focusOnMount} tabIndex={-1}>계정 연결</h1>
         <p className="t-small t-2">{mac} 등록을 마쳤습니다. 계정 연결은 아직 지원하지 않습니다. 지금은 등록한 기기를 확인하고 해제할 수 있습니다.</p>
       </div>
-      <button className="btn btn-primary" type="button" onClick={() => void go()}>연결 상태 보기</button>
+      <Button className="btn btn-primary" onPress={() => go()}>연결 상태 보기</Button>
     </Frame>
   );
 }

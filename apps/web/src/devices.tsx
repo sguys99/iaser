@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { signOut } from './auth.tsx';
 import { active, faultCode, isSelf, listDevices, revokeDevice, type Device } from './server.ts';
-import { ErrorLine, focusOnMount, Icon, Logo, Mark, messageOf, useAction, When, type Go } from './ui.tsx';
+import { Button, ErrorLine, focusOnMount, Icon, Logo, Mark, messageOf, useAction, When, type Go } from './ui.tsx';
 
 /**
  * 화면이 보이는 동안 기기 목록을 5초마다 다시 받는다. 이 기기가 해제됐으면 로그인으로 돌아간다.
@@ -9,15 +9,21 @@ import { ErrorLine, focusOnMount, Icon, Logo, Mark, messageOf, useAction, When, 
  */
 export function useDevices(initial: Device[], go: Go) {
   const [state, setState] = useState({ devices: initial, offline: false, checkedAt: new Date() });
-  const latest = useRef(0);
+  const sent = useRef(0);
+  const applied = useRef(0);
   const refresh = async () => {
-    const mine = ++latest.current;
+    const mine = ++sent.current;
+    // 이미 반영한 것보다 먼저 보낸 요청의 답만 버린다. 마지막 요청의 답만 받으면 주기보다 느린 서버의 답을 모두 버리게 된다.
+    const isOld = () => {
+      if (mine < applied.current) return true;
+      applied.current = mine;
+      return false;
+    };
     try {
       const devices = await listDevices();
-      // 늦게 온 옛 답으로 덮지 않는다.
-      if (mine === latest.current) setState({ devices, offline: false, checkedAt: new Date() });
+      if (!isOld()) setState({ devices, offline: false, checkedAt: new Date() });
     } catch (error) {
-      if (mine !== latest.current) return;
+      if (isOld()) return;
       if (faultCode(error) === 'SESSION') await go();
       else setState((last) => ({ ...last, offline: true }));
     }
@@ -56,7 +62,7 @@ export function Devices({ devices: initial, go }: { devices: Device[]; go: Go })
     (row ?? document.getElementById('devices-title'))?.focus();
   };
   const revokeButton = (device: Device) => (
-    <button className="btn btn-danger-q" type="button" id={`revoke-${device.id}`} aria-label={`${device.name} 원격 해제`}
+    <button className="btn btn-danger-q" type="button" id={`revoke-${device.id}`} aria-label={`${device.name} 원격 해제`} aria-describedby={`when-${device.id}`}
       aria-pressed={device.id === selected} onClick={() => setSelected(device.id)}>
       원격 해제
     </button>
@@ -102,7 +108,7 @@ export function Devices({ devices: initial, go }: { devices: Device[]; go: Go })
               <span className="who"><b>이 브라우저</b>{self && <span className="t-3">{self.name}, <When at={self.created_at} /> 다중 인증 완료</span>}</span>
               <span className="state">{!offline && <span className="lbl"><Mark as="done" />연결됨</span>}</span>
               <span className="go">
-                <button className="btn" type="button" onClick={signOut(go)}>로그아웃</button>
+                <Button onPress={signOut(go)}>로그아웃</Button>
               </span>
             </li>
             <li data-wire={offline ? 'off' : undefined} aria-current={offline || undefined}>
@@ -111,13 +117,13 @@ export function Devices({ devices: initial, go }: { devices: Device[]; go: Go })
               <span className="state">
                 {offline ? <span className="status" data-act=""><Mark as="act" />연결 끊김</span> : <span className="lbl"><Mark as="done" />연결됨</span>}
               </span>
-              <span className="go">{offline && <button className="btn" type="button" onClick={() => void refresh()}>다시 시도</button>}</span>
+              <span className="go">{offline && <Button onPress={refresh}>다시 시도</Button>}</span>
             </li>
             {/* 서버는 아직 실행기가 켜져 있는지 모른다. 켜진 선과 ‘연결됨’을 쓰지 않는다. */}
             {macs.map((mac) => (
               <li key={mac.id} className={macs.length > 1 ? 'sub' : undefined} data-wire="off" data-stub="off" aria-current={mac.id === selected || undefined}>
                 <span className="node" data-dim=""><Icon name="mac" /></span>
-                <span className="who"><b>{mac.name} 실행기</b><span className="t-3">macOS, <When at={mac.created_at} /> 등록</span></span>
+                <span className="who"><b>{mac.name} 실행기</b><span className="t-3" id={`when-${mac.id}`}>macOS, <When at={mac.created_at} /> 등록</span></span>
                 <span className="state t-3">{mac.live ? '실행기 연결 여부는 아직 표시하지 않습니다.' : '로그인 끝남. 다시 쓰려면 새로 등록하세요.'}</span>
                 <span className="go">{revokeButton(mac)}</span>
               </li>
@@ -127,7 +133,7 @@ export function Devices({ devices: initial, go }: { devices: Device[]; go: Go })
           {browsers.filter((device) => !isSelf(device)).map((device) => (
             <div className="chain-side" key={device.id}>
               <Icon name={/^(iPhone|iPad|Android)/.test(device.name) ? 'phone' : 'mac'} />
-              <b>{device.name}</b><span><When at={device.created_at} /> 등록{!device.live && ', 로그인 끝남'}</span>
+              <b>{device.name}</b><span id={`when-${device.id}`}><When at={device.created_at} /> 등록{!device.live && ', 로그인 끝남'}</span>
               {revokeButton(device)}
             </div>
           ))}
@@ -154,7 +160,7 @@ function Removal({ device, refresh, close, go }: { device: Device; refresh: () =
   useEffect(() => heading.current?.focus(), [done]);
 
   const steps = [
-    ['해제할 기기 확인', <>{device.name}, <When at={device.created_at} /> 등록</>],
+    ['해제할 기기 확인', <span id="removing">{device.name}, <When at={device.created_at} /> 등록</span>],
     ['영향 확인', done ? '완료' : '지금 할 일'],
     ['원격 해제', done ? <When at={done} /> : '서버가 이 기기의 로그인을 끝냅니다'],
     ['해제 확인', done ? '서버의 기기 목록에서 확인' : '서버의 기기 목록에서 다시 확인'],
@@ -199,7 +205,7 @@ function Removal({ device, refresh, close, go }: { device: Device; refresh: () =
             ? <button className="btn" type="button" onClick={close}>닫기</button>
             : (
               <>
-                <button className="btn btn-danger" type="button" aria-busy={busy}
+                <button className="btn btn-danger" type="button" aria-describedby="removing" aria-busy={busy}
                   onClick={() => void run(async () => { await revokeDevice(device.id); await refresh(); })}>
                   {busy ? <><Mark as="run" />해제 중</> : '원격 해제'}
                 </button>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Code, Enroll, Frame, Login, Offer } from './auth.tsx';
+import { Code, Enroll, Frame, Login, Offer, signOut } from './auth.tsx';
 import { Devices } from './devices.tsx';
 import { MacSetup } from './mac.tsx';
 import { badEnv, faultCode, nextStep, type Step } from './server.ts';
-import { focusOnMount, Mark, messageOf, type Go } from './ui.tsx';
+import { Button, focusOnMount, Mark, messageOf, type Go } from './ui.tsx';
 
 type Work = () => Promise<Step>;
 
@@ -55,7 +55,9 @@ export function App() {
         <p className="t-small t-2">
           {failure.code === 'OFFLINE' ? '인터넷 연결을 확인하고 다시 시도하세요. 이 브라우저의 로그인은 지우지 않았습니다.' : messageOf(failure.code)}
         </p>
-        <Retry onRetry={() => go(failure.retry)} />
+        <Button className="btn btn-primary" onPress={() => go(failure.retry)}>다시 시도</Button>
+        {/* 같은 오류가 되풀이되면 다시 시도로는 벗어날 수 없다. 끊긴 동안에는 로그인을 남겨 둔다. */}
+        {failure.code !== 'OFFLINE' && <Button onPress={signOut(go)}>로그아웃</Button>}
       </Frame>
     );
   }
@@ -76,23 +78,4 @@ export function App() {
     case 'devices':
       return <Devices devices={step.devices} go={go} />;
   }
-}
-
-function Retry({ onRetry }: { onRetry: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      className="btn btn-primary"
-      type="button"
-      aria-busy={busy}
-      onClick={async () => {
-        if (busy) return;
-        setBusy(true);
-        await onRetry();
-        setBusy(false);
-      }}
-    >
-      {busy ? <><Mark as="run" />확인 중</> : '다시 시도'}
-    </button>
-  );
 }

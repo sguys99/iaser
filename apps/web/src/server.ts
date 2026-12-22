@@ -13,11 +13,28 @@ export const badEnv = [
 const SESSION_KEY = 'iaser.auth';
 const SETUP_KEY = 'iaser.setup';
 
+/**
+ * 토큰의 만료 시각을 이 기기의 시계로 다시 적어 저장한다. 서버의 시각 그대로면 시계가 빠른 기기는 요청마다 토큰을 갱신하고,
+ * 느린 기기는 만료된 토큰을 계속 쓴다.
+ */
+const storage = {
+  getItem: (name: string) => localStorage.getItem(name),
+  removeItem: (name: string) => localStorage.removeItem(name),
+  setItem(name: string, value: string) {
+    const saved = JSON.parse(value) as { access_token?: string; expires_in?: number; expires_at?: number };
+    const known = JSON.parse(localStorage.getItem(name) ?? 'null') as typeof saved | null;
+    // 같은 토큰을 다시 저장할 때 만료를 늦추지 않는다.
+    if (saved.access_token && saved.access_token === known?.access_token) saved.expires_at = known.expires_at;
+    else if (saved.expires_in) saved.expires_at = Math.floor(Date.now() / 1000) + saved.expires_in;
+    localStorage.setItem(name, JSON.stringify(saved));
+  },
+};
+
 const client = badEnv.length > 0
   ? (null as never)
   : createClient(url, key, {
       // 토큰을 주소로 받는 로그인은 쓰지 않는다.
-      auth: { storageKey: SESSION_KEY, detectSessionInUrl: false },
+      auth: { storage, storageKey: SESSION_KEY, detectSessionInUrl: false },
       global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }) },
     });
 
@@ -79,7 +96,8 @@ let hadSession = localStorage.getItem(SESSION_KEY) !== null;
 /** 로그인 전에 단계 막대를 보일지 정하는 표시용 기록. 권한 판단에는 쓰지 않는다. */
 export const setup = () => localStorage.getItem(SETUP_KEY);
 
-export const isSelf = (device: Device) => device.session_id === sessionId;
+/** 다른 탭이 로그아웃하고 다시 로그인하면 sessionId가 옛 것일 수 있어 살아 있는지도 본다. */
+export const isSelf = (device: Device) => device.session_id === sessionId && device.live;
 export const active = (devices: Device[], kind: Device['kind']) =>
   devices.filter((device) => device.kind === kind && !device.revoked_at);
 
@@ -107,9 +125,9 @@ export async function nextStep(justVerified = false): Promise<Step> {
 
   try {
     const { totp } = unwrap(await client.auth.mfa.listFactors())!;
-    const { claims } = unwrap(await client.auth.getClaims())!;
+    const { claims } = await getClaims();
     sessionId = claims.session_id;
-    if (totp.length === 0) return await startEnroll();
+    if (totp.length === 0) return await startEnroll(false);
     const factors = totp.toSorted((a, b) => a.created_at.localeCompare(b.created_at));
     const code = (untrusted: boolean): Step =>
       ({ name: 'code', email: maskEmail(claims.email), factorIds: factors.map((factor) => factor.id), untrusted });
@@ -133,10 +151,21 @@ export async function nextStep(justVerified = false): Promise<Step> {
   }
 }
 
-/** 새 인증 앱의 QR 코드와 설정 키를 받는다. 확인하지 않고 남은 등록은 이름이 겹쳐 새 등록을 막으므로 먼저 지운다. */
-export async function startEnroll(): Promise<Step> {
+/** 만료는 서버가 판단한다. 시계가 빠른 기기에서 방금 받은 토큰을 버리지 않도록 여기서는 서명만 확인한다. */
+const getClaims = async () => unwrap(await client.auth.getClaims(undefined, { allowExpired: true }))!;
+
+/** 인증 앱 정리와 확인을 탭끼리 한 줄로 세운다. 겹치면 다른 탭이 방금 확인한 앱을 미확인으로 알고 지운다. */
+const oneTab = <T,>(work: () => Promise<T>): Promise<T> =>
+  'locks' in navigator ? navigator.locks.request('iaser.factors', work) : (work as () => Promise<T>)();
+
+/** 새 인증 앱의 QR 코드와 설정 키를 받는다. 그사이 다른 탭이 첫 인증 앱을 확인했으면 단계를 다시 정한다. */
+export const startEnroll = async (spare: boolean): Promise<Step> => (await oneTab(() => enroll(spare))) ?? nextStep();
+
+/** 확인하지 않고 남은 등록은 이름이 겹쳐 새 등록을 막으므로 먼저 지운다. */
+async function enroll(spare: boolean): Promise<Step | undefined> {
   const { all, totp } = unwrap(await client.auth.mfa.listFactors())!;
-  const { claims } = unwrap(await client.auth.getClaims())!;
+  if (!spare && totp.length > 0) return undefined;
+  const { claims } = await getClaims();
   const unfinished = all.filter((factor) => factor.status !== 'verified');
   for (const { id } of unfinished) {
     const removed = await client.auth.mfa.unenroll({ factorId: id });
@@ -146,8 +175,10 @@ export async function startEnroll(): Promise<Step> {
   const friendlyName = ['첫 인증 앱', '예비 인증 앱'].find((name) => totp.every((factor) => factor.friendly_name !== name));
   const made = unwrap(await client.auth.mfa.enroll({ factorType: 'totp', friendlyName, issuer: 'iaser' }))!;
   return {
-    name: 'enroll', email: maskEmail(claims.email), spare: totp.length > 0, renewed: unfinished.length > 0,
-    factorId: made.id, qr: made.totp.qr_code, secret: made.totp.secret,
+    name: 'enroll', email: maskEmail(claims.email), spare, renewed: unfinished.length > 0,
+    factorId: made.id,
+    // 화면 크기로 늘릴 때 모듈 사이에 틈이 비치지 않게 한다.
+    qr: made.totp.qr_code.replace('<svg ', '<svg shape-rendering="crispEdges" '), secret: made.totp.secret,
   };
 }
 
@@ -182,7 +213,7 @@ export async function signIn(email: string, password: string): Promise<void> {
 }
 
 export async function verifyCode(factorId: string, code: string): Promise<void> {
-  unwrap(await client.auth.mfa.challengeAndVerify({ factorId, code }));
+  unwrap(await oneTab(() => client.auth.mfa.challengeAndVerify({ factorId, code })));
 }
 
 /** 예비 인증 앱으로도 새 기기를 등록할 수 있게 한다. 등록된 브라우저만 부를 수 있다. */

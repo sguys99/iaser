@@ -1,4 +1,4 @@
-import { useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type ClipboardEvent, type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import horizontal from '../../../design/assets/logo/iaser-horizontal.svg?raw';
 import symbol from '../../../design/assets/logo/iaser-symbol-small.svg?raw';
 import { faultCode, type Step } from './server.ts';
@@ -66,6 +66,26 @@ export function useAction(go: Go) {
     }
   };
   return { busy, error, setError, run };
+}
+
+/** 누르면 서버의 답을 기다리는 단추. 기다리는 동안 진행 중임을 보이고 다시 눌러도 한 번만 보낸다. */
+export function Button({ onPress, children, ...rest }: Omit<ComponentProps<'button'>, 'onClick'> & { onPress: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      className="btn"
+      type="button"
+      {...rest}
+      aria-busy={busy}
+      onClick={() => {
+        if (busy) return;
+        setBusy(true);
+        void onPress().finally(() => setBusy(false));
+      }}
+    >
+      {busy ? <><Mark as="run" />확인 중</> : children}
+    </button>
+  );
 }
 
 /** 주 단추. 보내는 동안에도 초점을 잃지 않도록 disabled를 쓰지 않는다. */

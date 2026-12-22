@@ -6,6 +6,8 @@ import { ErrorLine, focusOnMount, Mark, messageOf, onSubmit, Submit, useAction, 
 
 const USED = '코드가 맞지 않거나 이미 쓰였거나 유효 시간이 지났습니다. Mac에 지금 표시된 코드를 입력하세요.';
 
+const LOST = '앞서 보낸 승인이 처리됐을 수 있습니다. Mac에서 로그인을 마치면 이 화면이 바뀝니다. 바뀌지 않으면 Mac에서 새 코드를 받아 입력하세요.';
+
 export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }) {
   // Mac을 한 번도 등록하지 않았으면 처음 연결이다.
   const first = initial.every((device) => device.kind !== 'mac');
@@ -43,8 +45,12 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
     if (!name.trim() || [...name.trim()].length > 60 || /[/\\\x00-\x1f\x7f]/.test(name)) {
       return setProblem('이름은 1자에서 60자까지이고 빗금(/, \\)은 쓸 수 없습니다.');
     }
+    // 로그인이 끝난 Mac의 이름은 같은 Mac을 다시 등록할 때 쓸 수 있어야 한다.
+    if (active(devices, 'mac').some((mac) => mac.live && mac.name === name.trim())) return setProblem('이미 쓰는 이름입니다. 다른 이름을 정하세요.');
     setProblem('');
-    void action.run(async () => ((await approvePairing(code, name.trim())) ? enter('wait') : enter('code', USED)));
+    // 답을 잃은 승인은 이미 코드를 썼을 수 있다.
+    const lost = action.error === 'OFFLINE';
+    void action.run(async () => ((await approvePairing(code, name.trim())) ? enter('wait') : enter('code', lost ? LOST : USED)));
   };
 
   if (added) return <Accounts first={first} mac={added.name} go={go} />;

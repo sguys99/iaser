@@ -13,13 +13,18 @@ export const PAIRING = 'HV4K-9QTM';
 const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-/** GoTrue처럼 모듈마다 흑백 rect를 두는 SVG. 모듈 배치는 확정 시안의 QR 도형에서 읽는다. */
+/**
+ * supabase/auth가 쓰는 goqrsvg와 같은 모양의 SVG: 모듈마다 3px 흑백 rect 하나, 둘레 4모듈은 칠하지 않은 여백, viewBox 없음.
+ * 모듈 배치는 확정 시안의 QR 도형에서 읽는다.
+ */
 const QR = (() => {
   const path = /id="qr1"[^>]* d="([^"]+)"/.exec(readFileSync(new URL('../design/options/S01-enroll/C.html', import.meta.url), 'utf8'))![1]!;
-  const rects = [...path.matchAll(/M(\d+) (\d+)h(\d+)/g)].map(
-    ([, x, y, width]) => `<rect x="${+x! * 5}" y="${+y! * 5}" width="${+width! * 5}" height="5" style="fill:black;stroke:none"/>`,
+  const black = new Set([...path.matchAll(/M(\d+) (\d+)h(\d+)/g)].flatMap(([, x, y, width]) =>
+    Array.from({ length: +width! }, (_, i) => `${+x! + i},${y}`)));
+  const rects = Array.from({ length: 41 * 41 }, (_, i) => [4 + (i % 41), 4 + Math.floor(i / 41)] as const).map(
+    ([x, y]) => `<rect x="${x * 3}" y="${y * 3}" width="3" height="3" style="fill:${black.has(`${x},${y}`) ? 'black' : 'white'};stroke:none" />`,
   );
-  return `<?xml version="1.0"?><svg width="245" height="245" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="245" height="245" style="fill:white;stroke:none"/>${rects.join('')}</svg>`;
+  return `<?xml version="1.0"?>\n<svg width="147" height="147"\n     xmlns="http://www.w3.org/2000/svg"\n     xmlns:xlink="http://www.w3.org/1999/xlink">\n${rects.join('\n')}\n</svg>\n`;
 })();
 
 interface Factor { id: string; friendly_name: string; factor_type: 'totp'; status: 'verified' | 'unverified'; created_at: string; updated_at: string }
@@ -46,6 +51,18 @@ export class FakeSupabase {
   /** trust_factor가 서버 오류로 실패한다. */
   trustFails = false;
   tokenSeconds = 3600;
+  /** 기기 목록의 답이 이만큼 늦게 도착한다. 내용은 요청을 받은 때의 것이다. */
+  listDelay = 0;
+  /** 기기 목록에 답하지 않는다. */
+  listSilent = false;
+  /** 사용자 조회가 끊김이 아닌 오류로 실패한다. */
+  userFails = false;
+  /** approve_pairing을 처리하고 답을 잃는다. */
+  approveLost = false;
+  /** 인증 앱을 지우는 요청이 이 약속을 기다린 뒤 처리된다. */
+  holdDelete?: Promise<void>;
+  /** 확인을 마친 인증 앱을 화면이 지운 횟수. */
+  verifiedDeleted = 0;
   private clock = Date.parse('2026-12-22T05:10:00Z');
 
   async attach(context: BrowserContext) {
@@ -128,6 +145,7 @@ export class FakeSupabase {
     }
     if (pathname.startsWith('/auth/v1/')) {
       if (!session) return authError(403, 'session_not_found');
+      if (pathname === '/auth/v1/user' && this.userFails) return authError(400, 'bad_json');
       if (pathname === '/auth/v1/user') return reply(200, this.user());
       if (pathname === '/auth/v1/logout') {
         if (device) this.ended.add(device.id);
@@ -142,6 +160,8 @@ export class FakeSupabase {
       const factor = this.factors.find((item) => pathname.includes(item.id));
       if (!factor) return authError(404, 'mfa_factor_not_found');
       if (request.method() === 'DELETE') {
+        await this.holdDelete;
+        if (factor.status === 'verified') this.verifiedDeleted += 1;
         this.factors = this.factors.filter((item) => item !== factor);
         return reply(200, { id: factor.id });
       }
@@ -150,11 +170,19 @@ export class FakeSupabase {
       factor.status = 'verified';
       session.aal = 'aal2';
       session.factor = factor.id;
+      // 실제 Auth는 확인에 성공하면 다중 인증 전 세션과 확인하지 않은 인증 앱을 모두 지운다.
+      for (const [key, other] of this.sessions) if (other.aal === 'aal1') this.sessions.delete(key);
+      this.factors = this.factors.filter((item) => item.status === 'verified');
       return reply(200, this.tokens(id));
     }
 
     // RLS와 함수는 해제되지 않은 기기의 aal2 세션에만 답한다.
-    if (pathname === '/rest/v1/devices') return reply(200, device ? this.devices.map((item) => ({ ...item, live: !item.revoked_at && !this.ended.has(item.id) })) : []);
+    if (pathname === '/rest/v1/devices') {
+      if (this.listSilent) return;
+      const list = device ? this.devices.map((item) => ({ ...item, live: !item.revoked_at && !this.ended.has(item.id) })) : [];
+      await new Promise((resolve) => setTimeout(resolve, this.listDelay));
+      return reply(200, list);
+    }
     if (pathname === '/rest/v1/rpc/register_browser') {
       if (session?.aal !== 'aal2') return dbError(403, '42501', 'SESSION_NOT_ALLOWED');
       if (this.devices.some((item) => item.session_id === id)) return dbError(403, '42501', 'SESSION_ALREADY_REGISTERED');
@@ -183,6 +211,7 @@ export class FakeSupabase {
     }
     if (pathname === '/rest/v1/rpc/approve_pairing') {
       if (matches) this.pairingLive = false;
+      if (this.approveLost) return route.abort('connectionreset');
       return reply(200, matches);
     }
     return reply(404, { message: pathname });

@@ -48,10 +48,10 @@ test('처음 연결: 로그인, 인증 앱 등록, 예비 앱 권유, Mac 등록
   await signIn(page);
 
   await expect(title(page, '인증 앱 등록')).toBeVisible();
-  await expect(page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' })).toHaveJSProperty('naturalWidth', 245);
+  await expect(page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' })).toHaveJSProperty('naturalWidth', 147);
   await expect(digit(page, 1)).toBeFocused();
   await button(page, '설정 키로 등록').click();
-  await expect(page.locator('.key code')).toHaveText(SECRET);
+  await expect(page.getByRole('code').filter({ hasText: SECRET })).toHaveText(SECRET);
   await button(page, 'QR 코드로 등록').click();
   await enterCode(page);
 
@@ -335,7 +335,7 @@ test('세션이 만료되면 만료를 알리고 다시 로그인할 수 있다'
   server.sessions.clear();
   await page.waitForTimeout(1_500);
   await page.reload();
-  await expect(page.getByText('로그인이 만료됐습니다.')).toBeVisible();
+  await expect(page.getByText('로그인이 끝났습니다.')).toBeVisible();
   server.tokenSeconds = 3600;
   await signIn(page);
   await expect(title(page, '인증 앱 코드')).toBeVisible();
@@ -366,6 +366,207 @@ test('끊기면 입력과 로그인을 지우지 않고 알리며, 돌아오면 
   await expect(title(page, '연결 상태')).toBeVisible();
   await expect(chain).toContainText('연결됨');
 });
+
+test('기기 목록의 답이 주기보다 늦어도 해제를 반영하고, 해제 뒤에는 해제 전의 답을 결과로 쓰지 않는다', async ({ page, server }) => {
+  test.setTimeout(60_000);
+  await enter(page, server);
+  const other = server.addDevice('mac', '서재 Mac');
+  const chain = page.getByRole('list', { name: '연결 사슬' });
+  await expect(chain).toContainText('서재 Mac', { timeout: 10_000 });
+  server.listDelay = 6_000;
+  server.revoke(other);
+  await expect(chain).not.toContainText('서재 Mac', { timeout: 20_000 });
+
+  await button(page, '작업용 Mac 원격 해제').click();
+  await button(page, '원격 해제').click();
+  await expect(page.getByRole('heading', { level: 2, name: '작업용 Mac을(를) 해제했습니다' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(7_000);
+  await expect(chain).not.toContainText('작업용 Mac');
+});
+
+test('서버가 답하지 않으면 연결됨으로 남지 않는다', async ({ page, server }) => {
+  test.setTimeout(60_000);
+  await enter(page, server);
+  server.listSilent = true;
+  await expect(page.getByRole('list', { name: '연결 사슬' })).toContainText('연결 끊김', { timeout: 25_000 });
+  server.listSilent = false;
+  await expect(page.getByRole('list', { name: '연결 사슬' })).not.toContainText('연결 끊김', { timeout: 10_000 });
+});
+
+test('다른 탭에서 로그아웃하면 이유를 알리고, 다시 로그인하면 새 기기를 이 브라우저로 표시한다', async ({ page, context, server }) => {
+  await enter(page, server);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(title(other, '연결 상태')).toBeVisible();
+  // 이 탭은 가려져 있어 다른 탭의 로그아웃과 로그인을 나중에 한꺼번에 안다.
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: true }));
+  await button(other, '로그아웃').click();
+  await signIn(other);
+  await enterCode(other);
+  await expect(title(other, '연결 상태')).toBeVisible();
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: false }));
+  // 지금 브라우저에는 해제 단추가 없으므로 남은 하나는 로그인이 끝난 옛 기기여야 한다.
+  const others = page.getByRole('button', { name: / 원격 해제$/ }).and(page.getByRole('button', { name: /Chrome/ }));
+  await expect(others).toHaveCount(1, { timeout: 10_000 });
+  await expect(others).toHaveAccessibleDescription(/로그인 끝남/, { timeout: 10_000 });
+
+  await button(other, '로그아웃').click();
+  await expect(page.getByText('다른 탭에서 로그아웃했거나')).toBeVisible({ timeout: 10_000 });
+});
+
+test('끊김이 아닌 오류 화면에서는 로그아웃해 빠져나온다', async ({ page, server }) => {
+  await enter(page, server);
+  server.userFails = true;
+  await page.reload();
+  await expect(title(page, '상태를 확인하지 못했습니다')).toBeVisible();
+  await button(page, '로그아웃').click();
+  await expect(title(page, 'iaser에 로그인')).toBeVisible();
+});
+
+for (const [name, minutes] of [['빨라도', 120], ['느려도', -120]] as const) {
+  test(`기기 시계가 두 시간 ${name} 로그인하고, 토큰을 되풀이해 갱신하지 않는다`, async ({ page, server }) => {
+    server.tokenSeconds = 600;
+    await page.addInitScript((shift) => {
+      const now = Date.now;
+      Date.now = () => now() + shift;
+    }, minutes * 60_000);
+    await enter(page, server);
+    await page.waitForTimeout(6_000);
+    await expect(title(page, '연결 상태')).toBeVisible();
+    expect(server.requests.filter((request) => request.includes('grant_type=refresh_token'))).toEqual([]);
+  });
+}
+
+test('이름이 같은 기기는 등록 시각으로 구별하고, 쓰는 이름으로는 등록하지 않는다', async ({ page, server }) => {
+  const mac = await enter(page, server);
+  mac.created_at = '2026-12-20T01:02:00Z';
+  const at = await page.evaluate((iso) => new Date(iso).toLocaleString('sv-SE').slice(5, 16).replace('-', '.'), mac.created_at);
+  await expect(button(page, '작업용 Mac 원격 해제')).toHaveAccessibleDescription(new RegExp(at.replace('.', '\\.')), { timeout: 10_000 });
+  await button(page, '작업용 Mac 원격 해제').click();
+  await expect(button(page, '원격 해제')).toHaveAccessibleDescription(new RegExp(`작업용 Mac.*${at.replace('.', '\\.')}`));
+  await button(page, '취소').click();
+
+  await button(page, 'Mac 등록').click();
+  await page.getByLabel('Mac 등록 코드').fill(PAIRING);
+  await page.keyboard.press('Enter');
+  await button(page, '등록하고 연결 확인').click();
+  await expect(page.getByRole('alert')).toContainText('이미 쓰는 이름입니다.');
+  expect(server.pairingLive).toBe(true);
+});
+
+test('승인의 답을 잃고 다시 눌러도 틀린 코드라고 하지 않는다', async ({ page, server }) => {
+  await enter(page, server);
+  await button(page, 'Mac 등록').click();
+  await page.getByLabel('Mac 등록 코드').fill(PAIRING);
+  await page.keyboard.press('Enter');
+  await page.getByLabel('기기 이름').fill('서재 Mac');
+  server.approveLost = true;
+  await button(page, '등록하고 연결 확인').click();
+  await expect(page.getByRole('alert')).toContainText('서버에 연결하지 못했습니다.');
+  server.approveLost = false;
+  await button(page, '등록하고 연결 확인').click();
+  await expect(page.getByRole('alert')).toContainText('앞서 보낸 승인이 처리됐을 수 있습니다.');
+});
+
+test('인증 앱이 셋이면 전환 링크가 말한 앱으로 간다', async ({ page, server }) => {
+  server.addTwoApps();
+  server.addFactor('verified', '셋째 앱');
+  await page.goto('/');
+  await signIn(page);
+  const app = (name: string) => page.getByRole('group', { name: `${name}의 6자리 코드`, exact: true });
+  await button(page, '다른 인증 앱 사용').click();
+  await expect(app('예비 인증 앱 1')).toBeVisible();
+  await button(page, '다른 인증 앱 사용').click();
+  await expect(app('예비 인증 앱 2')).toBeVisible();
+  await enterCode(page);
+  await expect(page.getByRole('alert')).toContainText('README');
+  await button(page, '첫 인증 앱 사용').click();
+  await expect(app('인증 앱')).toBeVisible();
+});
+
+test('다른 탭이 등록을 새로 시작해도 방금 확인한 인증 앱을 지우지 않는다', async ({ page, context, server }) => {
+  await page.goto('/');
+  await signIn(page);
+  await expect(title(page, '인증 앱 등록')).toBeVisible();
+  let release = () => {};
+  server.holdDelete = new Promise((resolve) => (release = resolve));
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect.poll(() => server.requests.some((request) => request.startsWith('DELETE'))).toBe(true);
+  await enterCode(page);
+  await page.waitForTimeout(500);
+  release();
+  await expect(other.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(server.verifiedDeleted).toBe(0);
+});
+
+test('서버의 답을 기다리는 단추는 진행 중임을 알린다', async ({ page, server }) => {
+  server.addFactor('verified');
+  server.addDevice('mac', '작업용 Mac');
+  await page.goto('/');
+  await signIn(page);
+  await enterCode(page);
+  await expect(title(page, '예비 인증 앱도 등록할까요?')).toBeVisible();
+  server.listDelay = 1_000;
+  await button(page, '건너뛰고 연결 상태 보기').click();
+  await expect(button(page, '확인 중')).toHaveAttribute('aria-busy', 'true');
+  await expect(title(page, '연결 상태')).toBeVisible();
+});
+
+test.describe('QR 코드', () => {
+  // 실제 QR 코드는 모듈이 더 많아 한 모듈이 정수 픽셀로 떨어지지 않는다. 배율로 같은 조건(7.5px)을 만든다.
+  test.use({ deviceScaleFactor: 1.5 });
+
+  test('서버가 주는 작은 QR 코드도 모듈 사이에 틈이 없다', async ({ page, server }) => {
+    await page.goto('/');
+    await signIn(page);
+    await expect(title(page, '인증 앱 등록')).toBeVisible();
+    const shot = (await page.getByRole('img', { name: /QR 코드/ }).screenshot()).toString('base64');
+    expect(server.factors).toHaveLength(1);
+    // 왼쪽 위 위치 표시의 맨 윗줄 7모듈은 모두 검은색이다. 한 줄에 다른 색이 섞이면 틈이다.
+    const colors = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+      const draw = canvas.getContext('2d')!;
+      draw.drawImage(image, 0, 0);
+      const size = image.width / 49;
+      const line = draw.getImageData(Math.ceil(size * 4) + 1, Math.round(size * 4.5), Math.floor(size * 7) - 2, 1).data;
+      return [...new Set(Array.from({ length: line.length / 4 }, (_, i) => line.slice(i * 4, i * 4 + 3).join()))];
+    }, shot);
+    expect(colors).toEqual(['31,32,28']);
+  });
+});
+
+for (const width of [320, 390]) {
+  test(`${width} 폭에서 누르는 것은 모두 높이가 44px 이상이다`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height: 760 });
+    const small = () => page.locator('button, a, input').evaluateAll((items) => items
+      .map((item) => ({ name: item.textContent || item.getAttribute('aria-label') || item.id, box: item.getBoundingClientRect() }))
+      .filter(({ box }) => box.height < 44 || box.width < 44).map(({ name, box }) => `${name} ${box.width}x${box.height}`));
+    await page.goto('/');
+    await expect(title(page, 'iaser에 로그인')).toBeVisible();
+    expect(await small()).toEqual([]);
+    await signIn(page);
+    await expect(title(page, '인증 앱 등록')).toBeVisible();
+    expect(await small()).toEqual([]);
+    await button(page, '설정 키로 등록').click();
+    expect(await small()).toEqual([]);
+    await button(page, 'QR 코드로 등록').click();
+    await enterCode(page);
+    await expect(title(page, '예비 인증 앱도 등록할까요?')).toBeVisible();
+    expect(await small()).toEqual([]);
+    await button(page, '건너뛰고 Mac 등록').click();
+    await expect(page.getByLabel('Mac 등록 코드')).toBeVisible();
+    expect(await small()).toEqual([]);
+    server.addDevice('mac', '작업용 Mac');
+    await button(page, '나중에 등록').click();
+    await button(page, '작업용 Mac 원격 해제').click({ timeout: 10_000 });
+    expect(await small()).toEqual([]);
+  });
+}
 
 test('긴 이름과 좁은 창에서도 화면이 옆으로 넘치지 않는다', async ({ page, server }) => {
   await page.setViewportSize({ width: 320, height: 720 });
@@ -407,7 +608,7 @@ test('데스크톱 앱의 CSP에서도 로그인과 QR 코드가 막히지 않�
   });
   await page.goto('/');
   await signIn(page);
-  await expect(page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' })).toHaveJSProperty('naturalWidth', 245);
+  await expect(page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' })).toHaveJSProperty('naturalWidth', 147);
   expect(server.factors).toHaveLength(1);
   expect(errors).toEqual([]);
 });
