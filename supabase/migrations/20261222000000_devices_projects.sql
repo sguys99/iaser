@@ -167,6 +167,11 @@ create policy "브라우저 변경" on public.project_accounts for all to authen
 
 -- 소유자와 연결 대상은 만든 뒤 바꿀 수 없다. 다른 계정이나 기기로 바꾸려면 새로 만든다.
 grant select on public.devices to authenticated;
+
+-- devices의 계산 열. 로그아웃하거나 세션이 끝난 기기를 목록에서 구분하는 표시용이다. 권한 판단은 이 값을 쓰지 않는다.
+create function public.live(d public.devices) returns boolean
+language sql stable set search_path = '' as $$ select private.is_live(d.id) $$;
+grant execute on function public.live(public.devices) to authenticated;
 grant select, delete, insert (name), update (name) on public.projects to authenticated;
 grant select, delete, insert (device_id, provider, alias), update (alias) on public.accounts to authenticated;
 grant select, delete, insert (project_id, device_id) on public.project_folders to authenticated;

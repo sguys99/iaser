@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const heading = (page: Page) => page.getByRole('heading', { level: 1, name: '연결한 계정이 없습니다.' });
+const heading = (page: Page) => page.getByRole('heading', { level: 1, name: 'iaser에 로그인' });
 
 test('첫 화면에 로고와 안내가 보이고 외부 요청이 없다', async ({ page, context, baseURL }) => {
   const requests: string[] = [];
@@ -14,7 +14,8 @@ test('첫 화면에 로고와 안내가 보이고 외부 요청이 없다', asyn
   await expect(page).toHaveTitle('iaser');
   await expect(page.getByRole('img', { name: 'iaser' })).toBeVisible();
   await expect(heading(page)).toBeVisible();
-  await expect(page.getByText('계정 연결은 아직 지원하지 않습니다.')).toBeVisible();
+  // 처음 연결의 넷째 단계는 C01에서 만든다. 그 전에는 할 수 있는 일처럼 보이면 안 된다.
+  await expect(page.getByRole('listitem').filter({ hasText: '계정 연결' })).toContainText('지원 전');
 
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;

@@ -223,7 +223,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
           and has_function_privilege('${role}', p.oid, 'execute') order by 1`);
       expect(await executable('anon')).toBe('');
       expect((await executable('authenticated')).split('\n')).toEqual([
-        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'is_live', 'project_allows', 'register_browser', 'revoke_device',
+        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'is_live', 'live', 'project_allows', 'register_browser', 'revoke_device',
         'trust_factor', 'trusted_factors',
       ]);
       expect(await executable('service_role')).toBe('limit_pairing\nstart_pairing');
@@ -859,9 +859,12 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
           await sql(`select private.notify_devices('${user.id}', 'probe')`);
           return Number(await sql(count)) - before;
         };
+        const live = async () => ok(await main.from('devices').select('live').eq('id', made.id).single()) as unknown;
+        expect(await live(), name).toEqual({ live: true });
         expect([await allows(), await notified()], name).toEqual([true, 1]);
         expect(ok(await made.client.from('projects').select('id')), name).toHaveLength(1);
         await end(made);
+        expect(await live(), name).toEqual({ live: false });
         expect([await allows(), await notified()], name).toEqual([false, 0]);
         expect(ok(await made.client.from('projects').select('id')), name).toEqual([]);
         expect((await made.client.rpc('register_browser', { p_name: '다시' })).error?.code, name).toBe('42501');

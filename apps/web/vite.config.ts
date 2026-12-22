@@ -56,8 +56,6 @@ export default defineConfig({
       workbox: {
         // 화면 파일만 미리 저장한다. runtimeCaching을 두지 않아 API 응답은 저장되지 않는다.
         globPatterns: ['**/*.{html,js,css,svg,ico,png,woff2}'],
-        // shortcut: D2Coding(3MB)은 쓰는 화면이 없어 뺀다. 고정폭 글자가 처음 나오는 화면에서 이 줄을 지운다.
-        globIgnores: ['**/d2coding-*'],
       },
     }),
   ],

@@ -36,6 +36,10 @@ pnpm exec playwright install chromium
 
 DB 권한 시험은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
+## 웹을 Supabase에 연결하기
+
+`apps/web/.env.example`을 `apps/web/.env.local`로 복사해 `VITE_SUPABASE_URL`(프로젝트 주소)과 `VITE_SUPABASE_PUBLISHABLE_KEY`(`sb_publishable_`로 시작하는 공개 키)를 채운다. `.env.local`은 Git에 올라가지 않는다. 두 값은 빌드 결과에 그대로 들어가므로 서버 관리자 키를 넣지 않는다. 회원가입은 막혀 있어 사용자는 Supabase 대시보드에서 만든다.
+
 ## 인증 앱을 모두 잃었을 때
 
 신뢰한 인증 앱을 모두 잃거나 누가 지우면 새 기기를 등록할 수 없다. 자동 복구는 없다. 프로젝트 소유자가 Supabase 대시보드에서 직접 푼다.
