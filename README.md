@@ -36,6 +36,21 @@ pnpm exec playwright install chromium
 
 DB 권한 시험은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
+## 인증 앱을 모두 잃었을 때
+
+신뢰한 인증 앱을 모두 잃거나 누가 지우면 새 기기를 등록할 수 없다. 자동 복구는 없다. 프로젝트 소유자가 Supabase 대시보드에서 직접 푼다.
+
+1. Authentication에서 비밀번호를 새로 정한다. 비밀번호를 아는 사람이 먼저 등록하는 일을 막는다.
+2. SQL Editor에서 사용자 ID를 넣어 아래를 한 번에 실행한다. 모든 기기가 해제된다.
+3. 바로 새로 로그인해 인증 앱을 등록한다. 이때 등록한 인증 앱이 다시 첫 인증 앱이 된다.
+
+```sql
+delete from auth.sessions where user_id = '사용자 ID';
+delete from auth.mfa_factors where user_id = '사용자 ID';
+update public.devices set revoked_at = now() where user_id = '사용자 ID' and revoked_at is null;
+delete from private.trusted_factors where user_id = '사용자 ID';
+```
+
 ## 폴더 경계
 
 | 폴더 | 내용 | 가져올 수 있는 것 |

@@ -23,12 +23,19 @@ for (const url of [api, db].filter(Boolean)) {
   if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('임시 Supabase에서만 돌린다.');
 }
 
+/** 새 형식의 비밀 키, 키 이름, 예전 형식(role이 service_role인 JWT)을 찾는다. */
+const hasAdminKey = (text: string) =>
+  /service_role|sb_secret_|SERVICE_ROLE/.test(text) ||
+  [...text.matchAll(/eyJ[\w-]+\.([\w-]+)\.[\w-]+/g)].some(([, payload]) => Buffer.from(payload!, 'base64url').toString().includes('service_role'));
+
 test('클라이언트 코드에 서버 관리자 키가 없다', async () => {
+  const jwt = (role: string) => [{ alg: 'HS256' }, { role }, {}].map((part) => Buffer.from(JSON.stringify(part)).toString('base64url')).join('.');
+  expect([jwt('service_role'), jwt('anon'), `sb_${'secret'}_x`].map(hasAdminKey)).toEqual([true, false, true]);
   const { stdout } = await exec('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'apps', 'packages'], { cwd: repo });
-  const files = stdout.split('\0').filter((path) => /\.(ts|tsx|js|html|json|rs|toml)$/.test(path));
+  const files = stdout.split('\0').filter((path) => /\.(ts|tsx|js|html|json|rs|toml|example)$/.test(path));
   expect(files.length).toBeGreaterThan(10);
   for (const path of files) {
-    expect(await readFile(join(repo, path), 'utf8'), path).not.toMatch(/service_role|sb_secret_|SERVICE_ROLE/);
+    expect(hasAdminKey(await readFile(join(repo, path), 'utf8')), path).toBe(false);
   }
 });
 
@@ -65,7 +72,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
   const sql = async (query: string) =>
     (await exec('psql', [db, '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query])).stdout.trim();
 
-  interface User { id: string; email: string; password: string; totpSecret: string }
+  interface User { id: string; email: string; password: string; factorId: string; totpSecret: string }
   interface Session { access_token: string; refresh_token: string }
 
   const signIn = async (user: User) => {
@@ -81,24 +88,30 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
     return data;
   };
 
-  /** 비밀번호와 인증 앱으로 새로 로그인한 aal2 세션. */
-  const signInMfa = async (user: User): Promise<Session> => {
+  type Factor = Pick<User, 'factorId' | 'totpSecret'>;
+
+  /** 비밀번호와 인증 앱으로 새로 로그인한다. 따로 주지 않으면 첫 인증 앱을 쓴다. */
+  const login = async (user: User, { factorId, totpSecret }: Factor = user) => {
     const { auth } = await signIn(user);
-    const { data, error } = await auth.mfa.listFactors();
+    return { auth, session: await verify(auth, factorId, totpSecret) };
+  };
+  const signInMfa = async (user: User): Promise<Session> => (await login(user)).session;
+
+  /** 인증 앱을 새로 등록하고 확인까지 마친다. */
+  const enroll = async (auth: SupabaseClient['auth']): Promise<Factor & { session: Session }> => {
+    const { data, error } = await auth.mfa.enroll({ factorType: 'totp', friendlyName: randomUUID() });
     if (error) throw error;
-    return verify(auth, data.totp[0]!.id, user.totpSecret);
+    return { factorId: data.id, totpSecret: data.totp.secret, session: await verify(auth, data.id, data.totp.secret) };
   };
 
-  const createUser = async (): Promise<{ user: User; session: Session }> => {
-    const user = { id: '', email: `b02-${randomUUID()}@example.com`, password: randomUUID(), totpSecret: '' };
+  const createUser = async () => {
+    const user: User = { id: '', email: `b02-${randomUUID()}@example.com`, password: randomUUID(), factorId: '', totpSecret: '' };
     const { data, error } = await admin.auth.admin.createUser({ email: user.email, password: user.password, email_confirm: true });
     if (error) throw error;
     user.id = data.user.id;
     const { auth } = await signIn(user);
-    const enrolled = await auth.mfa.enroll({ factorType: 'totp' });
-    if (enrolled.error) throw enrolled.error;
-    user.totpSecret = enrolled.data.totp.secret;
-    return { user, session: await verify(auth, enrolled.data.id, user.totpSecret) };
+    const { session, ...factor } = await enroll(auth);
+    return { user: Object.assign(user, factor), auth, session };
   };
 
   const ok = <T>({ data, error }: { data: T; error: unknown }) => {
@@ -210,7 +223,8 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
           and has_function_privilege('${role}', p.oid, 'execute') order by 1`);
       expect(await executable('anon')).toBe('');
       expect((await executable('authenticated')).split('\n')).toEqual([
-        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'project_allows', 'register_browser', 'revoke_device',
+        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'is_live', 'project_allows', 'register_browser', 'revoke_device',
+        'trust_factor', 'trusted_factors',
       ]);
       expect(await executable('service_role')).toBe('limit_pairing\nstart_pairing');
       expect(await sql(`select c.relname from pg_class c where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
@@ -296,6 +310,9 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       await client.from('projects').delete().eq('id', ids.project);
       await client.from('devices').delete().eq('id', macId);
       expect((await client.rpc('revoke_device', { p_device_id: macId })).error).not.toBeNull();
+      // 별도 사용자는 자기 인증 앱을 신뢰할 수 있지만 소유자의 것은 찾지 못한다.
+      expect((await client.rpc('trust_factor', { p_factor_id: owner.factorId })).error).not.toBeNull();
+      expect((await client.rpc('trusted_factors')).data ?? []).not.toContain(owner.factorId);
       const allows = await client.rpc('project_allows', { p_project_id: ids.project, p_account_id: ids.account, p_folder_id: ids.folder, p_tool: 'read' });
       expect(allows.data ?? false).toBe(false);
       expect(await snapshot()).toBe(before);
@@ -375,7 +392,9 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect((await claim(session, pairing)).error?.message).toBe('PAIRING_PENDING');
       // 소문자와 공백으로 입력해도 같은 코드다.
       const typed = ` ${pairing.code.toLowerCase().replace('-', ' ')}`;
-      expect(ok(await browser.rpc('check_pairing', { p_code: typed }))).toMatchObject([{ runner_version: '0.1.0' }]);
+      expect(ok(await browser.rpc('check_pairing', { p_code: typed }))).toEqual({
+        found: true, runner_version: '0.1.0', expires_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+      });
       expect(ok(await approve(browser, typed))).toBe(true);
       // 코드만 아는 쪽은 비밀값이 없어 등록하지 못한다.
       expect((await claim(session, pairing, pairing.code)).error?.message).toBe('PAIRING_INVALID');
@@ -402,7 +421,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
 
       const late = await startPairing();
       await expire(late);
-      expect(ok(await browser.rpc('check_pairing', { p_code: late.code }))).toEqual([]);
+      expect(ok(await browser.rpc('check_pairing', { p_code: late.code }))).toEqual({ found: false });
       expect(ok(await approve(browser, late.code))).toBe(false);
       await clearFailures();
     });
@@ -485,6 +504,169 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
     });
   });
 
+  test('틀린 횟수는 요청 헤더로 되돌리지 못한다', async () => {
+    const { user, session } = await createUser();
+    await registerBrowser(as(session.access_token), '추측하는 브라우저');
+    const guess = async (name: string, args: Record<string, string>, prefer: string) => {
+      const response = await fetch(`${api}/rest/v1/rpc/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: key, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json',
+          Accept: 'application/vnd.pgrst.object+json', Prefer: prefer,
+        },
+        body: JSON.stringify({ p_code: 'AAAA-AAAA', ...args }),
+      });
+      return [response.status, await response.json()];
+    };
+    const failures = () => sql(`select count(*) from private.pairing_failures where user_id = '${user.id}'`);
+    for (let count = 1; count <= 3; count += 1) {
+      expect(await guess('check_pairing', {}, 'tx=rollback')).toEqual([200, { found: false }]);
+      expect(await failures()).toBe(String(count));
+    }
+    expect(await guess('approve_pairing', { p_name: '추측' }, 'tx=rollback')).toEqual([200, false]);
+    expect(await failures()).toBe('4');
+    // 행 수 상한은 스칼라 함수에 쓸 수 없어 실행하기 전에 거부된다. 코드가 맞는지도 알려 주지 않는다.
+    expect((await guess('check_pairing', {}, 'handling=strict, max-affected=0'))[0]).toBe(400);
+    expect(ok(await as(session.access_token).rpc('check_pairing', { p_code: 'AAAA-AAAA' }))).toEqual({ found: false });
+    expect((await guess('check_pairing', {}, 'tx=rollback'))[1]).toMatchObject({ message: 'TOO_MANY_ATTEMPTS' });
+    await sql(`delete from private.pairing_failures where user_id = '${user.id}'`);
+  });
+
+  test('Auth 설정이 실제로 적용된다', async () => {
+    const { user, auth, session } = await createUser();
+    const claims = JSON.parse(Buffer.from(session.access_token.split('.')[1]!, 'base64url').toString());
+    expect(claims.exp - claims.iat).toBe(600);
+
+    // 갱신 토큰은 갱신할 때마다 바뀐다.
+    const refreshed = await auth.refreshSession();
+    expect(refreshed.error).toBeNull();
+    expect(refreshed.data.session!.refresh_token).not.toBe(session.refresh_token);
+
+    const password = randomUUID();
+    expect((await auth.updateUser({ password })).error?.code).toBe('current_password_required');
+    expect((await auth.updateUser({ password, current_password: randomUUID() })).error?.code).toBe('current_password_invalid');
+    expect((await auth.updateUser({ password: 'a1b2c3d4e5f', current_password: user.password })).error?.code).toBe('weak_password');
+    expect((await auth.updateUser({ password, current_password: user.password })).error).toBeNull();
+
+    const code = async (path: string, init: RequestInit = {}) => {
+      const response = await fetch(`${api}/auth/v1/${path}`, {
+        ...init, headers: { apikey: key, Authorization: `Bearer ${refreshed.data.session!.access_token}`, 'Content-Type': 'application/json' },
+      });
+      return ((await response.json()) as { error_code?: string }).error_code;
+    };
+    const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+    expect(await code('user/identities/authorize?provider=github&skip_http_redirect=true')).toBe('manual_linking_disabled');
+    expect(await code('factors', post({ factor_type: 'webauthn', friendly_name: 'x' }))).toBe('mfa_webauthn_enroll_not_enabled');
+    expect(await code('factors', post({ factor_type: 'phone', friendly_name: 'x', phone: '+821000000000' }))).toBe('mfa_phone_enroll_not_enabled');
+  });
+
+  describe('신뢰하는 인증 앱', () => {
+    let user: User;
+    let first: Awaited<ReturnType<typeof createUser>>;
+    let main: SupabaseClient;
+    let mainId: string;
+    let spare: Factor;
+    const trusted = async (client: SupabaseClient) => (ok(await client.rpc('trusted_factors')) as string[]).sort();
+    const trust = async (client: SupabaseClient, { factorId }: Factor) => (await client.rpc('trust_factor', { p_factor_id: factorId })).error?.message;
+    /** 이 인증 앱으로 새로 로그인해 등록을 시도한다. */
+    const register = async (factor: Factor) => {
+      const made = await login(user, factor);
+      const client = as(made.session.access_token);
+      const { data, error } = await client.rpc('register_browser', { p_name: '새 기기' });
+      return { ...made, client, id: data as string, error };
+    };
+
+    beforeAll(async () => {
+      first = await createUser();
+      user = first.user;
+      main = as(first.session.access_token);
+      mainId = await registerBrowser(main, '첫 브라우저');
+    });
+
+    test('해제된 Mac이 미리 넣어 둔 인증 앱으로는 다시 등록하지 못한다', async () => {
+      expect(await trusted(main)).toEqual([user.factorId]);
+      const { auth, session } = await login(user);
+      const pairing = await startPairing();
+      expect(ok(await approve(main, pairing.code))).toBe(true);
+      const id = ok(await claim(as(session.access_token), pairing));
+
+      // Auth API는 Mac의 인증 앱 추가를 막지 않는다. 신뢰 목록에 들어가지 못할 뿐이다.
+      const planted = await enroll(auth);
+      expect(await trust(as(planted.session.access_token), planted)).toBe('DEVICE_NOT_ALLOWED');
+      ok(await main.rpc('revoke_device', { p_device_id: id }));
+
+      const again = await register(planted);
+      expect(again.error).toMatchObject({ code: '42501', message: 'FACTOR_NOT_TRUSTED' });
+      expect(await trust(again.client, planted)).toBe('DEVICE_NOT_ALLOWED');
+      expect(ok(await again.client.rpc('trusted_factors'))).toEqual([]);
+      const next = await startPairing();
+      expect(ok(await approve(main, next.code))).toBe(true);
+      expect((await claim(again.client, next)).error).toMatchObject({ code: '42501', message: 'FACTOR_NOT_TRUSTED' });
+      expect(await trusted(main)).toEqual([user.factorId]);
+    });
+
+    test('브라우저가 승인한 예비 인증 앱은 그 브라우저를 해제하면 신뢰를 잃고, 첫 인증 앱은 남는다', async () => {
+      // 확인을 마치지 않은 인증 앱, 없는 것, 다른 사용자의 것은 더하지 못한다.
+      const unverified = await first.auth.mfa.enroll({ factorType: 'totp', friendlyName: '확인 전' });
+      for (const factorId of [unverified.data!.id, randomUUID(), owner.factorId]) {
+        expect(await trust(main, { factorId, totpSecret: '' })).toBe('FACTOR_NOT_FOUND');
+      }
+      spare = await enroll(first.auth);
+      expect((await register(spare)).error?.message).toBe('FACTOR_NOT_TRUSTED');
+      expect(await trust(main, spare)).toBeUndefined();
+      const both = [user.factorId, spare.factorId].sort();
+      expect(await trusted(main)).toEqual(both);
+
+      // 이미 신뢰하는 것을 다른 기기가 다시 승인해도 승인한 기기는 바뀌지 않는다.
+      const phone = await register(spare);
+      expect(phone.error).toBeNull();
+      expect([await trust(phone.client, spare), await trust(phone.client, user)]).toEqual([undefined, undefined]);
+      ok(await main.rpc('revoke_device', { p_device_id: phone.id }));
+      expect(await trusted(main)).toEqual(both);
+
+      const laptop = await register(user);
+      ok(await laptop.client.rpc('revoke_device', { p_device_id: mainId }));
+      expect(await trusted(laptop.client)).toEqual([user.factorId]);
+      expect((await register(spare)).error?.message).toBe('FACTOR_NOT_TRUSTED');
+      // 첫 브라우저를 해제해도 소유자는 첫 인증 앱으로 등록할 수 있고, 예비 앱은 다시 승인하면 쓸 수 있다.
+      expect((await register(user)).error).toBeNull();
+      expect(await trust(laptop.client, spare)).toBeUndefined();
+      expect((await register(spare)).error).toBeNull();
+    });
+
+    test('인증 앱을 모두 지우고 새로 넣어도 첫 인증 앱이 되지 않고, 남은 세션은 바로 막힌다', async () => {
+      const intruder = await register(user);
+      await add(intruder.client, 'projects', { name: '남은 자료' });
+      const waiting = as((await signInMfa(user)).access_token);
+      const { data } = await intruder.auth.mfa.listFactors();
+      // 이 세션의 인증 앱을 지우면 aal1이 되어 나머지를 지울 수 없으므로 마지막에 지운다.
+      const others = data!.totp.map(({ id }) => id).filter((id) => id !== user.factorId);
+      for (const factorId of [...others, user.factorId]) expect((await intruder.auth.mfa.unenroll({ factorId })).error).toBeNull();
+
+      // 토큰에는 아직 aal2라고 적혀 있지만 세션은 aal1로 내려갔다.
+      expect(await sql(`select distinct aal from auth.sessions where user_id = '${user.id}'`)).toBe('aal1');
+      expect(ok(await intruder.client.from('projects').select('id'))).toEqual([]);
+      expect(await trusted(intruder.client)).toEqual([]);
+      expect((await waiting.rpc('register_browser', { p_name: '우회' })).error?.message).toBe('SESSION_NOT_ALLOWED');
+
+      const { auth } = await signIn(user);
+      const planted = await enroll(auth);
+      const { error } = await as(planted.session.access_token).rpc('register_browser', { p_name: '침입' });
+      expect(error).toMatchObject({ code: '42501', message: 'FACTOR_NOT_TRUSTED' });
+    });
+
+    test('README의 복구 절차를 거치면 소유자가 새 인증 앱으로 다시 시작한다', async () => {
+      const block = (await readFile(join(repo, 'README.md'), 'utf8')).match(/```sql\n([\s\S]*?)```/)![1]!;
+      await sql(block.replaceAll('사용자 ID', user.id));
+      const { auth } = await signIn(user);
+      const { session, ...factor } = await enroll(auth);
+      const client = as(session.access_token);
+      await registerBrowser(client, '복구한 브라우저');
+      expect(await trusted(client)).toEqual([factor.factorId]);
+      expect(ok(await client.from('devices').select('id').is('revoked_at', null))).toHaveLength(1);
+    });
+  });
+
   test('Storage는 비공개이고 사용자의 업로드와 조회를 모두 거부한다', async () => {
     expect(await sql(`select policyname from pg_policies where schemaname = 'storage'`)).toBe('');
     expect(await sql('select id from storage.buckets')).toBe('');
@@ -506,14 +688,19 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
     const subscribe = async (client: SupabaseClient, topic: string, isPrivate = true) => {
       await client.realtime.setAuth();
       const events: string[] = [];
+      const channel = client.channel(topic, { config: { private: isPrivate } });
       const status = await new Promise<string>((resolve) => {
-        client
-          .channel(topic, { config: { private: isPrivate } })
-          .on('broadcast', { event: '*' }, ({ event }) => events.push(event))
-          .subscribe((value) => resolve(value));
+        channel.on('broadcast', { event: '*' }, ({ event }) => events.push(event)).subscribe((value) => resolve(value));
       });
-      return { status, events };
+      return { status, events, channel };
     };
+    /** Realtime의 HTTP 전송. */
+    const broadcast = (apikey: string, token: string, topics: string[], event: string, isPrivate: boolean) =>
+      fetch(`${api}/realtime/v1/api/broadcast`, {
+        method: 'POST',
+        headers: { apikey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: topics.map((topic) => ({ topic, event, payload: {}, private: isPrivate })) }),
+      });
     const notify = (event: string) => sql(`select private.notify_devices('${owner.id}', '${event}')`);
     /** 첫 구독 직후에는 서버의 중계가 아직 시작되지 않았을 수 있어 받을 때까지 다시 보낸다. */
     const notifyUntil = async (event: string, received: () => boolean) => {
@@ -551,14 +738,21 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
 
       await notifyUntil('before', () => kept.events.includes('before') && opened.events.includes('before'));
 
-      // 클라이언트는 자기 채널에도 보낼 수 없다.
+      // 클라이언트는 자기 채널에도 보낼 수 없다. HTTP 전송과, 자기 채널을 구독한 연결의 전송을 모두 본다.
+      const topics = [target, `device:${phoneId}`];
       for (const [token, isPrivate] of [[session.access_token, true], [session.access_token, false], [key, true]] as const) {
-        await fetch(`${api}/realtime/v1/api/broadcast`, {
-          method: 'POST',
-          headers: { apikey: key, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: [target, `device:${phoneId}`].map((topic) => ({ topic, event: 'forged', payload: {}, private: isPrivate })) }),
-        });
+        await broadcast(key, token, topics, 'forged', isPrivate);
       }
+      const sender = as(session.access_token);
+      const own = await subscribe(sender, `device:${phoneId}`);
+      expect(own.status).toBe('SUBSCRIBED');
+      await own.channel.send({ type: 'broadcast', event: 'forged', payload: {} });
+      // 대조군. 같은 두 경로로 보낸 허용된 전송은 도착하므로 위의 거부는 보내지 못한 탓이 아니다.
+      const publicSender = await subscribe(as(session.access_token), target, false);
+      await publicSender.channel.send({ type: 'broadcast', event: 'socket', payload: {} });
+      expect((await broadcast(secret, secret, topics, 'server', true)).status).toBe(202);
+      await expect.poll(() => [kept.events, opened.events, open.events].map((events) => events.filter((event) => ['server', 'socket', 'forged'].includes(event)).sort()), { timeout: 15_000 })
+        .toEqual([['server'], ['server'], ['forged', 'socket']]);
 
       ok(await browser.rpc('revoke_device', { p_device_id: phoneId }));
       const count = opened.events.length;
@@ -567,7 +761,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       expect(opened.events.slice(count)).toEqual([]);
       expect(kept.events).toContain('devices_changed');
       expect([...kept.events, ...opened.events]).not.toContain('forged');
-      expect(open.events.filter((event) => event !== 'forged')).toEqual([]);
+      expect(open.events.filter((event) => !['forged', 'socket'].includes(event))).toEqual([]);
       // 열려 있던 연결로 다시 구독해도 거부된다.
       await phone.removeAllChannels();
       expect((await subscribe(phone, `device:${phoneId}`)).status).toBe('CHANNEL_ERROR');
@@ -611,14 +805,102 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
     });
 
     test('로그아웃한 세션의 토큰도 바로 거부된다', async () => {
-      const { auth } = await signIn(owner);
-      const { data } = await auth.mfa.listFactors();
-      const session = await verify(auth, data!.totp[0]!.id, owner.totpSecret);
+      const { auth, session } = await login(owner);
       const client = as(session.access_token);
       await registerBrowser(client, '로그아웃할 브라우저');
       expect(ok(await client.from('projects').select('id'))).toHaveLength(2);
       expect((await auth.signOut({ scope: 'local' })).error).toBeNull();
       expect(ok(await client.from('projects').select('id'))).toEqual([]);
+    });
+  });
+
+  // Realtime은 첫 구독 때 알림을 저장할 자리를 만들므로 구독 시험 뒤에 둔다.
+  describe('로그인이 끝난 기기', () => {
+    let user: User;
+    let main: SupabaseClient;
+    let mainAuth: SupabaseClient['auth'];
+    const addMac = async () => {
+      const made = await login(user);
+      const client = as(made.session.access_token);
+      const pairing = await startPairing();
+      expect(ok(await approve(main, pairing.code))).toBe(true);
+      return { ...made, client, id: ok(await claim(client, pairing)) as string };
+    };
+
+    beforeAll(async () => {
+      const made = await createUser();
+      user = made.user;
+      mainAuth = made.auth;
+      main = as(made.session.access_token);
+      await registerBrowser(main, '브라우저');
+    });
+
+    test('로그아웃, 비밀번호 변경, 세션이 남은 해제 뒤에는 조회·프로젝트 권한·알림이 모두 막힌다', async () => {
+      const project = await add(main, 'projects', { name: '프로젝트' });
+      const ends: [string, (made: Awaited<ReturnType<typeof addMac>>) => Promise<unknown>][] = [
+        ['로그아웃', async ({ auth }) => expect((await auth.signOut({ scope: 'local' })).error).toBeNull()],
+        ['비밀번호 변경', async () => {
+          const password = randomUUID();
+          expect((await mainAuth.updateUser({ password, current_password: user.password })).error).toBeNull();
+          user.password = password;
+        }],
+        // 해제 함수는 세션까지 지운다. 세션 삭제가 빠져도 해제 표시만으로 막히는지 본다.
+        ['세션이 남은 해제', ({ id }) => sql(`update public.devices set revoked_at = now() where id = '${id}'`)],
+      ];
+      for (const [name, end] of ends) {
+        const made = await addMac();
+        const account = await add(main, 'accounts', { device_id: made.id, provider: 'codex', alias: name });
+        const folder = await add(main, 'project_folders', { project_id: project, device_id: made.id });
+        await add(main, 'project_accounts', { project_id: project, account_id: account, tools: ['read'] });
+        const allows = async () => ok(await main.rpc('project_allows', { p_project_id: project, p_account_id: account, p_folder_id: folder, p_tool: 'read' }));
+        const notified = async () => {
+          const count = `select count(*) from realtime.messages where topic = 'device:${made.id}'`;
+          const before = Number(await sql(count));
+          await sql(`select private.notify_devices('${user.id}', 'probe')`);
+          return Number(await sql(count)) - before;
+        };
+        expect([await allows(), await notified()], name).toEqual([true, 1]);
+        expect(ok(await made.client.from('projects').select('id')), name).toHaveLength(1);
+        await end(made);
+        expect([await allows(), await notified()], name).toEqual([false, 0]);
+        expect(ok(await made.client.from('projects').select('id')), name).toEqual([]);
+        expect((await made.client.rpc('register_browser', { p_name: '다시' })).error?.code, name).toBe('42501');
+      }
+      // 비밀번호를 바꾼 브라우저 자신은 남는다.
+      expect(ok(await main.from('projects').select('id'))).toHaveLength(1);
+    });
+
+    test('해제가 진행되는 동안 온 등록·승인 요청은 해제가 끝난 뒤 다시 확인해 거부한다', async () => {
+      const made = await login(user);
+      const browser = as(made.session.access_token);
+      const id = await registerBrowser(browser, '해제될 브라우저');
+      const [approved, waiting] = [await startPairing(), await startPairing()];
+      expect(ok(await approve(browser, approved.code))).toBe(true);
+      const claimer = as((await signInMfa(user)).access_token);
+      const late = await signInMfa(user);
+      const lateId = JSON.parse(Buffer.from(late.access_token.split('.')[1]!, 'base64url').toString()).session_id as string;
+
+      // revoke_device처럼 사용자 잠금을 먼저 얻고 해제한 뒤 잠시 커밋하지 않는다. 잠금 없이 권한을 보는 함수는 해제 전
+      // 상태로 통과하므로, 아래 요청 가운데 하나라도 lock_user를 빠뜨리면 실패한다.
+      const lock = `hashtextextended('${user.id}', 0)`;
+      const revoking = sql(`begin; select pg_advisory_xact_lock(${lock});
+        update public.devices set revoked_at = now() where id = '${id}';
+        delete from auth.sessions where id = '${lateId}'; select pg_sleep(2); commit;`);
+      const held = `select count(*) from pg_locks where locktype = 'advisory' and granted
+        and ((classid::bigint << 32) | objid::bigint) = ${lock}`;
+      await expect.poll(() => sql(held), { timeout: 1_500, interval: 50 }).toBe('1');
+      const results = await Promise.all([
+        browser.rpc('trust_factor', { p_factor_id: user.factorId }),
+        browser.rpc('check_pairing', { p_code: waiting.code }),
+        approve(browser, waiting.code),
+        browser.rpc('revoke_device', { p_device_id: id }),
+        claim(claimer, approved),
+        as(late.access_token).rpc('register_browser', { p_name: '늦은 등록' }),
+      ]);
+      await revoking;
+      expect(results.map(({ error }) => error?.message)).toEqual([
+        'DEVICE_NOT_ALLOWED', 'DEVICE_NOT_ALLOWED', 'DEVICE_NOT_ALLOWED', 'DEVICE_NOT_ALLOWED', 'PAIRING_INVALID', 'SESSION_NOT_ALLOWED',
+      ]);
     });
   });
 });

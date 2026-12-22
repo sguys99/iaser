@@ -1,8 +1,11 @@
 -- B02 기기·프로젝트 권한.
 --
--- 허용 조건은 private.current_device_id() 한 곳에 있다. 소유자의 다중 인증(aal2) 세션이고, 그 세션이
--- auth.sessions에 살아 있으며, 해제되지 않은 기기에 묶여 있어야 한다. JWT는 만료 전까지 서명이 유효하므로
+-- 허용 조건은 private.is_live()와 private.current_device_id()에 있다. 소유자의 다중 인증(aal2) 세션이고, 그 세션이
+-- auth.sessions에 aal2로 살아 있으며, 해제되지 않은 기기에 묶여 있어야 한다. JWT는 만료 전까지 서명이 유효하므로
 -- 토큰만 믿지 않고 요청마다 DB와 대조한다.
+--
+-- Auth API는 이 파일로 막지 못한다. 다중 인증을 마친 세션이면 Mac을 포함해 누구나 인증 앱을 추가·삭제하고 전체
+-- 로그아웃을 할 수 있다. 그래서 새 기기 등록은 private.trusted_factors에 있는 인증 앱으로 로그인한 세션만 받는다.
 --
 -- 서버에는 로컬 경로를 저장하지 않는다. 폴더는 임의 ID로만 가리키고 실제 경로는 Mac에 둔다.
 
@@ -91,6 +94,16 @@ create table private.pairing_failures (
   failed_at timestamptz not null default now()
 );
 
+-- 새 기기를 등록할 수 있는 인증 앱. 사용자의 첫 등록에 쓴 것은 approved_by가 null이고 기기를 해제해도 남는다.
+-- 나중에 더한 것은 승인한 브라우저를 해제하면 신뢰를 잃는다.
+-- auth.mfa_factors를 참조하지 않는다. 인증 앱이 지워질 때 행도 사라지면, 모두 지우고 새로 넣은 인증 앱이 다시
+-- '첫 인증 앱'이 된다. 소유자가 신뢰한 인증 앱을 모두 잃었을 때의 복구는 README에 있고 자동으로 풀지 않는다.
+create table private.trusted_factors (
+  factor_id uuid primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  approved_by uuid references public.devices on delete cascade
+);
+
 alter table public.devices enable row level security;
 alter table public.projects enable row level security;
 alter table public.accounts enable row level security;
@@ -98,24 +111,36 @@ alter table public.project_folders enable row level security;
 alter table public.project_accounts enable row level security;
 alter table private.pairings enable row level security;
 alter table private.pairing_failures enable row level security;
+alter table private.trusted_factors enable row level security;
 
 -- 허용 조건 -----------------------------------------------------------------
+
+-- 해제되지 않았고 로그인 세션이 aal2로 살아 있는 기기인지 답한다. 로그아웃, 비밀번호 변경, 인증 앱 삭제가 바로 반영된다.
+create function private.is_live(p_device_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from public.devices d
+    join auth.sessions s on s.id = d.session_id and s.user_id = d.user_id
+    where d.id = p_device_id and d.revoked_at is null and s.aal = 'aal2'
+  )
+$$;
+grant execute on function private.is_live(uuid) to authenticated;
 
 -- 요청한 세션에 묶인 기기. 조건을 하나라도 어기면 null이고, 정책은 null을 거부로 본다.
 create function private.current_device_id(p_kind text default null) returns uuid
 language sql stable security definer set search_path = '' as $$
   select d.id
   from public.devices d
-  join auth.sessions s on s.id = d.session_id and s.user_id = d.user_id
   where d.session_id = (auth.jwt() ->> 'session_id')::uuid
     and d.user_id = auth.uid()
     and auth.jwt() ->> 'aal' = 'aal2'
-    and d.revoked_at is null
+    and private.is_live(d.id)
     and (p_kind is null or d.kind = p_kind)
 $$;
 grant execute on function private.current_device_id(text) to authenticated;
 
--- 등록된 기기는 조회할 수 있고 변경은 브라우저만 한다. 실행기가 있는 Mac은 자기 권한을 넓힐 수 없다.
+-- 등록된 기기는 조회할 수 있고 변경은 브라우저만 한다. 실행기가 있는 Mac은 아래 테이블을 바꿔 자기 권한을 넓힐 수 없다.
 -- devices에는 변경 정책이 없다. 등록과 해제는 아래 함수로만 한다.
 create policy "등록 기기 조회" on public.devices for select to authenticated
   using (user_id = (select auth.uid()) and (select private.current_device_id()) is not null);
@@ -148,15 +173,16 @@ grant select, delete, insert (project_id, device_id) on public.project_folders t
 grant select, delete, insert (project_id, account_id, tools), update (tools) on public.project_accounts to authenticated;
 
 -- 이 프로젝트에서 이 계정이 이 폴더에 이 도구를 써도 되는지 답한다. 호출자의 접근 정책을 그대로 따른다.
+-- 계정이 있는 Mac이 해제됐거나 로그인이 끝났으면 거부한다.
 create function public.project_allows(p_project_id uuid, p_account_id uuid, p_folder_id uuid, p_tool text)
 returns boolean language sql stable set search_path = '' as $$
   select exists (
     select 1
     from public.project_accounts pa
     join public.accounts a on a.id = pa.account_id
-    join public.devices d on d.id = a.device_id and d.revoked_at is null
     join public.project_folders f on f.project_id = pa.project_id and f.device_id = a.device_id
-    where pa.project_id = p_project_id
+    where private.is_live(a.device_id)
+      and pa.project_id = p_project_id
       and pa.account_id = p_account_id
       and f.id = p_folder_id
       and p_tool = any (pa.tools)
@@ -166,7 +192,7 @@ grant execute on function public.project_allows(uuid, uuid, uuid, text) to authe
 
 -- 기기 등록과 해제 ----------------------------------------------------------
 
--- 해제되지 않은 기기의 개인 채널에만 알린다. Realtime은 구독 권한을 연결 동안 캐시하므로, 해제한 기기의
+-- 살아 있는 기기의 개인 채널에만 알린다. Realtime은 구독 권한을 연결 동안 캐시하므로, 해제하거나 로그아웃한 기기의
 -- 열린 구독은 정책으로 바로 끊을 수 없다. 기기마다 채널을 나누고 서버가 보내지 않는 방법으로 막는다.
 -- 새 실시간 알림도 사용자 공용 채널을 만들지 말고 이 함수를 거친다.
 create function private.notify_devices(p_user_id uuid, p_event text) returns void
@@ -174,7 +200,7 @@ language plpgsql security definer set search_path = '' as $$
 begin
   perform realtime.send('{}'::jsonb, p_event, 'device:' || d.id, true)
     from public.devices d
-    where d.user_id = p_user_id and d.revoked_at is null;
+    where d.user_id = p_user_id and private.is_live(d.id);
 end
 $$;
 
@@ -184,17 +210,38 @@ language sql security definer set search_path = '' as $$
   select pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0))
 $$;
 
--- 요청한 세션을 새 기기로 등록한다. 다중 인증을 마친 살아 있는 세션이어야 하고, 한 세션은 한 번만 등록된다.
+-- 본인의 인증 앱을 지금 신뢰하는지 답한다. 신뢰는 승인한 브라우저를 해제할 때 끝난다. 그 브라우저의 로그아웃은 상관없다.
+create function private.factor_trusted(p_factor_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1
+    from private.trusted_factors t
+    left join public.devices d on d.id = t.approved_by
+    where t.factor_id = p_factor_id and t.user_id = auth.uid() and d.revoked_at is null
+  )
+$$;
+
+-- 요청한 세션을 새 기기로 등록한다. 신뢰하는 인증 앱으로 다중 인증을 마친 살아 있는 세션이어야 하고, 한 세션은 한 번만
+-- 등록된다. 부르는 쪽이 먼저 lock_user를 얻는다.
 create function private.add_device(p_kind text, p_name public.label) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_session_id uuid := (auth.jwt() ->> 'session_id')::uuid;
+  v_factor_id uuid;
   v_id uuid;
 begin
-  if auth.jwt() ->> 'aal' is distinct from 'aal2'
-    or not exists (select 1 from auth.sessions s where s.id = v_session_id and s.user_id = auth.uid())
-  then
+  select s.factor_id into v_factor_id from auth.sessions s
+    where s.id = v_session_id and s.user_id = auth.uid() and s.aal = 'aal2';
+  if not found or auth.jwt() ->> 'aal' is distinct from 'aal2' then
     raise exception 'SESSION_NOT_ALLOWED' using errcode = '42501';
+  end if;
+  -- 신뢰 기록이 한 번도 없던 사용자의 첫 등록에서만 그 인증 앱을 자동으로 신뢰한다.
+  insert into private.trusted_factors (factor_id, user_id)
+    select f.id, f.user_id from auth.mfa_factors f
+    where f.id = v_factor_id and f.user_id = auth.uid() and f.factor_type = 'totp' and f.status = 'verified'
+      and not exists (select 1 from private.trusted_factors t where t.user_id = auth.uid());
+  if not private.factor_trusted(v_factor_id) then
+    raise exception 'FACTOR_NOT_TRUSTED' using errcode = '42501';
   end if;
   insert into public.devices (user_id, session_id, kind, name)
   values (auth.uid(), v_session_id, p_kind, p_name)
@@ -217,6 +264,41 @@ begin
 end
 $$;
 grant execute on function public.register_browser(public.label) to authenticated;
+
+-- 등록된 브라우저가 예비 인증 앱을 신뢰 목록에 더한다. 지금 신뢰하는 것은 그대로 두어 승인한 기기가 바뀌지 않는다.
+-- 승인한 기기가 해제돼 신뢰를 잃은 것만 이 브라우저의 승인으로 되살린다.
+create function public.trust_factor(p_factor_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.lock_user();
+  if private.current_device_id('browser') is null then
+    raise exception 'DEVICE_NOT_ALLOWED' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from auth.mfa_factors f
+    where f.id = p_factor_id and f.user_id = auth.uid() and f.factor_type = 'totp' and f.status = 'verified'
+  ) then
+    raise exception 'FACTOR_NOT_FOUND';
+  end if;
+  if not private.factor_trusted(p_factor_id) then
+    insert into private.trusted_factors (factor_id, user_id, approved_by)
+    values (p_factor_id, auth.uid(), private.current_device_id('browser'))
+    on conflict (factor_id) do update set approved_by = excluded.approved_by;
+  end if;
+end
+$$;
+grant execute on function public.trust_factor(uuid) to authenticated;
+
+-- 지금 새 기기를 등록할 수 있는 인증 앱. 지워진 인증 앱은 빼고, 등록되지 않은 세션에는 빈 결과를 준다.
+create function public.trusted_factors() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select f.id
+  from auth.mfa_factors f
+  where f.user_id = auth.uid() and f.status = 'verified'
+    and private.factor_trusted(f.id)
+    and (select private.current_device_id()) is not null
+$$;
+grant execute on function public.trusted_factors() to authenticated;
 
 -- 로그인하지 않은 Mac이 Edge Function을 거쳐 등록을 시작한다. 코드는 화면에 띄우고 비밀값은 Mac에만 둔다.
 -- shortcut: 요청 수를 제한하지 않는다. 공개 주소가 되는 Edge Function에서 IP별로 제한한다.
@@ -266,13 +348,21 @@ begin
 end
 $$;
 
--- 승인하기 전에 어떤 Mac인지 보여 준다. 코드가 틀리거나 만료·사용됐으면 빈 결과다.
-create function public.check_pairing(p_code text) returns table (runner_version text, expires_at timestamptz)
+-- 승인하기 전에 어떤 Mac인지 보여 준다. 코드가 틀리거나 만료·사용됐으면 found가 false다.
+-- 항상 값 하나를 돌려준다. 행을 돌려주는 함수는 클라이언트가 단일 객체나 max-affected를 요구해 트랜잭션을 되돌릴 수
+-- 있어 틀린 횟수가 남지 않는다. 횟수를 세는 함수는 모두 스칼라로 만든다.
+-- shortcut: 결과에 거는 필터가 실행 오류를 내면 스칼라도 되돌려진다. 코드가 32^8가지이고 10분 뒤 만료되며 맞혀도 같은
+-- 사용자의 로그인이 있어야 등록되므로 받아들인다. 코드를 줄이거나 코드만으로 권한을 주게 되면 횟수를 따로 남긴다.
+create function public.check_pairing(p_code text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id uuid := private.find_pairing(p_code);
 begin
-  return query select p.runner_version, p.expires_at from private.pairings p where p.id = v_id;
+  return coalesce(
+    (select jsonb_build_object('found', true, 'runner_version', p.runner_version, 'expires_at', p.expires_at)
+      from private.pairings p where p.id = v_id),
+    jsonb_build_object('found', false)
+  );
 end
 $$;
 grant execute on function public.check_pairing(text) to authenticated;
@@ -308,10 +398,9 @@ begin
   if v_pairing.approved_by is null then
     raise exception 'PAIRING_PENDING';
   end if;
-  -- 승인한 뒤 해제된 기기의 승인은 인정하지 않는다.
-  if not exists (
-    select 1 from public.devices d
-    where d.id = v_pairing.approved_by and d.user_id = auth.uid() and d.revoked_at is null
+  -- 승인한 뒤 해제됐거나 로그인이 끝난 기기의 승인은 인정하지 않는다.
+  if not private.is_live(v_pairing.approved_by) or not exists (
+    select 1 from public.devices d where d.id = v_pairing.approved_by and d.user_id = auth.uid()
   ) then
     raise exception 'PAIRING_INVALID';
   end if;
@@ -338,7 +427,8 @@ begin
   end if;
   delete from private.pairings p where p.approved_by = p_device_id;
   -- 갱신 토큰까지 폐기한다. 해제한 기기가 미리 만들어 둔 미등록 세션으로 다시 등록하지 못하도록
-  -- 등록 기기에 묶이지 않은 세션도 함께 지운다. 이후 등록하려면 비밀번호와 인증 앱으로 새로 로그인해야 한다.
+  -- 등록 기기에 묶이지 않은 세션도 함께 지운다. 이후 등록하려면 비밀번호나 메일로 새로 로그인하고, 신뢰하는 인증 앱으로
+  -- 다중 인증을 마쳐야 한다. 해제한 기기가 승인한 인증 앱은 여기서 신뢰를 잃는다.
   delete from auth.sessions s
     where s.user_id = auth.uid()
       and not exists (select 1 from public.devices d where d.session_id = s.id and d.revoked_at is null);
