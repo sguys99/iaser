@@ -536,7 +536,9 @@ describe('중복 메시지 예제', () => {
       await git('add', '--all');
       await git('commit', '--quiet', '--message=한글 이름');
       const base = (await git('rev-parse', 'HEAD')).trim();
-      await write('각/무시.txt'.normalize(form === 'NFC' || process.platform === 'darwin' ? form : 'NFC'), '');
+      // Linux에서는 정규화가 다르면 다른 이름이므로 폴더는 그대로 두고 파일 이름을 규칙과 같은 NFC로 만든다.
+      const ignored = '무시.txt'.normalize(process.platform === 'darwin' ? form : 'NFC');
+      await write(`${'각'.normalize(form)}/${ignored}`, '');
       expect(await workspaceVersion(workspace, base), form).toBe(base);
       await write('각/새 파일.txt'.normalize(form), '');
       expect(await workspaceVersion(workspace, base), form).toMatch(hashed);
