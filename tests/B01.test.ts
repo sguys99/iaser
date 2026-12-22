@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { access, chmod, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
@@ -172,6 +172,19 @@ describe('외부 네트워크 차단 장치', () => {
     expect(await during(() => exec('node', ['-e', nested], { env: guard.env }))).toEqual([
       '192.0.2.1:8080',
     ]);
+  });
+
+  test('워커가 받지 못하는 실행 인수로 띄운 프로세스에서도 워커를 막는다', async () => {
+    const code = `const { networkGuard } = await import('@iaser/testkit');
+      const guard = await networkGuard();
+      const { Worker } = await import('node:worker_threads');
+      const connect = "require('node:net').connect(8080, '192.0.2.1')";
+      await new Promise((done) => new Worker(connect, { eval: true }).on('error', done).on('exit', done));
+      console.log(await guard.blocked());
+      await guard.close();`;
+    const args = ['--max-old-space-size=500', '-e', code];
+    const { stdout } = await exec('node', args, { cwd: repo });
+    expect(stdout).toBe("[ '192.0.2.1:8080' ]\n");
   });
 
   test('Node가 아닌 프로그램의 연결도 막고 센다', async () => {
@@ -447,6 +460,132 @@ describe('중복 메시지 예제', () => {
     await nested.git('commit', '--quiet', '--message=하위 모듈');
     const withModule = (await nested.git('rev-parse', 'HEAD')).trim();
     await expect(workspaceVersion(nested.workspace, withModule)).rejects.toThrow('하위 저장소');
+  });
+
+  test('목록을 읽을 수 없는 폴더가 있으면 버전을 만들지 않는다', async () => {
+    const { workspace, write, version } = await prepare();
+    await write('h/e.mjs', '');
+    for (const [folder, mode] of [['h', 0o111], ['h', 0], ['apps', 0o111]] as const) {
+      await chmod(join(workspace, folder), mode);
+      try {
+        await expect(version(), `${folder} ${mode}`).rejects.toThrow('읽을 수 없는 폴더');
+      } finally {
+        await chmod(join(workspace, folder), 0o755);
+      }
+    }
+  });
+
+  test('최상위 밖의 .git 항목이 있으면 버전을 만들지 않는다', async () => {
+    const files = { 'sub/.gitignore': 'out/\n.git\n', 'sub/a.js': '' };
+    for (const path of ['q/.git/e.mjs', 'sub/.git/e.js', 'sub/.git']) {
+      const { write, version } = await prepare(files);
+      await write(path, '');
+      await expect(version(), path).rejects.toThrow('하위 저장소');
+    }
+    const { base, git, version } = await prepare(files);
+    await git('init', '--quiet', 'sub/out');
+    expect(await version(), '무시된 폴더 안').toBe(base);
+    await git('init', '--quiet', 'sub');
+    await expect(version(), '규칙 파일이 있는 추적 폴더').rejects.toThrow('하위 저장소');
+  });
+
+  test('추적하지 않는 FIFO와 소켓이 있으면 버전을 만들지 않는다', async () => {
+    const { workspace, version } = await prepare();
+    await exec('mkfifo', [join(workspace, 'p')]);
+    await expect(version(), 'FIFO').rejects.toThrow('파일이나 링크가 아닌 항목');
+    await rm(join(workspace, 'p'));
+    // 소켓 경로는 길이 제한이 있어 작업 폴더를 기준으로 만든다.
+    const listen = "require('net').createServer().listen('s', () => process.kill(process.pid, 'SIGKILL'))";
+    await expect(exec('node', ['-e', listen], { cwd: workspace })).rejects.toThrow();
+    await expect(version(), '소켓').rejects.toThrow('파일이나 링크가 아닌 항목');
+  });
+
+  test('폴더에만 맞는 규칙과 대소문자가 다른 규칙으로 파일을 숨기지 못한다', async () => {
+    const { base, write, version } = await prepare({
+      '.gitignore': 'node_modules\nout/\n*.log\ndeep/*\n!deep/keep/\n:(top)x\n',
+    });
+    await write('a/out/b/c.js', '');
+    await write('deep/drop/a.js', '');
+    await write('a.log', '');
+    await write(':(top)x', '');
+    expect(await version()).toBe(base);
+    const seen = [base];
+    for (const path of ['out', 'EVIL.LOG', 'deep/keep/a.js']) {
+      await write(path, '');
+      const next = await version();
+      expect(seen, path).not.toContain(next);
+      seen.push(next);
+    }
+  });
+
+  test('깨끗한 git worktree 사본은 기준 커밋이다', async () => {
+    const { workspace, base, git } = await prepare();
+    await git('worktree', 'add', '--quiet', '--detach', '.git/사본');
+    const linked = join(workspace, '.git/사본');
+    expect(await workspaceVersion(linked, base)).toBe(base);
+    await writeFile(join(linked, 'a.txt'), '');
+    expect(await workspaceVersion(linked, base)).toMatch(hashed);
+  });
+
+  test('한글 이름의 정규화 방식이 달라도 깨끗한 사본은 기준 커밋이다', async () => {
+    for (const form of ['NFC', 'NFD']) {
+      const { workspace, git, write } = await prepare();
+      await git('config', 'core.precomposeUnicode', 'false');
+      await write('각/.gitignore'.normalize(form), '무시.txt\n'.normalize('NFC'));
+      await write('각/한.txt'.normalize(form), '');
+      await git('add', '--all');
+      await git('commit', '--quiet', '--message=한글 이름');
+      const base = (await git('rev-parse', 'HEAD')).trim();
+      await write('각/무시.txt'.normalize(form === 'NFC' || process.platform === 'darwin' ? form : 'NFC'), '');
+      expect(await workspaceVersion(workspace, base), form).toBe(base);
+      await write('각/새 파일.txt'.normalize(form), '');
+      expect(await workspaceVersion(workspace, base), form).toMatch(hashed);
+    }
+  });
+
+  test('UTF-8이 아닌 이름이 있으면 버전을 만들지 않는다', async () => {
+    const { workspace, git } = await prepare();
+    const name = Buffer.from([0x66, 0xff]);
+    // macOS에서는 이런 이름의 파일을 만들 수 없어 트리 객체로 만든다.
+    const blob = (await git('rev-parse', 'HEAD:package.json')).trim();
+    const entry = Buffer.concat([Buffer.from(`100644 blob ${blob}\t`), name, Buffer.from([0])]);
+    const input = { cwd: workspace, env: guard.env, input: entry };
+    const tree = execFileSync('git', ['mktree', '-z'], input).toString().trim();
+    const base = (await git('commit-tree', tree, '-m', '이름')).trim();
+    await expect(workspaceVersion(workspace, base), '추적').rejects.toThrow('UTF-8');
+    if (process.platform !== 'linux') return;
+    await writeFile(Buffer.concat([Buffer.from(`${workspace}/`), name]), '');
+    await expect(workspaceVersion(workspace, 'HEAD'), '미추적').rejects.toThrow('UTF-8');
+  });
+
+  test('없는 객체를 받으려고 저장소에 적힌 프로그램을 실행하지 않는다', async () => {
+    const { workspace, git } = await prepare();
+    const ran = join(workspace, '.git/ran');
+    await git('config', 'core.repositoryFormatVersion', '1');
+    await git('config', 'extensions.partialClone', 'origin');
+    await git('config', 'remote.origin.url', workspace);
+    await git('config', 'remote.origin.promisor', 'true');
+    await git('config', 'remote.origin.uploadpack', `touch '${ran}'; false`);
+    await expect(workspaceVersion(workspace, '1'.repeat(40))).rejects.toThrow();
+    await expect(access(ran)).rejects.toThrow('ENOENT');
+  });
+
+  test('기준 커밋을 다른 객체로 바꿔 보여 주는 설정을 따르지 않는다', async () => {
+    const { base, git, write, version } = await prepare();
+    await write('a.txt', '');
+    await git('add', '--all');
+    await git('commit', '--quiet', '--message=다른 커밋');
+    await git('tag', '--annotate', '--message=-', 'other');
+    await git('replace', '--force', base, 'other');
+    const changed = await version();
+    await git('replace', '--delete', base);
+    expect(changed).toBe(await version());
+  });
+
+  test('.gitignore가 9,000개여도 버전을 만든다', async () => {
+    const folder = 'd'.repeat(60);
+    const rules = Array.from({ length: 9000 }, (_, i) => [`${folder}/${i}/.gitignore`, 't\n']);
+    await prepare(Object.fromEntries(rules));
   });
 
   test('버전 해시는 정해진 직렬화와 같다', async () => {

@@ -9,19 +9,21 @@ import { fileURLToPath } from 'node:url';
 import workerThreads, { type WorkerOptions } from 'node:worker_threads';
 import { blockNetwork } from './blockNetwork.ts';
 
-const preload = fileURLToPath(new URL('./blockNetwork.ts', import.meta.url));
+// --import는 eval로 만든 워커에서 실행되지 않는다. 경로의 공백은 따옴표로 감싼다.
+const preload = `--require=${JSON.stringify(fileURLToPath(new URL('./blockNetwork.ts', import.meta.url)))}`;
 
 /** 워커에는 이 프로세스의 차단이 닿지 않으므로 만들 때 차단 장치를 넣는다. 되돌리는 함수를 준다. */
 function blockWorkers(log: string): () => void {
   const { Worker } = workerThreads;
   class GuardedWorker extends Worker {
     constructor(file: string | URL, options: WorkerOptions = {}) {
+      const env = typeof options.env === 'object' ? options.env : process.env;
       super(file, {
         ...options,
-        execArgv: [...(options.execArgv ?? process.execArgv), '--require', preload],
-        // SHARE_ENV는 사본으로 바꾼다.
+        // SHARE_ENV는 사본으로 바꾼다. execArgv에 넣으면 워커가 받지 못하는 실행 인수까지 함께 넘겨야 한다.
         env: {
-          ...(typeof options.env === 'object' ? options.env : process.env),
+          ...env,
+          NODE_OPTIONS: `${env.NODE_OPTIONS ?? ''} ${preload}`,
           IASER_NETWORK_LOG: log,
         },
       });
@@ -67,8 +69,7 @@ export async function networkGuard() {
     TMPDIR: tmpdir(),
     LANG: 'C.UTF-8',
     CI: '1',
-    // --import는 eval로 만든 워커에서 실행되지 않는다. 경로의 공백은 따옴표로 감싼다.
-    NODE_OPTIONS: `--require=${JSON.stringify(preload)}`,
+    NODE_OPTIONS: preload,
     IASER_NETWORK_LOG: log,
     http_proxy: proxyUrl,
     https_proxy: proxyUrl,

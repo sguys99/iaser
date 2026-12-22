@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdtemp, readFile, readlink, realpath, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -26,6 +26,54 @@ async function readEntry(path: string): Promise<{ mode: string; data: Buffer } |
   return { mode: found.mode & 0o100 ? '100755' : '100644', data: await readFile(path) };
 }
 
+/** UTF-8이 아닌 경로는 다른 이름으로 바뀌어 변경을 놓치므로 오류로 멈춘다. */
+const decode = (data: Buffer) => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
+  } catch {
+    throw new Error('UTF-8이 아닌 이름이 있으면 버전으로 식별할 수 없다.');
+  }
+};
+
+/**
+ * macOS의 파일 시스템은 한글 자모를 합친 이름(NFC)과 푼 이름(NFD)을 같은 파일로 다루므로 합친 이름으로 맞춘다.
+ * shortcut: 둘을 구분하는 네트워크·외장 디스크를 macOS에 연결하면 이름만 다른 두 파일을 하나로 본다. 그런 위치를 지원할 때 고친다.
+ */
+const canonical = (path: string) => (process.platform === 'darwin' ? path.normalize('NFC') : path);
+
+/**
+ * 무시되지 않은 파일과 링크의 경로. Git은 읽을 수 없는 폴더, 하위의 `.git`, FIFO를 알리지 않고 건너뛰므로
+ * 직접 순회하고 식별할 수 없는 항목에서 멈춘다. 무시된 폴더에는 들어가지 않는다.
+ */
+async function listFiles(root: string, ignored: (entries: Entry[]) => Promise<Set<string>>) {
+  const files: string[] = [];
+  let folders = [''];
+  while (folders.length > 0) {
+    const entries: Entry[] = [];
+    for (const folder of folders) {
+      const found = await readdir(join(root, folder), { withFileTypes: true, encoding: 'buffer' }).catch(
+        (cause: unknown) => {
+          throw new Error(`읽을 수 없는 폴더가 있으면 버전으로 식별할 수 없다: ${folder}`, { cause });
+        },
+      );
+      for (const item of found) {
+        const name = canonical(decode(item.name));
+        if (name === '.git') {
+          if (folder === '') continue;
+          throw new Error(`하위 저장소(.git 항목)가 있으면 버전으로 식별할 수 없다: ${folder}`);
+        }
+        entries.push({ path: join(folder, name), isFolder: item.isDirectory() });
+      }
+    }
+    const skipped = await ignored(entries);
+    const kept = entries.filter(({ path }) => !skipped.has(path));
+    files.push(...kept.filter(({ isFolder }) => !isFolder).map(({ path }) => path));
+    folders = kept.filter(({ isFolder }) => isFolder).map(({ path }) => path);
+  }
+  return files;
+}
+type Entry = { path: string; isFolder: boolean };
+
 /** Git이 파일 내용에 붙이는 해시. 길이로 저장소의 해시 방식을 구분한다. */
 const blobHash = (data: Buffer, like: string) =>
   createHash(like.length === 40 ? 'sha1' : 'sha256')
@@ -38,7 +86,7 @@ const blobHash = (data: Buffer, like: string) =>
  * 직렬화: `기준 커밋\0` 뒤에 경로의 UTF-8 바이트순으로 `경로\0종류\0모드\0내용 SHA-256\0`.
  * 종류는 A·M·D이고 삭제의 모드는 000000, 내용 해시는 빈 문자열이다.
  * 줄 끝 변환이나 필터 없이 파일의 바이트를 기준 커밋과 대조하고, 기준 커밋의 .gitignore만 따른다.
- * shortcut: 기준 커밋이 무시하는 파일과 `.git` 안의 내용은 보지 않으며, Git 객체 자체를 위조하면 알아채지 못한다. 신뢰하지
+ * shortcut: 기준 커밋이 무시하는 파일과 최상위 `.git` 안의 내용은 보지 않으며, Git 객체 자체를 위조하면 알아채지 못한다. 신뢰하지
  * 않는 코드를 돌리는 C02·C03의 OS 격리에서 `.git` 쓰기를 막아야 한다.
  * shortcut: 부를 때마다 추적 파일을 모두 읽는다. 큰 저장소에서 검사 앞뒤가 느려지면 R03에서 캐시를 검토한다.
  */
@@ -46,9 +94,9 @@ export async function workspaceVersion(workspace: string, base: string): Promise
   const root = await realpath(workspace);
   const temp = await mkdtemp(join(tmpdir(), 'iaser-index-'));
   try {
-    const run = async (env: NodeJS.ProcessEnv, ...args: string[]) => {
-      const { stdout } = await exec('git', args, {
-        cwd: root,
+    const run = async (cwd: string, env: NodeJS.ProcessEnv, args: string[], input = '') => {
+      const running = exec('git', args, {
+        cwd,
         encoding: 'buffer',
         maxBuffer: Infinity,
         env: {
@@ -61,12 +109,13 @@ export async function workspaceVersion(workspace: string, base: string): Promise
           ...env,
         },
       });
-      // UTF-8이 아닌 경로는 다른 이름으로 바뀌어 변경을 놓치므로 오류로 멈춘다.
-      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(stdout);
+      // Git이 입력을 다 읽기 전에 실패하면 종료 코드로 알 수 있다.
+      running.child.stdin!.on('error', () => {}).end(input);
+      return decode((await running).stdout);
     };
     // 작업 저장소의 설정을 읽는 명령은 프로그램을 실행하지 않는 rev-parse뿐이다.
     const revParse = async (...args: string[]) =>
-      (await run({}, 'rev-parse', ...args)).replace(/\n$/, '');
+      (await run(root, {}, ['rev-parse', ...args])).replace(/\n$/, '');
     if ((await realpath(await revParse('--show-toplevel'))) !== root) {
       throw new Error('작업 사본이 저장소의 최상위 폴더가 아니다.');
     }
@@ -76,13 +125,18 @@ export async function workspaceVersion(workspace: string, base: string): Promise
     // 훅·필터·fsmonitor가 실행되거나 변경을 숨기지 못하게 설정이 없는 임시 저장소에서 객체만 빌려 읽는다.
     const gitDir = join(temp, 'git');
     const format = commit.length === 40 ? 'sha1' : 'sha256';
-    await run({}, 'init', '--quiet', '--bare', '--template=', `--object-format=${format}`, gitDir);
-    const git = (...args: string[]) =>
+    await run(temp, {}, ['init', '--quiet', '--bare', '--template=', `--object-format=${format}`, gitDir]);
+    const tree = join(temp, 'tree');
+    await mkdir(tree);
+    const git = (args: string[], input?: string) =>
       run(
-        { GIT_DIR: gitDir, GIT_WORK_TREE: root, GIT_OBJECT_DIRECTORY: objects },
-        ...['-c', 'core.ignoreCase=false', ...args],
+        tree,
+        { GIT_DIR: gitDir, GIT_WORK_TREE: tree, GIT_OBJECT_DIRECTORY: objects },
+        // 기기와 관계없이 규칙의 대소문자를 구분한다.
+        ['-c', 'core.ignoreCase=false', ...args],
+        input,
       );
-    const tracked = (await git('ls-tree', '-r', '-z', '--full-tree', commit))
+    const tracked = (await git(['ls-tree', '-r', '-z', '--full-tree', commit]))
       .split('\0')
       .filter(Boolean)
       .map((line) => {
@@ -93,18 +147,29 @@ export async function workspaceVersion(workspace: string, base: string): Promise
       throw new Error('하위 저장소가 있으면 버전으로 식별할 수 없다.');
     }
 
-    // Git은 폴더별 규칙 파일이 작업 폴더에 없고 색인에 skip-worktree로 있으면 색인의 내용을 읽는다.
-    // 겹치지 않는 이름으로 넣어 작업 중 추가·변경된 .gitignore 대신 기준 커밋의 규칙을 쓰게 한다.
-    const ruleName = `.gitignore-${randomUUID()}`;
-    const rules = tracked
-      .filter(({ mode, path }) => mode !== '120000' && /(^|\/)\.gitignore$/.test(path))
-      .map(({ hash, path }) => ({ hash, path: join(dirname(path), ruleName) }));
-    if (rules.length > 0) {
-      const entries = rules.flatMap(({ hash, path }) => ['--cacheinfo', `100644,${hash},${path}`]);
-      await git('update-index', '--add', ...entries);
-      await git('update-index', '--skip-worktree', '--', ...rules.map(({ path }) => path));
-    }
-    const listed = await git('ls-files', '-z', '--others', `--exclude-per-directory=${ruleName}`);
+    // Git은 .gitignore가 작업 폴더에 없고 색인에 skip-worktree로 있으면 색인의 내용을 읽는다.
+    // 빈 작업 폴더를 쓰므로 작업 중 추가·변경된 .gitignore 대신 기준 커밋의 규칙만 적용된다.
+    const rules = tracked.filter(
+      ({ mode, path }) => mode !== '120000' && /(^|\/)\.gitignore$/.test(path),
+    );
+    const index = rules.map(({ hash, path }) => `100644 ${hash}\t${canonical(path)}\0`).join('');
+    await git(['update-index', '-z', '--index-info'], index);
+    const rulePaths = rules.map(({ path }) => `${canonical(path)}\0`).join('');
+    await git(['update-index', '-z', '--skip-worktree', '--stdin'], rulePaths);
+    const ignored = async (entries: Entry[]) => {
+      if (rules.length === 0 || entries.length === 0) return new Set<string>();
+      // `이름/` 규칙은 폴더에만 맞으므로 임시 작업 폴더에 폴더만 만들어 종류를 알려 준다.
+      for (const { path, isFolder } of entries) if (isFolder) await mkdir(join(tree, path));
+      // `:`로 시작하는 이름을 Git이 경로 지시어로 읽지 않게 `./`를 붙인다.
+      const paths = entries.map(({ path }) => `./${path}\0`).join('');
+      const matched = await git(['check-ignore', '-z', '--stdin'], paths).catch((error) => {
+        // 1은 무시되는 경로가 없다는 뜻이고 실패는 128이다.
+        if (error.code === 1) return '';
+        throw error;
+      });
+      return new Set(matched.split('\0').map((path) => path.slice(2)));
+    };
+    const listed = await listFiles(root, ignored);
 
     const realFolders = new Map([['.', true]]);
     /** 중간 폴더가 링크로 바뀌면 사본 밖의 파일을 읽게 되므로 실제 폴더만 인정한다. */
@@ -125,12 +190,11 @@ export async function workspaceVersion(workspace: string, base: string): Promise
         changes.push({ path, fields: ['M', entry.mode, sha256(entry.data)] });
       }
     }
-    const trackedPaths = new Set(tracked.map(({ path }) => path));
-    for (const path of listed.split('\0')) {
-      if (path === '' || trackedPaths.has(path)) continue;
-      // Git은 하위 저장소의 내용을 펼치지 않고 폴더 이름만 알려 준다.
-      const entry = path.endsWith('/') ? undefined : await readEntry(join(root, path));
-      if (!entry) throw new Error('하위 저장소가 있으면 버전으로 식별할 수 없다.');
+    const trackedPaths = new Set(tracked.map(({ path }) => canonical(path)));
+    for (const path of listed) {
+      if (trackedPaths.has(path)) continue;
+      const entry = await readEntry(join(root, path));
+      if (!entry) throw new Error('VERSION_CHANGED');
       changes.push({ path, fields: ['A', entry.mode, sha256(entry.data)] });
     }
     if (changes.length === 0) return commit;
