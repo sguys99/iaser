@@ -36,6 +36,8 @@ interface Device { id: string; session_id: string; kind: 'browser' | 'mac'; name
  * 실제 서버와 같다는 증거는 아니다. DB 권한은 CI의 supabase 시험이 따로 확인한다.
  */
 export class FakeSupabase {
+  /** 지금 로그인을 받는 계정. 바꾸면 다음 로그인부터 다른 사람이다. */
+  email = EMAIL;
   factors: Factor[] = [];
   devices: Device[] = [];
   sessions = new Map<string, { aal: 'aal1' | 'aal2'; refresh: string; factor: string }>();
@@ -96,14 +98,14 @@ export class FakeSupabase {
   }
 
   private user() {
-    return { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: EMAIL, app_metadata: {}, user_metadata: {}, factors: this.factors, created_at: '2026-12-01T00:00:00Z' };
+    return { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated', role: 'authenticated', email: this.email, app_metadata: {}, user_metadata: {}, factors: this.factors, created_at: '2026-12-01T00:00:00Z' };
   }
   private tokens(id: string) {
     const session = this.sessions.get(id)!;
     session.refresh = randomUUID();
     const iat = Math.floor(Date.now() / 1000);
     const exp = iat + this.tokenSeconds;
-    const body = `${b64({ alg: 'ES256', typ: 'JWT', kid: 'e2e' })}.${b64({ iss: `${HOST}/auth/v1`, sub: this.user().id, aud: 'authenticated', role: 'authenticated', email: EMAIL, session_id: id, aal: session.aal, iat, exp })}`;
+    const body = `${b64({ alg: 'ES256', typ: 'JWT', kid: 'e2e' })}.${b64({ iss: `${HOST}/auth/v1`, sub: this.user().id, aud: 'authenticated', role: 'authenticated', email: this.email, session_id: id, aal: session.aal, iat, exp })}`;
     const signature = sign('sha256', Buffer.from(body), { key: privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64url');
     return { access_token: `${body}.${signature}`, token_type: 'bearer', expires_in: this.tokenSeconds, expires_at: exp, refresh_token: session.refresh, user: this.user() };
   }
@@ -138,7 +140,7 @@ export class FakeSupabase {
         const found = [...this.sessions].find(([, { refresh }]) => refresh === body.refresh_token);
         return found ? reply(200, this.tokens(found[0])) : authError(400, 'refresh_token_not_found');
       }
-      if (body.email !== EMAIL || body.password !== PASSWORD) return authError(400, 'invalid_credentials');
+      if (body.email !== this.email || body.password !== PASSWORD) return authError(400, 'invalid_credentials');
       const created = randomUUID();
       this.sessions.set(created, { aal: 'aal1', refresh: '', factor: '' });
       return reply(200, this.tokens(created));

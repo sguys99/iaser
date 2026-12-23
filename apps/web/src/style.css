@@ -162,10 +162,12 @@ code { font-family: var(--font-mono); font-variant-ligatures: none; }
   .c-desk { column-gap: var(--space-8); padding-inline: var(--space-6); }
   .c-bar { padding-inline: var(--space-6); }
 }
-@media (max-width: 767px) {
-  .desk-only { display: none; }
+@media (max-width: 767px), (max-height: 560px) {
   .btn, .link { min-height: var(--h-touch); }
   .input, .btn-l { height: var(--h-decide-touch); }
+}
+@media (max-width: 767px) {
+  .desk-only { display: none; }
   .key code { column-gap: var(--space-5); }
   .c-wall { --wall: 280px; }
   /* 좁은 창에서 QR 코드를 고르면 벽을 QR 코드에만 쓴다. */
@@ -187,6 +189,27 @@ code { font-family: var(--font-mono); font-variant-ligatures: none; }
   .c-dev li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--space-4); padding: var(--space-3) 0; }
   .c-dev li > :nth-child(2), .c-dev li > :nth-child(3) { grid-column: 1; }
   .c-dev .btn { grid-area: 1 / 2 / span 2; }
+}
+/* 가로로 든 휴대폰처럼 낮은 창: 그림을 접고 이름표만 남겨 제목과 첫 입력이 첫 화면에 들어오게 한다. */
+@media (max-height: 560px) {
+  .c-wall { --wall: 56px; }
+  .c-wall:has(.c-tag) { --wall: 104px; }
+  .c-wall:not(:has(.qr)) canvas { opacity: 0; }
+  .c-bar { height: 56px; }
+  .c-tag { bottom: var(--space-1); font-size: var(--fs-small); }
+  .c-desk { padding-top: var(--space-5); }
+}
+/* 낮은 창의 QR 코드는 찍을 크기를 지키도록 조작대 왼쪽에 세운다. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .c-app:has(.qr) { grid-template: minmax(0, 1fr) / 304px minmax(0, 1fr); }
+  .c-wall:has(.qr) { position: sticky; top: 0; --wall: 100dvh; --qr: min(264px, 100dvh - 72px); }
+  .c-wall:has(.qr) .c-tag { display: none; }
+  .c-wall:has(.qr) .c-bar { padding-inline: var(--space-5); }
+  .c-wall .c-qr { top: calc(50% + 24px); }
+  .c-app:has(.qr) .c-desk { display: flex; flex-direction: column; padding-inline: var(--space-5); }
+}
+@media (max-height: 560px) and (max-width: 639px) {
+  .c-wall:has(.qr) { --wall: 336px; }
 }
 /* 320 폭: 칸 사이를 줄여 6칸이 44px 그대로 들어가게 한다. */
 @media (max-width: 340px) {

@@ -125,6 +125,8 @@ function browserName(): string {
 
 /** 지금 해야 할 단계를 서버의 답만으로 정한다. */
 export async function nextStep(justVerified = false): Promise<Step> {
+  // 세션의 주인을 알기 전에 실패하면 앞 계정의 이메일이 남아 보인다. 다른 탭이 계정을 바꿨을 수도 있다.
+  email = '';
   // 끊긴 채로 토큰을 갱신하면 라이브러리가 30초 가까이 다시 시도한다.
   if (!navigator.onLine && localStorage.getItem(SESSION_KEY)) throw new Fault('OFFLINE');
   const { data, error } = await client.auth.getSession();
@@ -135,6 +137,7 @@ export async function nextStep(justVerified = false): Promise<Step> {
     return { name: 'login', notice };
   }
   hadSession = true;
+  email = maskEmail(data.session.user.email);
 
   try {
     const { totp } = unwrap(await client.auth.mfa.listFactors())!;
@@ -166,9 +169,7 @@ export async function nextStep(justVerified = false): Promise<Step> {
 
 /** 만료는 서버가 판단한다. 시계가 빠른 기기에서 방금 받은 토큰을 버리지 않도록 여기서는 서명만 확인한다. */
 async function getClaims() {
-  const found = unwrap(await client.auth.getClaims(undefined, { allowExpired: true }))!;
-  email = maskEmail(found.claims.email);
-  return found;
+  return unwrap(await client.auth.getClaims(undefined, { allowExpired: true }))!;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { selfPlace, serverPlace, useDevices } from './devices.tsx';
+import { group, selfPlace, serverPlace, useDevices } from './devices.tsx';
 import { active, approvePairing, checkPairing, type Device } from './server.ts';
 import { Button, ErrorLine, focusOnMount, Mark, messageOf, onSubmit, Submit, useAction, type Go } from './ui.tsx';
 import { Frame, type Place } from './wall.tsx';
@@ -57,7 +57,7 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
     void action.run(async () => ((await approvePairing(code, name.trim())) ? enter('wait') : enter('code', lost ? LOST : USED)));
   };
 
-  if (added) return <Added mac={added.name} go={go} />;
+  if (added) return <Added mac={added} offline={offline} go={go} />;
 
   const typed = code.toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
   const shown = <code className="c">{`${typed.slice(0, 4)}-${typed.slice(4)}`}</code>;
@@ -114,13 +114,12 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
   }
 
   const label = name.trim();
-  const waiting = !offline && left !== 0;
   const places: Place[] = [
     { ...selfPlace(offline), deskOnly: true },
-    serverPlace(offline, waiting ? 'wait' : 'off', { state: '코드 승인', short: ['iaser 서버', '코드 승인'] }),
-    waiting
-      ? { kind: 'mac', level: 2, show: 'form', name: label, state: 'Mac에서 로그인하세요', mark: 'act', tone: 'live', short: [label, '로그인하세요'] }
-      : { kind: 'mac', level: 1, name: label, state: '등록 전', tone: 'dim' },
+    serverPlace(offline, 'wait', { state: '코드 승인', short: ['iaser 서버', '코드 승인'] }),
+    offline
+      ? { kind: 'mac', level: 1, name: label, state: '지금 확인할 수 없음', tone: 'dim', short: [label, '확인 못 함'] }
+      : { kind: 'mac', level: 2, show: 'form', name: label, state: 'Mac에서 로그인하세요', mark: 'act', tone: 'live', short: [label, '로그인하세요'] },
   ];
   return (
     <Frame places={places}>
@@ -134,9 +133,9 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
           <li aria-current="step"><Mark as="run" /><span>Mac에서 비밀번호와 인증 앱 코드 입력</span></li>
           <li><Mark as="wait" /><span>{label} 등록</span></li>
         </ol>
-        {/* 이 기기의 시계가 틀릴 수 있어 시간이 지난 뒤에도 목록은 계속 확인한다. */}
+        {/* 남은 시간은 이 기기의 시계로 센다. 시계가 틀릴 수 있어 지났다고 단정하지 않고 목록도 계속 확인한다. */}
         {offline ? <ErrorLine>{messageOf('OFFLINE')}</ErrorLine>
-          : left === 0 ? <ErrorLine>코드의 유효 시간이 지났습니다. Mac에서 새 코드를 받아 다시 입력하세요.</ErrorLine>
+          : left === 0 ? <ErrorLine>코드의 유효 시간이 지났을 수 있습니다. Mac에서 로그인이 되지 않으면 새 코드를 받아 다시 입력하세요.</ErrorLine>
           : left !== undefined && (
             <div className="c-left">
               <span className="t-2">이 코드를 쓸 수 있는 시간</span>
@@ -165,11 +164,11 @@ function useLeft(until?: number) {
   return until === undefined ? undefined : Math.min(600, Math.max(0, Math.ceil((until - now) / 1000)));
 }
 
-function Added({ mac, go }: { mac: string; go: Go }) {
+function Added({ mac, offline, go }: { mac: Device; offline: boolean; go: Go }) {
   const places: Place[] = [
-    { ...selfPlace(false), deskOnly: true },
-    serverPlace(false, 'off', { short: undefined }),
-    { kind: 'mac', level: 2, name: mac, state: '등록됨, 접속 여부 모름', short: [mac, '등록됨'] },
+    { ...selfPlace(offline), deskOnly: true },
+    serverPlace(offline, 'off', { short: undefined }),
+    ...group([mac], offline),
   ];
   return (
     <Frame places={places}>

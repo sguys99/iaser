@@ -58,7 +58,7 @@ export const selfPlace = (offline: boolean, state = CONNECTED.state): Place =>
   offline ? { ...CONNECTED, show: undefined, to: 'lost', state: '인터넷 연결 확인', mark: undefined, short: ['이 브라우저', '켜져 있음'] } : { ...CONNECTED, state };
 
 /** 등록은 확인했지만 켜져 있는지는 모르는 기기들. 여럿이면 하나로 묶어 센다. 어느 기기인지는 아래 표에 있다. */
-function group(devices: Device[], offline: boolean): Place[] {
+export function group(devices: Device[], offline: boolean): Place[] {
   const [one, second] = devices;
   if (!one) return [];
   const mac = one.kind === 'mac';
@@ -71,7 +71,7 @@ function group(devices: Device[], offline: boolean): Place[] {
   return [{
     kind: mac ? 'mac' : MOBILE.test(one.name) ? 'mobile' : 'web', small: !mac,
     level: offline || ended === devices.length ? 1 : 2, tone: offline || ended === devices.length ? 'dim' : undefined,
-    name, state, short: [name, offline ? '확인 못 함' : state === '등록됨, 접속 여부 모름' ? '등록됨' : state],
+    name, state, short: [name, offline ? '확인 못 함' : state === '등록됨, 접속 여부 모름' ? '접속 여부 모름' : state],
   }];
 }
 
@@ -132,10 +132,11 @@ export function Devices({ devices: initial, go }: { devices: Device[]; go: Go })
   );
 }
 
-/** 받침에 맞는 조사. 영문처럼 읽는 법을 모르는 이름은 둘 다 적는다. */
+/** 받침에 맞는 조사. 영문은 아는 이름만 소리에 맞추고, 읽는 법을 모르면 조사를 뺀다. */
 function withObject(name: string) {
-  if (/mac$/i.test(name)) return `${name}을`;
-  if (!/[가-힣]$/.test(name)) return `${name}을(를)`;
+  if (/(mac|chrome)$/i.test(name)) return `${name}을`;
+  if (/(safari|firefox|edge)$/i.test(name)) return `${name}를`;
+  if (!/[가-힣]$/.test(name)) return name;
   return `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? '을' : '를'}`;
 }
 
@@ -150,7 +151,8 @@ function Removal({ device, rest, offline, refresh, close, go }: {
   const { busy, error, run } = useAction(go);
   const done = device.revoked_at;
   const mac = device.kind === 'mac';
-  const what = mac ? '이 Mac' : '이 브라우저';
+  // '이 브라우저'는 지금 쓰는 브라우저다. 해제할 대상은 '그 브라우저'로 부른다.
+  const what = mac ? '이 Mac' : '그 브라우저';
   const heading = useRef<HTMLHeadingElement>(null);
   // 단추가 사라지거나 새로 열리면 초점을 결과로 옮긴다.
   useEffect(() => heading.current?.focus(), [done]);
@@ -179,12 +181,12 @@ function Removal({ device, rest, offline, refresh, close, go }: {
         <li><Icon name="block" /><span>
           {mac
             ? '이 Mac은 서버의 기록을 보거나 바꿀 수 없습니다. 다시 쓰려면 코드로 새로 등록해야 합니다.'
-            : '이 브라우저는 서버의 기록을 보거나 바꿀 수 없습니다. 다시 쓰려면 비밀번호와 인증 앱 코드로 새로 로그인해야 합니다.'}
+            : '그 브라우저는 서버의 기록을 보거나 바꿀 수 없습니다. 다시 쓰려면 비밀번호와 인증 앱 코드로 새로 로그인해야 합니다.'}
         </span></li>
         <li><Icon name="lock" /><span>
           {mac
             ? <>Mac에 있는 저장소와 로그인 정보(<code className="c">CODEX_HOME</code>, <code className="c">CLAUDE_CONFIG_DIR</code>)는 지우지 않습니다. Mac을 잃어버렸다면 각 공급자 계정에서도 로그아웃하세요.</>
-            : '이 브라우저에서 추가한 예비 인증 앱으로는 새 기기를 등록할 수 없게 됩니다. 다음에 로그인할 때 다시 등록을 마칠 수 있습니다.'}
+            : '그 브라우저에서 추가한 예비 인증 앱으로는 새 기기를 등록할 수 없게 됩니다. 다음에 로그인할 때 다시 등록을 마칠 수 있습니다.'}
         </span></li>
         <li><Icon name="link" /><span>등록한 다른 기기는 그대로입니다. 로그인하는 중이던 기기는 처음부터 다시 로그인해야 합니다.</span></li>
       </ul>

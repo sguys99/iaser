@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { devices, expect, test as base, type Page } from '@playwright/test';
+import { devices, expect, test as base, type Locator, type Page } from '@playwright/test';
 import { FONT } from '../apps/web/src/pixels.ts';
 import { CODE, EMAIL, FakeSupabase, HOST, PAIRING, PASSWORD, SECRET } from './supabase.ts';
 
@@ -18,9 +18,9 @@ const digit = (page: Page, n: number) => page.getByRole('textbox', { name: `${n}
 const wall = (page: Page) => page.locator('canvas');
 const table = (page: Page) => page.getByRole('list', { name: '등록한 기기' });
 
-async function signIn(page: Page, password = PASSWORD) {
+async function signIn(page: Page, password = PASSWORD, email = EMAIL) {
   await expect(title(page, 'iaser에 로그인')).toBeVisible();
-  await page.getByLabel('이메일').fill(EMAIL);
+  await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호').fill(password);
   await page.keyboard.press('Enter');
 }
@@ -334,6 +334,27 @@ test('Mac을 원격 해제하면 서버 목록으로 결과를 확인하고, 취
   await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 연결됨');
 });
 
+test('다른 브라우저를 해제할 때 해제할 대상을 이 브라우저라고 부르지 않는다', async ({ page, server }) => {
+  const phone = server.addDevice('browser', 'iPhone의 Safari');
+  await enter(page, server);
+  await button(page, 'iPhone의 Safari 원격 해제').click();
+  await expect(title(page, 'iPhone의 Safari를 해제할까요?')).toBeFocused();
+  // 이 브라우저는 지금 쓰는 브라우저 하나뿐이고 그대로 남는다.
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 그대로, iaser 서버: 그 브라우저의 로그인을 끝냄, iPhone의 Safari: 해제할 기기, 작업용 Mac: 등록됨, 접속 여부 모름');
+  const main = page.getByRole('main');
+  await expect(main).toContainText('서버가 그 브라우저의 로그인을 바로 끝냅니다.');
+  await expect(main).toContainText('그 브라우저는 서버의 기록을');
+  await expect(main).toContainText('그 브라우저에서 추가한 예비 인증 앱으로는');
+  await expect(main).not.toContainText('이 브라우저');
+
+  await button(page, '원격 해제').click();
+  await expect(title(page, 'iPhone의 Safari를 해제했습니다')).toBeFocused();
+  expect(phone.revoked_at).not.toBeNull();
+  await expect(wall(page)).toHaveAccessibleName(/^이 브라우저: 그대로, .*iPhone의 Safari: 해제됨/);
+  await expect(main).toContainText('서버가 그 브라우저의 로그인을 끝냈습니다.');
+  await expect(main).not.toContainText('이 브라우저');
+});
+
 test('다른 기기에서 이 브라우저를 해제하면 로그인으로 돌아가 이유를 알린다', async ({ page, server }) => {
   await enter(page, server);
   server.revoke(server.devices.find((device) => device.kind === 'browser')!);
@@ -442,6 +463,39 @@ test('끊김이 아닌 오류 화면에서는 로그아웃해 빠져나온다', 
   await expect(title(page, 'iaser에 로그인')).toBeVisible();
 });
 
+test('다른 계정으로 로그인한 뒤 확인에 실패해도 앞 계정의 이메일을 보이지 않는다', async ({ page, context, server }) => {
+  await enter(page, server);
+  const shown = page.getByRole('banner').getByRole('code');
+  await expect(shown).toHaveText('u•••@example.com');
+  await button(page, '로그아웃').click();
+  server.email = 'next@example.com';
+  server.userFails = true;
+  await signIn(page, PASSWORD, server.email);
+  await expect(title(page, '상태를 확인하지 못했습니다')).toBeVisible();
+  await expect(shown).toHaveText('n•••@example.com');
+  // 끊겨서 세션의 주인을 확인하지 못하면 아무 이메일도 보이지 않는다.
+  await context.setOffline(true);
+  await button(page, '다시 시도').click();
+  await expect(title(page, '서버에 연결하지 못했습니다')).toBeVisible();
+  await expect(shown).toHaveCount(0);
+});
+
+test('다른 탭이 계정을 바꾼 뒤 확인에 실패해도 앞 계정의 이메일을 보이지 않는다', async ({ page, context, server }) => {
+  await enter(page, server);
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: true }));
+  const other = await context.newPage();
+  await other.goto('/');
+  await button(other, '로그아웃').click();
+  server.email = 'next@example.com';
+  await signIn(other, PASSWORD, server.email);
+  await enterCode(other);
+  await expect(title(other, '연결 상태')).toBeVisible();
+  server.userFails = true;
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { configurable: true, value: false }));
+  await expect(title(page, '상태를 확인하지 못했습니다')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('banner').getByRole('code')).toHaveText('n•••@example.com');
+});
+
 for (const [name, minutes] of [['빨라도', 120], ['느려도', -120]] as const) {
   test(`기기 시계가 두 시간 ${name} 로그인하고, 토큰을 되풀이해 갱신하지 않는다`, async ({ page, server }) => {
     server.tokenSeconds = 600;
@@ -501,6 +555,32 @@ test('이 기기의 시계가 틀리면 코드의 남은 시간을 지어내거�
   await expect(title(page, '이제 Mac에서 로그인하세요')).toBeVisible();
   await expect(page.getByText('이 코드를 쓸 수 있는 시간')).toHaveCount(0);
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('코드의 시간이 지난 것으로 보여도 단정하지 않고, 등록을 마친 화면도 끊기면 연결됨으로 남지 않는다', async ({ page, server }) => {
+  await enter(page, server);
+  await button(page, 'Mac 등록').click();
+  await page.getByLabel('Mac 등록 코드').fill(PAIRING);
+  await page.keyboard.press('Enter');
+  await page.getByLabel('기기 이름').fill('서재 Mac');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('이 코드를 쓸 수 있는 시간')).toBeVisible();
+  // 코드를 확인한 뒤 이 기기의 시계만 앞으로 간 것과 같다. 서버는 아직 코드를 받는다.
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 660_000;
+  });
+  await expect(page.getByRole('alert')).toContainText('지났을 수 있습니다. Mac에서 로그인이 되지 않으면 새 코드를 받아');
+  await expect(wall(page)).toHaveAccessibleName(/서재 Mac: Mac에서 로그인하세요$/);
+  server.down = true;
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 인터넷 연결 확인, iaser 서버: 연결 끊김, 서재 Mac: 지금 확인할 수 없음', { timeout: 10_000 });
+
+  server.down = false;
+  server.addDevice('mac', '서재 Mac');
+  await expect(title(page, 'Mac 등록을 마쳤습니다')).toBeVisible({ timeout: 10_000 });
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 연결됨, 서재 Mac: 등록됨, 접속 여부 모름');
+  server.down = true;
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 인터넷 연결 확인, iaser 서버: 연결 끊김, 서재 Mac: 지금 확인할 수 없음', { timeout: 10_000 });
 });
 
 test('인증 앱이 셋이면 전환 링크가 말한 앱으로 간다', async ({ page, server }) => {
@@ -626,6 +706,44 @@ for (const width of [320, 390]) {
     expect(await small()).toEqual([]);
   });
 }
+
+for (const [width, height] of [[844, 390], [667, 375]] as const) {
+  test(`${width}×${height} 가로 휴대폰에서 제목과 첫 입력이 첫 화면에 보이고 QR 코드는 찍을 수 있다`, async ({ page, server }) => {
+    await page.setViewportSize({ width, height });
+    const inView = async (name: string, input: Locator) => {
+      await expect(title(page, name)).toBeInViewport({ ratio: 1 });
+      await expect(input).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => [scrollY, document.documentElement.scrollWidth])).toEqual([0, width]);
+    };
+    await page.goto('/');
+    await inView('iaser에 로그인', page.getByLabel('이메일'));
+    await signIn(page);
+    await expect(title(page, '인증 앱 등록')).toBeVisible();
+    await inView('인증 앱 등록', digit(page, 1));
+    const qr = page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' });
+    await expect(qr).toBeInViewport({ ratio: 1 });
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(240);
+    await enterCode(page);
+    await button(page, '건너뛰고 Mac 등록').click();
+    await inView('Mac에 표시된 코드 입력', page.getByLabel('Mac 등록 코드'));
+    server.addDevice('mac', '작업용 Mac');
+    await button(page, '나중에 등록').click();
+    // 그림을 접어도 기기의 상태는 글로 남는다.
+    await expect(page.getByRole('banner').getByText('등록됨, 접속 여부 모름').or(page.getByRole('banner').getByText('접속 여부 모름', { exact: true })).filter({ visible: true })).toBeInViewport({ ratio: 1, timeout: 10_000 });
+    await button(page, '로그아웃').click();
+    await signIn(page);
+    await expect(title(page, '인증 앱 코드')).toBeVisible();
+    await inView('인증 앱 코드', digit(page, 1));
+  });
+}
+
+test('휴대폰 벽도 등록한 Mac의 접속 여부를 모른다고 말한다', async ({ page, server }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await enter(page, server);
+  const state = page.getByRole('banner').getByText('접속 여부 모름', { exact: true });
+  await expect(state).toBeVisible();
+  expect(await state.evaluate((item) => item.scrollWidth <= item.clientWidth)).toBe(true);
+});
 
 test('긴 이름과 좁은 창에서도 화면이 옆으로 넘치지 않는다', async ({ page, server }) => {
   await page.setViewportSize({ width: 320, height: 720 });

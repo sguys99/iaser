@@ -29,6 +29,8 @@ export function App() {
         if (faultCode(error) === 'SESSION') return nextStep();
         throw error;
       });
+      // 앞 화면에서 내린 만큼 새 화면의 제목이 가려지지 않게 한다. 초점을 받는 칸은 그 뒤에 보이는 곳으로 온다.
+      scrollTo(0, 0);
       setFailure(undefined);
       setStep(next);
     } catch (error) {

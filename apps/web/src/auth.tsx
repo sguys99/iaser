@@ -104,7 +104,7 @@ export function Enroll({ spare, factorId, qr, secret, renewed, go }: EnrollStep 
             <Mark as="act" /><span>마치지 않은 이전 등록은 더 쓸 수 없어 새로 만들었습니다. 인증 앱에 방금 추가한 iaser 항목이 있으면 지우고 다시 등록하세요.</span>
           </p>
         )}
-        {!byKey && <p className="lead">{spare ? '첫 인증 앱과 다른 기기의' : '휴대폰의'} 인증 앱으로 위 QR 코드를 찍고, 앱에 나온 6자리 코드를 입력하세요.</p>}
+        {!byKey && <p className="lead">{spare ? '첫 인증 앱과 다른 기기의' : '휴대폰의'} 인증 앱으로 화면의 QR 코드를 찍고, 앱에 나온 6자리 코드를 입력하세요.</p>}
         {keyShown && <p className="lead">설정 키를 복사해 {app}에 붙여 넣으세요. 그다음 이 자리에서 6자리 코드를 입력합니다.</p>}
         {byKey && copy === 'done' && (
           <>
