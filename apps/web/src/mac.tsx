@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { Accounts, Frame } from './auth.tsx';
-import { useDevices } from './devices.tsx';
+import { useEffect, useState } from 'react';
+import { selfPlace, serverPlace, useDevices } from './devices.tsx';
 import { active, approvePairing, checkPairing, type Device } from './server.ts';
-import { ErrorLine, focusOnMount, Mark, messageOf, onSubmit, Submit, useAction, type Go } from './ui.tsx';
+import { Button, ErrorLine, focusOnMount, Mark, messageOf, onSubmit, Submit, useAction, type Go } from './ui.tsx';
+import { Frame, type Place } from './wall.tsx';
 
 const USED = '코드가 맞지 않거나 이미 쓰였거나 유효 시간이 지났습니다. Mac에 지금 표시된 코드를 입력하세요.';
 
@@ -15,9 +15,10 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
   const [stage, setStage] = useState<'code' | 'name' | 'wait'>('code');
   const [code, setCode] = useState('');
   const [name, setName] = useState('작업용 Mac');
-  const [found, setFound] = useState({ runner_version: '', expires_at: '' });
+  const [found, setFound] = useState<{ version: string; until?: number }>({ version: '' });
   const [problem, setProblem] = useState('');
   const action = useAction(go);
+  const left = useLeft(stage === 'wait' ? found.until : undefined);
   const message = problem || (action.error && messageOf(action.error));
 
   const added = active(devices, 'mac').find((mac) => initial.every(({ id }) => id !== mac.id));
@@ -35,7 +36,10 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
     void action.run(async () => {
       const pairing = await checkPairing(code);
       if (!pairing) return setProblem(USED);
-      setFound(pairing);
+      // 방금 확인한 코드의 남은 시간이 0분에서 10분 사이가 아니면 이 기기의 시계가 틀린 것이다. 그때는 남은 시간을 모른다고 본다.
+      const until = Date.parse(pairing.expires_at);
+      const known = until > Date.now() && until - Date.now() <= 600_000;
+      setFound({ version: pairing.runner_version, until: known ? until : undefined });
       enter('name');
     });
   };
@@ -53,79 +57,127 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
     void action.run(async () => ((await approvePairing(code, name.trim())) ? enter('wait') : enter('code', lost ? LOST : USED)));
   };
 
-  if (added) return <Accounts first={first} mac={added.name} go={go} />;
+  if (added) return <Added mac={added.name} go={go} />;
 
-  const at = { code: 0, name: 2, wait: 3 }[stage];
-  const steps = [
-    ['Mac에서 코드 받기', at === 0 ? '지금 할 일' : '완료'],
-    [<>코드 확인{at > 0 && <> <code className="c">{code.toUpperCase()}</code></>}</>, at > 0 ? `macOS, 실행기 ${found.runner_version}` : '내 Mac의 코드인지 확인'],
-    ['기기 이름 정하기', at === 2 ? '지금 할 일' : at > 2 ? name.trim() : '작업을 보낼 때 보일 이름'],
-    ['연결 확인', at === 3 ? 'Mac을 기다리는 중' : 'Mac에서 로그인을 마치면 완료'],
-  ] as const;
+  const typed = code.toUpperCase().replace(/[\s-]/g, '').slice(0, 8);
+  const shown = <code className="c">{`${typed.slice(0, 4)}-${typed.slice(4)}`}</code>;
 
-  return (
-    <Frame stage={first && 3} wide>
-      <ol className="vsteps" aria-label="Mac 등록 단계">
-        {steps.map(([label, sub], i) => (
-          <li key={i} data-s={i < at ? 'done' : undefined} aria-current={i === at ? 'step' : undefined}>
-            <Mark as={i < at ? 'done' : i === at ? 'run' : 'wait'} /><span>{label}</span><span className="sub">{sub}</span>
-          </li>
-        ))}
-      </ol>
-
-      {stage === 'code' && (
-        <form className="auth-form" onSubmit={onSubmit(check)}>
-          <h1 className="t-title-s">Mac에 표시된 코드 입력</h1>
-          {/* C01에서 실행기가 코드를 띄우면 뒤의 두 문장을 지운다. */}
-          <p className="t-small t-2">
-            지금 내 Mac 화면에 보이는 코드만 입력하세요. 코드는 8자리이고 10분 동안 쓸 수 있습니다. Mac에서 코드를 띄우는 기능은 아직 지원하지 않습니다. 지금은 건너뛰고 연결 상태를 볼 수 있습니다.
-          </p>
+  if (stage === 'code') {
+    return (
+      <Frame code={typed}>
+        <div className="stack c-say">
+          <h1 className="t-display">Mac에 표시된 코드 입력</h1>
+          <p className="lead">지금 내 Mac 화면에 보이는 8자리 코드를 입력하세요. 코드는 10분 동안 쓸 수 있습니다.</p>
+          {/* C01에서 실행기가 코드를 띄우면 이 문장을 지운다. */}
+          <p className="fine">Mac에서 코드를 띄우는 기능은 아직 지원하지 않습니다. 지금은 건너뛰고 연결 상태를 볼 수 있습니다.</p>
+        </div>
+        <form className="stack c-act" onSubmit={onSubmit(check)}>
           <div className="field">
             <label className="label" htmlFor="pair-code">Mac 등록 코드</label>
             <input className="input input-code" id="pair-code" autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus
               aria-invalid={problem !== ''} aria-describedby="mac-error" value={code} onChange={(event) => setCode(event.target.value)} />
           </div>
           {message && <ErrorLine id="mac-error">{message}</ErrorLine>}
-          <div className="actions">
+          <div className="c-row">
             <Submit busy={action.busy}>코드 확인</Submit>
-            <button className="btn" type="button" onClick={() => void go(home)}>{first ? '나중에 등록' : '취소'}</button>
+            <button className="btn btn-l" type="button" onClick={() => void go(home)}>{first ? '나중에 등록' : '취소'}</button>
           </div>
         </form>
-      )}
+      </Frame>
+    );
+  }
 
-      {stage === 'name' && (
-        <form className="auth-form" onSubmit={onSubmit(approve)}>
-          <h1 className="t-title-s">기기 이름 정하기</h1>
-          <p className="t-small t-2">작업을 보낼 때 실행 위치로 이 이름이 보입니다.</p>
+  if (stage === 'name') {
+    return (
+      <Frame code={typed}>
+        <div className="stack c-say">
+          <h1 className="t-display">기기 이름 정하기</h1>
           {/* 서버가 아는 것은 Mac이 스스로 적은 버전뿐이라 사람이 코드를 대조해야 한다. */}
-          <p className="t-small t-2">등록하기 전에 코드 <code className="c">{code.toUpperCase()}</code>가 내 Mac 화면에 보이는 코드와 같은지 확인하세요.</p>
+          <p className="lead">등록하기 전에 코드 {shown}가 내 Mac 화면에 보이는 코드와 같은지 확인하세요.</p>
+          <p className="fine">Mac이 알려 온 정보: macOS, 실행기 {found.version}</p>
+        </div>
+        <form className="stack c-act" onSubmit={onSubmit(approve)}>
           <div className="field">
             <label className="label" htmlFor="mac-name">기기 이름</label>
             <input className="input" id="mac-name" autoComplete="off" autoFocus
-              aria-invalid={problem !== ''} aria-describedby="mac-error" value={name} onChange={(event) => setName(event.target.value)} />
+              aria-invalid={problem !== ''} aria-describedby="mac-hint mac-error" value={name} onChange={(event) => setName(event.target.value)} />
+            <p className="hint" id="mac-hint">작업을 보낼 때 실행 위치로 이 이름이 보입니다.</p>
           </div>
           {message && <ErrorLine id="mac-error">{message}</ErrorLine>}
-          <div className="actions">
+          <div className="c-row">
             <Submit busy={action.busy}>등록하고 연결 확인</Submit>
-            <button className="btn" type="button" onClick={() => enter('code')}>이전</button>
+            <button className="btn btn-l" type="button" onClick={() => enter('code')}>이전</button>
           </div>
         </form>
-      )}
+      </Frame>
+    );
+  }
 
-      {stage === 'wait' && (
-        <div className="auth-form">
-          <h1 className="t-title-s" ref={focusOnMount} tabIndex={-1}>Mac에서 로그인하기</h1>
-          <p className="t-small t-2">아직 등록이 끝나지 않았습니다. Mac에서 같은 iaser 계정의 비밀번호와 인증 앱 코드를 한 번 입력해 로그인을 마치면 등록이 끝나고 이 화면이 바뀝니다.</p>
-          {/* 이 기기의 시계가 틀릴 수 있어 시간이 지난 뒤에도 목록은 계속 확인한다. */}
-          {offline ? <ErrorLine>{messageOf('OFFLINE')}</ErrorLine>
-            : Date.now() > Date.parse(found.expires_at) ? <ErrorLine>코드의 유효 시간이 지났습니다. Mac에서 새 코드를 받아 다시 입력하세요.</ErrorLine>
-            : <p className="ok" role="status"><Mark as="run" /><span>Mac에서 로그인을 마치기를 기다리고 있습니다.</span></p>}
-          <div className="actions">
-            <button className="btn" type="button" onClick={() => { setCode(''); enter('code'); }}>새 코드 입력</button>
-            <button className="btn btn-quiet" type="button" onClick={() => void go(home)}>연결 상태 보기</button>
-          </div>
-        </div>
-      )}
+  const label = name.trim();
+  const waiting = !offline && left !== 0;
+  const places: Place[] = [
+    { ...selfPlace(offline), deskOnly: true },
+    serverPlace(offline, waiting ? 'wait' : 'off', { state: '코드 승인', short: ['iaser 서버', '코드 승인'] }),
+    waiting
+      ? { kind: 'mac', level: 2, show: 'form', name: label, state: 'Mac에서 로그인하세요', mark: 'act', tone: 'live', short: [label, '로그인하세요'] }
+      : { kind: 'mac', level: 1, name: label, state: '등록 전', tone: 'dim' },
+  ];
+  return (
+    <Frame places={places}>
+      <div className="stack c-say">
+        <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>이제 Mac에서 로그인하세요</h1>
+        <p className="lead">Mac에서 같은 iaser 계정의 비밀번호와 인증 앱 코드를 한 번 입력하면 등록이 끝납니다. 그때 이 화면이 저절로 바뀝니다.</p>
+      </div>
+      <div className="stack c-act">
+        <ol className="checks" aria-label="Mac 등록에 남은 일">
+          <li data-s="done"><Mark as="done" /><span>코드 {shown} 승인</span></li>
+          <li aria-current="step"><Mark as="run" /><span>Mac에서 비밀번호와 인증 앱 코드 입력</span></li>
+          <li><Mark as="wait" /><span>{label} 등록</span></li>
+        </ol>
+        {/* 이 기기의 시계가 틀릴 수 있어 시간이 지난 뒤에도 목록은 계속 확인한다. */}
+        {offline ? <ErrorLine>{messageOf('OFFLINE')}</ErrorLine>
+          : left === 0 ? <ErrorLine>코드의 유효 시간이 지났습니다. Mac에서 새 코드를 받아 다시 입력하세요.</ErrorLine>
+          : left !== undefined && (
+            <div className="c-left">
+              <span className="t-2">이 코드를 쓸 수 있는 시간</span>
+              <span className="countdown num-xl">{Math.floor(left / 60)}<small>분</small>{left % 60}<small>초</small></span>
+            </div>
+          )}
+      </div>
+      <div className="c-row c-do">
+        <button className="btn btn-l" type="button" onClick={() => { setCode(''); enter('code'); }}>새 코드 입력</button>
+        <button className="btn btn-quiet btn-l" type="button" onClick={() => void go(home)}>연결 상태 보기</button>
+      </div>
+    </Frame>
+  );
+}
+
+/** until까지 남은 초. until을 모르면 undefined다. 첫 그림은 옛 시각으로 셀 수 있어 10분을 넘기지 않는다. */
+function useLeft(until?: number) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (until === undefined) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = setInterval(tick, 1_000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return until === undefined ? undefined : Math.min(600, Math.max(0, Math.ceil((until - now) / 1000)));
+}
+
+function Added({ mac, go }: { mac: string; go: Go }) {
+  const places: Place[] = [
+    { ...selfPlace(false), deskOnly: true },
+    serverPlace(false, 'off', { short: undefined }),
+    { kind: 'mac', level: 2, name: mac, state: '등록됨, 접속 여부 모름', short: [mac, '등록됨'] },
+  ];
+  return (
+    <Frame places={places}>
+      <div className="stack c-say">
+        <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>Mac 등록을 마쳤습니다</h1>
+        <p className="lead">계정 연결은 아직 지원하지 않습니다. 지금은 등록한 기기를 확인하고 해제할 수 있습니다.</p>
+      </div>
+      <div className="c-row c-do"><Button className="btn btn-primary btn-l" onPress={() => go()}>연결 상태 보기</Button></div>
     </Frame>
   );
 }

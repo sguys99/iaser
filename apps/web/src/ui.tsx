@@ -20,8 +20,6 @@ export const Mark = ({ as }: { as: 'wait' | 'run' | 'act' | 'done' | 'fail' }) =
 
 // design/system/icons.js의 같은 이름 도형.
 const ICONS = {
-  mac: <><rect x="2.5" y="3" width="11" height="7.5" rx="1.2" /><path d="M1 13h14" /></>,
-  phone: <><rect x="4.5" y="1.5" width="7" height="13" rx="1.6" /><path d="M7 12.2h2" /></>,
   lock: <><rect x="3.5" y="7" width="9" height="7" rx="1.4" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></>,
   block: <><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></>,
   link: <path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1" />,
@@ -36,6 +34,7 @@ export const Icon = ({ name }: { name: keyof typeof ICONS }) => (
 
 const MESSAGES: Record<string, string> = {
   OFFLINE: '서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.',
+  OTHER_TAB: '다른 탭에서 인증 앱을 등록하거나 확인하는 중이라 30초 동안 기다렸습니다. 그 탭의 작업을 마치거나 탭을 닫고 다시 시도하세요.',
   TOO_MANY_ATTEMPTS: '틀린 코드를 여러 번 입력해 잠시 막혔습니다. 10분 뒤에 다시 입력하세요.',
   invalid_credentials: '이메일이나 비밀번호가 맞지 않습니다. 확인하고 다시 입력하세요.',
   email_not_confirmed: '이메일 확인을 마치지 않은 계정입니다. Supabase 대시보드에서 확인 상태를 바꾸세요.',
@@ -90,7 +89,7 @@ export function Button({ onPress, children, ...rest }: Omit<ComponentProps<'butt
 
 /** 주 단추. 보내는 동안에도 초점을 잃지 않도록 disabled를 쓰지 않는다. */
 export const Submit = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
-  <button className="btn btn-primary" type="submit" aria-busy={busy}>
+  <button className="btn btn-primary btn-l btn-wide" type="submit" aria-busy={busy}>
     {busy ? <><Mark as="run" />확인 중</> : children}
   </button>
 );
@@ -139,7 +138,7 @@ export function CodeForm({ legend, hint, go, onCode }: {
 
   return (
     <form
-      className="auth-form"
+      className="stack"
       onSubmit={(event) => {
         event.preventDefault();
         const first = event.currentTarget.querySelector('input')!;
@@ -192,7 +191,5 @@ const focusCell = (from: HTMLInputElement, index: number) =>
   from.closest('form')?.querySelectorAll<HTMLInputElement>('.otp input')[index]?.focus();
 
 /** 12.22 14:10 */
-export const When = ({ at }: { at: string | Date }) => {
-  const local = new Date(at).toLocaleString('sv-SE');
-  return <time className="num" dateTime={new Date(at).toISOString()}>{local.slice(5, 16).replace('-', '.')}</time>;
-};
+export const stamp = (at: string | Date) => new Date(at).toLocaleString('sv-SE').slice(5, 16).replace('-', '.');
+export const When = ({ at }: { at: string | Date }) => <time className="num" dateTime={new Date(at).toISOString()}>{stamp(at)}</time>;

@@ -1,50 +1,22 @@
-import { useState, type ReactNode } from 'react';
-import { leave, nextStep, setup, signIn, startEnroll, trustFactor, verifyCode, faultCode, type Step } from './server.ts';
-import { Button, CodeForm, ErrorLine, focusOnMount, Logo, Mark, messageOf, onSubmit, Submit, useAction, When, type Go } from './ui.tsx';
-
-const STAGES = ['로그인', '다중 인증', 'Mac 등록', '계정 연결'];
-
-/** 로그인과 등록 화면의 틀. stage를 주면 처음 연결 단계 막대를 보인다. */
-export function Frame({ stage, wide, children }: { stage?: number | false; wide?: boolean; children: ReactNode }) {
-  return (
-    <div className="c-auth">
-      <header className="c-auth-top">
-        <div className="c-auth-brand">
-          <Logo />
-          {stage && <span className="hud">처음 연결 <b>{stage}</b> / 4</span>}
-        </div>
-        {stage && (
-          <ol className="prog" aria-label="처음 연결 단계">
-            {STAGES.map((name, i) => {
-              // 계정 연결은 C01에서 만든다. 할 수 있는 일처럼 보이지 않게 늘 ‘지원 전’으로 적는다.
-              const [mark, sub] = i === 3 ? (['wait', '지원 전'] as const)
-                : i + 1 < stage ? (['done', '완료'] as const)
-                : i + 1 === stage ? (['run', '지금 할 일'] as const)
-                : (['wait', '다음'] as const);
-              return (
-                <li key={name} data-s={mark === 'done' ? 'done' : undefined} aria-current={i + 1 === stage ? 'step' : undefined}>
-                  <Mark as={mark} /><span>{name}</span><span className="sub">{sub}</span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </header>
-      <main className={wide ? 'c-reg' : 'auth-col'}>{children}</main>
-    </div>
-  );
-}
+import { useState } from 'react';
+import { account, leave, nextStep, setup, signIn, startEnroll, trustFactor, verifyCode, faultCode, type Step } from './server.ts';
+import { Button, CodeForm, ErrorLine, focusOnMount, Mark, messageOf, onSubmit, stamp, Submit, useAction, When, type Go } from './ui.tsx';
+import { Frame, type Place } from './wall.tsx';
 
 const NOTICES = {
   ended: '로그인이 끝났습니다. 오래 쓰지 않았거나, 다른 탭에서 로그아웃했거나, 다른 기기에서 이 기기를 해제한 경우입니다. 다시 로그인하세요.',
   refused: '서버가 이 기기의 로그인을 끝냈습니다. 다른 기기에서 원격 해제했을 수 있습니다. 계속 쓰려면 다시 로그인하세요.',
 };
 
+/** 처음 연결할 때만 그린다. 이미 등록한 사람에게 ‘등록 전’이라고 하지 않는다. */
+const MAC_LATER: Place = { kind: 'mac', level: 1, name: 'Mac', state: '등록 전', tone: 'dim', deskOnly: true };
+/** 서버와 이어진 이 브라우저. */
+export const CONNECTED: Place = { kind: 'web', level: 3, show: 'check', to: 'on', name: '이 브라우저', state: '연결됨', mark: 'done' };
+
 export function Login({ notice, go }: { notice?: keyof typeof NOTICES; go: Go }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, setError, run } = useAction(go);
-  const first = setup() !== 'done';
   const wrong = error === 'invalid_credentials';
   const send = () => {
     if (!email.trim() || !password) return setError('EMPTY');
@@ -53,12 +25,19 @@ export function Login({ notice, go }: { notice?: keyof typeof NOTICES; go: Go })
       await go();
     });
   };
+  const places: Place[] = [
+    { kind: 'web', level: 3, show: 'form', to: 'wait', name: '이 브라우저', state: '로그인할 차례', mark: 'run' },
+    { kind: 'server', level: 1, to: 'off', name: 'iaser 서버', state: '로그인하면 이어집니다', tone: 'dim', short: ['iaser 서버', '로그인 전'] },
+    ...(setup() === 'done' ? [] : [MAC_LATER]),
+  ];
   return (
-    <Frame stage={first && 1}>
-      <h1 className="t-title">iaser에 로그인</h1>
-      <p className="t-small t-2">{first && '4단계 중 1단계입니다. '}로그인한 뒤 인증 앱 코드를 확인합니다.</p>
-      {notice && <p className="ok"><Mark as="act" /><span>{NOTICES[notice]}</span></p>}
-      <form className="auth-form" noValidate onSubmit={onSubmit(send)}>
+    <Frame places={places} signedIn={false}>
+      <div className="stack c-say">
+        <h1 className="t-display">iaser에 로그인</h1>
+        {notice && <p className="ok"><Mark as="act" /><span>{NOTICES[notice]}</span></p>}
+        <p className="lead">비밀번호를 확인한 뒤 인증 앱 코드를 한 번 더 확인합니다. 저장소와 CLI 로그인 정보는 서버로 보내지 않고 Mac에 둡니다.</p>
+      </div>
+      <form className="stack c-act" noValidate onSubmit={onSubmit(send)}>
         <div className="field">
           <label className="label" htmlFor="email">이메일</label>
           <input className="input" id="email" type="email" autoComplete="username" autoFocus required
@@ -82,25 +61,13 @@ const Back = ({ onBack }: { onBack: () => Promise<void> }) => <Button className=
 /** 서버의 세션만 끝내고 기기 등록은 남긴다. revoke_device로 해제하면 이 브라우저에서 추가한 예비 인증 앱도 신뢰를 잃는다. */
 export const signOut = (go: Go) => () => go(async () => { await leave(); return nextStep(); });
 
-const EnrollHead = ({ email, spare }: { email: string; spare: boolean }) => (
-  <div className="head">
-    <h1 className="t-title">{spare ? '예비 인증 앱 등록' : '인증 앱 등록'}</h1>
-    <p className="t-small t-2">
-      {spare
-        ? '첫 인증 앱과 다른 기기에 등록하세요. 한 기기를 잃어버려도 로그인할 수 있습니다.'
-        : <>4단계 중 2단계입니다. <code className="c">{email}</code>으로 로그인했습니다.</>}
-    </p>
-  </div>
-);
-
 type EnrollStep = Extract<Step, { name: 'enroll' }>;
 
-export function Enroll({ email, spare, factorId, qr, secret, renewed, go }: EnrollStep & { go: Go }) {
+export function Enroll({ spare, factorId, qr, secret, renewed, go }: EnrollStep & { go: Go }) {
   // 자기 화면의 QR 코드는 찍을 수 없으므로 휴대폰과 태블릿은 설정 키로 시작한다. 창 폭이 아니라 기기로 나눈다.
-  const [byKey, setByKey] = useState(() => matchMedia('(pointer: coarse)').matches);
+  const [touch] = useState(() => matchMedia('(pointer: coarse)').matches);
+  const [byKey, setByKey] = useState(touch);
   const [copy, setCopy] = useState<'none' | 'done' | 'failed'>('none');
-  // 처음 연결에서만 막대를 보인다. 첫 인증 앱을 등록하는 사람은 처음 연결 중이다.
-  const stage = (!spare || setup() !== 'done') && 2;
 
   const onCode = async (code: string) => {
     try {
@@ -118,67 +85,66 @@ export function Enroll({ email, spare, factorId, qr, secret, renewed, go }: Enro
       return nextStep(true);
     });
   };
-  const form = <CodeForm legend="인증 앱의 6자리 코드" go={go} onCode={onCode} />;
-  // 예비 등록에서 돌아가면 권유 화면이다. 첫 등록에서 돌아가면 로그인부터 다시 한다.
-  const back = <Back onBack={spare ? () => go(() => nextStep(true)) : signOut(go)} />;
-  const again = renewed && (
-    <p className="ok" role="status">
-      <Mark as="act" /><span>마치지 않은 이전 등록은 더 쓸 수 없어 새로 만들었습니다. 인증 앱에 방금 추가한 iaser 항목이 있으면 지우고 다시 등록하세요.</span>
-    </p>
-  );
 
-  if (!byKey) {
-    return (
-      <Frame stage={stage}>
-        <EnrollHead email={email} spare={spare} />
-        {again}
-        <div className="qr-pair">
-          <div className="qr"><img src={qr} alt={`${spare ? '예비' : '첫'} 인증 앱 등록용 QR 코드`} /></div>
-          <div className="beside">
-            <p>인증 앱으로 QR 코드를 찍은 뒤 아래에 코드를 입력하세요.</p>
-            <button className="link" type="button" onClick={() => setByKey(true)}>설정 키로 등록</button>
-            <p className="t-3">인증 앱 예: Google Authenticator, 1Password</p>
-          </div>
-        </div>
-        {form}
-        <div className="links">{back}</div>
-      </Frame>
-    );
-  }
-  if (copy === 'done') {
-    return (
-      <Frame stage={stage}>
-        <EnrollHead email={email} spare={spare} />
-        <p className="ok" role="status"><Mark as="done" /><span>설정 키를 복사했습니다. 인증 앱의 키 직접 입력 메뉴에 붙여 넣으세요.</span></p>
-        {form}
-        <div className="links"><button className="link" type="button" onClick={() => setCopy('none')}>설정 키 다시 보기</button>{back}</div>
-      </Frame>
-    );
-  }
+  // 설정 키를 아직 옮기지 않았으면 코드 칸을 보이지 않는다. 복사하지 못했으면 키를 보며 바로 입력하게 한다.
+  const keyShown = byKey && copy !== 'done';
+  const app = `${touch ? '이 기기의 ' : ''}${spare ? '예비 ' : ''}인증 앱`;
+  const places: Place[] = [
+    byKey
+      ? { kind: 'mobile', level: 3, show: 'code', to: 'wait', name: app, state: copy === 'none' ? '설정 키를 넣을 곳' : '등록 확인 중', tone: 'live' }
+      : { ...CONNECTED, to: 'wait', state: spare ? '연결됨' : '비밀번호 확인' },
+    { kind: 'server', level: 3, name: 'iaser 서버', state: `${spare ? '예비 ' : ''}인증 앱 코드 확인 전`, short: ['iaser 서버', '코드 확인 전'] },
+  ];
   return (
-    <Frame stage={stage}>
-      <EnrollHead email={email} spare={spare} />
-      {again}
-      <p className="t-small t-2">설정 키를 복사해 이 기기의 인증 앱에 붙여 넣으세요. 인증 앱은 6자리 코드를 만드는 앱입니다. 예: Google Authenticator, 1Password</p>
-      <div className="key">
-        <span className="label">설정 키</span>
-        <code className="c">{secret.match(/.{1,4}/g)?.map((part, i) => <span key={i}>{part}</span>)}</code>
+    <Frame places={places} qr={!byKey && <div className="qr"><img src={qr} alt={`${spare ? '예비' : '첫'} 인증 앱 등록용 QR 코드`} /></div>}>
+      <div className="stack c-say">
+        <h1 className="t-display">{spare ? '예비 인증 앱 등록' : '인증 앱 등록'}</h1>
+        {renewed && copy !== 'done' && (
+          <p className="ok" role="status">
+            <Mark as="act" /><span>마치지 않은 이전 등록은 더 쓸 수 없어 새로 만들었습니다. 인증 앱에 방금 추가한 iaser 항목이 있으면 지우고 다시 등록하세요.</span>
+          </p>
+        )}
+        {!byKey && <p className="lead">{spare ? '첫 인증 앱과 다른 기기의' : '휴대폰의'} 인증 앱으로 위 QR 코드를 찍고, 앱에 나온 6자리 코드를 입력하세요.</p>}
+        {keyShown && <p className="lead">설정 키를 복사해 {app}에 붙여 넣으세요. 그다음 이 자리에서 6자리 코드를 입력합니다.</p>}
+        {byKey && copy === 'done' && (
+          <>
+            <p className="lead">인증 앱에 나온 6자리 코드를 입력하세요.</p>
+            <p className="ok" role="status"><Mark as="done" /><span>설정 키를 복사했습니다. 인증 앱의 키 직접 입력 메뉴에 붙여 넣으세요.</span></p>
+          </>
+        )}
+        {copy !== 'done' && (
+          <p className="fine">{spare && '첫 인증 앱과 다른 기기에 등록해야 한 기기를 잃어버려도 로그인할 수 있습니다. '}인증 앱 예: Google Authenticator, 1Password</p>
+        )}
       </div>
-      <button className="btn btn-primary" type="button" ref={focusOnMount}
-        onClick={() => void navigator.clipboard.writeText(secret).then(() => setCopy('done'), () => setCopy('failed'))}>
-        설정 키 복사
-      </button>
-      {copy === 'failed' && (
-        <><ErrorLine>복사하지 못했습니다. 위 설정 키를 인증 앱에 직접 입력한 뒤 코드를 확인하세요.</ErrorLine>{form}</>
-      )}
-      <div className="links"><button className="link" type="button" onClick={() => setByKey(false)}>QR 코드로 등록</button>{back}</div>
+      <div className="stack c-act">
+        {keyShown && (
+          <>
+            <div className="key">
+              <span className="label">설정 키</span>
+              <code>{secret.match(/.{1,4}/g)?.map((part, i) => <span key={i}>{part}</span>)}</code>
+            </div>
+            <button className="btn btn-primary btn-l btn-wide" type="button" ref={focusOnMount}
+              onClick={() => void navigator.clipboard.writeText(secret).then(() => setCopy('done'), () => setCopy('failed'))}>
+              설정 키 복사
+            </button>
+            {copy === 'failed' && <ErrorLine>복사하지 못했습니다. 위 설정 키를 인증 앱에 직접 입력한 뒤 코드를 확인하세요.</ErrorLine>}
+          </>
+        )}
+        {(!keyShown || copy === 'failed') && <CodeForm key={String(byKey)} legend="인증 앱의 6자리 코드" go={go} onCode={onCode} />}
+        <div className="links">
+          {!byKey ? <button className="link" type="button" onClick={() => setByKey(true)}>설정 키로 등록</button>
+            : copy === 'done' ? <button className="link" type="button" onClick={() => setCopy('none')}>설정 키 다시 보기</button>
+            : <button className="link" type="button" onClick={() => setByKey(false)}>QR 코드로 등록</button>}
+          {/* 예비 등록에서 돌아가면 권유 화면이다. 첫 등록에서 돌아가면 로그인부터 다시 한다. */}
+          <Back onBack={spare ? () => go(() => nextStep(true)) : signOut(go)} />
+        </div>
+      </div>
     </Frame>
   );
 }
 
-export function Code({ email, factorIds, untrusted, go }: Extract<Step, { name: 'code' }> & { go: Go }) {
+export function Code({ factorIds, untrusted, go }: Extract<Step, { name: 'code' }> & { go: Go }) {
   const [index, setIndex] = useState(0);
-  const first = setup() === 'started';
   const several = factorIds.length > 1;
   const next = (index + 1) % factorIds.length;
   // 예비 앱이 여럿이면 번호로 구별한다.
@@ -193,93 +159,116 @@ export function Code({ email, factorIds, untrusted, go }: Extract<Step, { name: 
     }
     await go(() => nextStep(true));
   };
+  const places: Place[] = [
+    { ...CONNECTED, to: 'wait', state: '비밀번호 확인' },
+    { kind: 'server', level: 3, to: 'off', name: 'iaser 서버', state: '인증 앱 코드 확인 전', short: ['iaser 서버', '코드 확인 전'] },
+    ...(setup() === 'started' ? [MAC_LATER] : []),
+  ];
   return (
-    <Frame stage={first && 2}>
-      <div className="head">
-        <h1 className="t-title">인증 앱 코드</h1>
-        <p className="t-small t-2">{first && '4단계 중 2단계입니다. '}<code className="c">{email}</code>으로 로그인했습니다.</p>
+    <Frame places={places}>
+      <div className="stack c-say">
+        <h1 className="t-display">인증 앱 코드</h1>
+        <p className="lead">비밀번호를 확인했습니다. 인증 앱에서 지금 보이는 6자리 코드를 입력하면 로그인이 끝납니다.</p>
+        {untrusted && <ErrorLine>방금 쓴 인증 앱으로는 새 기기를 등록할 수 없습니다. 처음 등록한 인증 앱을 사용하세요. 그 앱도 쓸 수 없다면 README의 ‘로그인을 되찾을 때’를 따르세요.</ErrorLine>}
       </div>
-      {untrusted && <ErrorLine>방금 쓴 인증 앱으로는 새 기기를 등록할 수 없습니다. 처음 등록한 인증 앱을 사용하세요. 그 앱도 쓸 수 없다면 README의 ‘로그인을 되찾을 때’를 따르세요.</ErrorLine>}
-      <CodeForm
-        key={index}
-        legend={index === 0 ? '인증 앱의 6자리 코드' : `${spareName}의 6자리 코드`}
-        hint={several ? (index === 0 ? '첫 인증 앱의 코드를 입력하세요.' : undefined) : `${email} 계정에 연결한 인증 앱의 코드입니다.`}
-        go={go}
-        onCode={onCode}
-      />
-      <div className="links">
-        {several && (
-          <button className="link" type="button" onClick={() => setIndex(next)}>
-            {next === 0 ? '첫 인증 앱 사용' : '다른 인증 앱 사용'}
-          </button>
-        )}
-        <Back onBack={signOut(go)} />
+      <div className="stack c-act">
+        <CodeForm
+          key={index}
+          legend={index === 0 ? '인증 앱의 6자리 코드' : `${spareName}의 6자리 코드`}
+          hint={several ? (index === 0 ? '첫 인증 앱의 코드를 입력하세요.' : undefined) : `${account()} 계정에 연결한 인증 앱의 코드입니다.`}
+          go={go}
+          onCode={onCode}
+        />
+        <div className="links">
+          {several && (
+            <button className="link" type="button" onClick={() => setIndex(next)}>
+              {next === 0 ? '첫 인증 앱 사용' : '다른 인증 앱 사용'}
+            </button>
+          )}
+          <Back onBack={signOut(go)} />
+        </div>
       </div>
     </Frame>
   );
 }
+
+const FIRST_APP: Place = { kind: 'mobile', level: 3, show: 'code', to: 'on', name: '첫 인증 앱', state: '등록됨', mark: 'done', short: ['첫 앱', '등록됨'] };
 
 export function Offer({ first, untrusted, go }: Extract<Step, { name: 'offer' }> & { go: Go }) {
   const trust = useAction(go);
-  const skip = <Button onPress={() => go()}>{first ? '건너뛰고 Mac 등록' : '건너뛰고 연결 상태 보기'}</Button>;
+  const skipTo = first ? '건너뛰고 Mac 등록' : '건너뛰고 연결 상태 보기';
   if (untrusted.length > 0) {
+    const one = untrusted.length === 1 ? untrusted[0]! : undefined;
+    const places: Place[] = [
+      FIRST_APP,
+      { kind: 'server', level: 3, to: 'off', name: 'iaser 서버', state: '연결됨', mark: 'done', short: ['서버', '연결됨'] },
+      {
+        kind: 'mobile', level: 2, show: 'diamond', mark: 'act', tone: 'live',
+        name: one ? '두 번째 인증 앱' : `다른 인증 앱 ${untrusted.length}개`,
+        state: one ? `${stamp(one.at)}에 추가` : '등록을 마치지 않음',
+        short: ['확인 필요', one ? stamp(one.at) : `앱 ${untrusted.length}개`],
+      },
+    ];
     return (
-      <Frame stage={first && 2}>
-        <div className="head">
-          <h1 className="t-title" ref={focusOnMount} tabIndex={-1}>예비 인증 앱 등록을 마치지 않았습니다</h1>
-          <p className="t-small t-2">아래 인증 앱으로는 아직 새 기기에서 로그인을 마칠 수 없습니다. 직접 추가한 앱일 때만 등록을 마치세요.</p>
+      <Frame places={places}>
+        <div className="stack c-say">
+          <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>이 인증 앱을 직접 추가했나요?</h1>
+          <p className="lead">
+            {one ? <><When at={one.at} />에 추가된 예비 인증 앱이</> : `추가된 인증 앱 ${untrusted.length}개가`} 등록을 마치지 않았습니다. 지금은 이 앱으로 새 기기에 로그인할 수 없습니다.
+          </p>
         </div>
-        {/* 하나씩만 승인한다. 한꺼번에 승인하면 내 앱을 마치다가 남이 넣은 앱까지 신뢰하게 된다. */}
-        <ul className="list-plain why">
-          {untrusted.map(({ id, at }) => (
-            <li key={id} className="app-item">
-              <span id={`app-${id}`}><When at={at} />에 추가한 인증 앱</span>
-              <Button aria-describedby={`app-${id}`}
-                onPress={() => trust.run(async () => {
-                  await trustFactor(id);
-                  await go(() => nextStep(true));
-                })}>
-                예비 인증 앱 등록 마치기
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <p className="t-small t-2">추가한 기억이 없다면 등록을 마치지 말고 건너뛰세요. 다른 사람이 비밀번호를 알고 있을 수 있으니 비밀번호를 바꾸세요. 비밀번호를 바꾸고 그 인증 앱만 지우는 방법은 README의 ‘로그인을 되찾을 때’에 있습니다.</p>
-        {trust.error && <ErrorLine>등록을 마치지 못했습니다. {messageOf(trust.error)}</ErrorLine>}
-        <div className="part">{skip}</div>
+        <div className="stack c-act">
+          <div className="stack stack-s">
+            <h2 className="t-title-s">추가한 기억이 없다면</h2>
+            <p className="lead">다른 사람이 비밀번호를 알고 있을 수 있습니다. 건너뛴 뒤 비밀번호를 바꾸고 그 인증 앱만 지우세요. 방법은 README의 ‘로그인을 되찾을 때’에 있습니다.</p>
+            <div className="c-row"><Button className="btn btn-primary btn-l" onPress={() => go()}>{skipTo}</Button></div>
+          </div>
+          <div className="stack stack-s">
+            <h2 className="t-title-s">직접 추가했다면</h2>
+            {/* 하나씩만 승인한다. 한꺼번에 승인하면 내 앱을 마치다가 남이 넣은 앱까지 신뢰하게 된다. */}
+            <ul className="stack stack-s">
+              {untrusted.map(({ id, at }) => (
+                <li key={id} className="c-row">
+                  <span id={`app-${id}`} className={one ? 'sr-only' : 'lead'}><When at={at} />에 추가한 인증 앱</span>
+                  <Button className="btn btn-l" aria-describedby={`app-${id}`}
+                    onPress={() => trust.run(async () => {
+                      await trustFactor(id);
+                      await go(() => nextStep(true));
+                    })}>
+                    예비 인증 앱 등록 마치기
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {trust.error && <ErrorLine>등록을 마치지 못했습니다. {messageOf(trust.error)}</ErrorLine>}
+          </div>
+        </div>
       </Frame>
     );
   }
+  const places: Place[] = [
+    FIRST_APP,
+    { kind: 'server', level: 3, to: 'off', name: 'iaser 서버', state: '둘 중 하나로 로그인', short: ['서버', '하나면 로그인'] },
+    { kind: 'mobile', level: 1, show: 'plus', name: '예비 인증 앱', state: '비어 있음', tone: 'dim', short: ['예비 앱', '비어 있음'] },
+  ];
   return (
-    <Frame stage={first && 2}>
-      <div className="head">
-        <h1 className="t-title" ref={focusOnMount} tabIndex={-1}>예비 인증 앱도 등록할까요?</h1>
-        <p className="t-small t-2">{first ? '인증 앱 등록을 마쳤습니다.' : '등록한 인증 앱이 하나뿐입니다.'} 다른 기기에 하나 더 등록해 두면 첫 기기를 잃어버려도 로그인할 수 있습니다.</p>
+    <Frame places={places}>
+      <div className="stack c-say">
+        <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>예비 인증 앱도 등록할까요?</h1>
+        <p className="lead">다른 기기에 하나 더 등록해 두면 첫 기기를 잃어버려도 로그인할 수 있습니다.</p>
       </div>
-      <div className="part">
+      <div className="stack stack-s c-act">
         <h2 className="t-title-s">건너뛰면</h2>
-        <ul className="list-plain why">
+        <ul className="why">
           <li>인증 앱이 하나뿐이라, 그 앱을 잃어버리면 새로 로그인할 수 없습니다.</li>
           <li>복구 코드는 없습니다. 비밀번호를 재설정해도 인증 앱 코드가 필요합니다.</li>
-          <li>다음에 로그인할 때 이 화면이 다시 나오고, 그때 예비 인증 앱을 등록할 수 있습니다.</li>
+          <li>다음에 로그인할 때 이 화면이 다시 나오고, 그때 등록할 수 있습니다.</li>
         </ul>
       </div>
-      <div className="part">
-        <Button className="btn btn-primary" onPress={() => go(() => startEnroll(true))}>예비 인증 앱 등록</Button>
-        {skip}
+      <div className="c-row c-do">
+        <Button className="btn btn-primary btn-l" onPress={() => go(() => startEnroll(true))}>예비 인증 앱 등록</Button>
+        <Button className="btn btn-l" onPress={() => go()}>{skipTo}</Button>
       </div>
-    </Frame>
-  );
-}
-
-export function Accounts({ first, mac, go }: { first: boolean; mac: string; go: Go }) {
-  return (
-    <Frame stage={first && 4}>
-      <div className="head">
-        <h1 className="t-title" ref={focusOnMount} tabIndex={-1}>계정 연결</h1>
-        <p className="t-small t-2">{mac} 등록을 마쳤습니다. 계정 연결은 아직 지원하지 않습니다. 지금은 등록한 기기를 확인하고 해제할 수 있습니다.</p>
-      </div>
-      <Button className="btn btn-primary" onPress={() => go()}>연결 상태 보기</Button>
     </Frame>
   );
 }

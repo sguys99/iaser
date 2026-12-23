@@ -13,16 +13,25 @@ export const badEnv = [
 const SESSION_KEY = 'iaser.auth';
 const SETUP_KEY = 'iaser.setup';
 
+function stored(name: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(name) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 토큰의 만료 시각을 이 기기의 시계로 다시 적어 저장한다. 서버의 시각 그대로면 시계가 빠른 기기는 요청마다 토큰을 갱신하고,
  * 느린 기기는 만료된 토큰을 계속 쓴다.
  */
 const storage = {
-  getItem: (name: string) => localStorage.getItem(name),
+  // 깨진 값은 저장된 것이 없는 것으로 본다. 그대로 두면 로그인을 저장할 때마다 실패한다.
+  getItem: (name: string) => (stored(name) ? localStorage.getItem(name) : null),
   removeItem: (name: string) => localStorage.removeItem(name),
   setItem(name: string, value: string) {
     const saved = JSON.parse(value) as { access_token?: string; expires_in?: number; expires_at?: number };
-    const known = JSON.parse(localStorage.getItem(name) ?? 'null') as typeof saved | null;
+    const known = stored(name) as typeof saved | null;
     // 같은 토큰을 다시 저장할 때 만료를 늦추지 않는다.
     if (saved.access_token && saved.access_token === known?.access_token) saved.expires_at = known.expires_at;
     else if (saved.expires_in) saved.expires_at = Math.floor(Date.now() / 1000) + saved.expires_in;
@@ -39,8 +48,9 @@ const client = badEnv.length > 0
     });
 
 /**
- * 서버가 알려 준 실패. code는 Auth 오류 코드나 DB 함수의 예외 이름이고, 다음 둘은 여기서 정한다.
- * OFFLINE은 서버의 답을 받지 못한 경우, SESSION은 서버가 이 로그인을 받지 않아 단계를 다시 판단해야 하는 경우다.
+ * 서버가 알려 준 실패. code는 Auth 오류 코드나 DB 함수의 예외 이름이고, 다음 셋은 여기서 정한다.
+ * OFFLINE은 서버의 답을 받지 못한 경우, SESSION은 서버가 이 로그인을 받지 않아 단계를 다시 판단해야 하는 경우,
+ * OTHER_TAB은 다른 탭이 인증 앱 작업을 끝내지 않는 경우다.
  */
 export class Fault extends Error {
   readonly code: string;
@@ -82,8 +92,8 @@ export interface Device {
 export type Step =
   | { name: 'checking' }
   | { name: 'login'; notice?: 'ended' | 'refused' }
-  | { name: 'enroll'; email: string; spare: boolean; factorId: string; qr: string; secret: string; renewed: boolean }
-  | { name: 'code'; email: string; factorIds: string[]; untrusted: boolean }
+  | { name: 'enroll'; spare: boolean; factorId: string; qr: string; secret: string; renewed: boolean }
+  | { name: 'code'; factorIds: string[]; untrusted: boolean }
   | { name: 'offer'; first: boolean; untrusted: { id: string; at: string }[] }
   | { name: 'mac'; devices: Device[] }
   | { name: 'devices'; devices: Device[] };
@@ -93,7 +103,7 @@ let sessionId = '';
 /** 로그인한 적이 있는지. 저장된 세션이 사라졌을 때 처음 방문과 만료를 구분한다. */
 let hadSession = localStorage.getItem(SESSION_KEY) !== null;
 
-/** 로그인 전에 단계 막대를 보일지 정하는 표시용 기록. 권한 판단에는 쓰지 않는다. */
+/** 로그인 전에 벽에 Mac을 그릴지 정하는 표시용 기록. 권한 판단에는 쓰지 않는다. */
 export const setup = () => localStorage.getItem(SETUP_KEY);
 
 /** 다른 탭이 로그아웃하고 다시 로그인하면 sessionId가 옛 것일 수 있어 살아 있는지도 본다. */
@@ -101,6 +111,9 @@ export const isSelf = (device: Device) => device.session_id === sessionId && dev
 export const active = (devices: Device[], kind: Device['kind']) =>
   devices.filter((device) => device.kind === kind && !device.revoked_at);
 
+/** 벽에 보이는 가린 이메일. 표시용이다. */
+let email = '';
+export const account = () => email;
 const maskEmail = (email = '') => email.replace(/^(.).*@/, '$1•••@');
 
 function browserName(): string {
@@ -130,7 +143,7 @@ export async function nextStep(justVerified = false): Promise<Step> {
     if (totp.length === 0) return await startEnroll(false);
     const factors = totp.toSorted((a, b) => a.created_at.localeCompare(b.created_at));
     const code = (untrusted: boolean): Step =>
-      ({ name: 'code', email: maskEmail(claims.email), factorIds: factors.map((factor) => factor.id), untrusted });
+      ({ name: 'code', factorIds: factors.map((factor) => factor.id), untrusted });
     if (claims.aal !== 'aal2') return code(false);
 
     // 예비 인증 앱을 확인하면 세션의 인증 앱이 바뀌어 등록이 거부된다. 그래서 권유보다 등록이 먼저다.
@@ -152,11 +165,28 @@ export async function nextStep(justVerified = false): Promise<Step> {
 }
 
 /** 만료는 서버가 판단한다. 시계가 빠른 기기에서 방금 받은 토큰을 버리지 않도록 여기서는 서명만 확인한다. */
-const getClaims = async () => unwrap(await client.auth.getClaims(undefined, { allowExpired: true }))!;
+async function getClaims() {
+  const found = unwrap(await client.auth.getClaims(undefined, { allowExpired: true }))!;
+  email = maskEmail(found.claims.email);
+  return found;
+}
 
-/** 인증 앱 정리와 확인을 탭끼리 한 줄로 세운다. 겹치면 다른 탭이 방금 확인한 앱을 미확인으로 알고 지운다. */
-const oneTab = <T,>(work: () => Promise<T>): Promise<T> =>
-  'locks' in navigator ? navigator.locks.request('iaser.factors', work) : (work as () => Promise<T>)();
+/**
+ * 인증 앱 정리와 확인을 탭끼리 한 줄로 세운다. 겹치면 다른 탭이 방금 확인한 앱을 미확인으로 알고 지운다.
+ * 멈춘 탭을 끝없이 기다리지 않도록 차례는 30초까지만 기다린다. 시작한 일은 끊지 않는다.
+ */
+async function oneTab<T>(work: () => Promise<T>): Promise<T> {
+  if (!('locks' in navigator)) return work();
+  let started = false;
+  try {
+    return await navigator.locks.request('iaser.factors', { signal: AbortSignal.timeout(30_000) }, () => {
+      started = true;
+      return work();
+    });
+  } catch (error) {
+    throw started ? error : new Fault('OTHER_TAB');
+  }
+}
 
 /** 새 인증 앱의 QR 코드와 설정 키를 받는다. 그사이 다른 탭이 첫 인증 앱을 확인했으면 단계를 다시 정한다. */
 export const startEnroll = async (spare: boolean): Promise<Step> => (await oneTab(() => enroll(spare))) ?? nextStep();
@@ -165,7 +195,7 @@ export const startEnroll = async (spare: boolean): Promise<Step> => (await oneTa
 async function enroll(spare: boolean): Promise<Step | undefined> {
   const { all, totp } = unwrap(await client.auth.mfa.listFactors())!;
   if (!spare && totp.length > 0) return undefined;
-  const { claims } = await getClaims();
+  await getClaims();
   const unfinished = all.filter((factor) => factor.status !== 'verified');
   for (const { id } of unfinished) {
     const removed = await client.auth.mfa.unenroll({ factorId: id });
@@ -175,7 +205,7 @@ async function enroll(spare: boolean): Promise<Step | undefined> {
   const friendlyName = ['첫 인증 앱', '예비 인증 앱'].find((name) => totp.every((factor) => factor.friendly_name !== name));
   const made = unwrap(await client.auth.mfa.enroll({ factorType: 'totp', friendlyName, issuer: 'iaser' }))!;
   return {
-    name: 'enroll', email: maskEmail(claims.email), spare, renewed: unfinished.length > 0,
+    name: 'enroll', spare, renewed: unfinished.length > 0,
     factorId: made.id,
     // 화면 크기로 늘릴 때 모듈 사이에 틈이 비치지 않게 한다.
     qr: made.totp.qr_code.replace('<svg ', '<svg shape-rendering="crispEdges" '), secret: made.totp.secret,

@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Code, Enroll, Frame, Login, Offer, signOut } from './auth.tsx';
-import { Devices } from './devices.tsx';
+import { Code, CONNECTED, Enroll, Login, Offer, signOut } from './auth.tsx';
+import { Devices, selfPlace, serverPlace } from './devices.tsx';
 import { MacSetup } from './mac.tsx';
 import { badEnv, faultCode, nextStep, type Step } from './server.ts';
-import { Button, focusOnMount, Mark, messageOf, type Go } from './ui.tsx';
+import { Button, focusOnMount, messageOf, type Go } from './ui.tsx';
+import { Frame, type Place } from './wall.tsx';
 
 type Work = () => Promise<Step>;
+
+/** 서버와 이어졌는지 모를 때의 벽. */
+const unknown = (state: string, mark?: Place['mark']): Place[] => [
+  { ...CONNECTED, show: undefined, to: 'off', state: '켜져 있음', mark: undefined },
+  { kind: 'server', level: 1, name: 'iaser 서버', state, mark, tone: 'dim' },
+];
 
 export function App() {
   const [step, setStep] = useState<Step>({ name: 'checking' });
@@ -38,33 +45,35 @@ export function App() {
 
   if (badEnv.length > 0) {
     return (
-      <Frame>
-        <h1 className="t-title">서버 설정이 필요합니다</h1>
-        <p className="t-small t-2">웹을 빌드할 때 아래 환경 변수가 없었거나 형식이 달랐습니다. 값을 넣고 다시 빌드하세요.</p>
-        <ul className="list-plain">{badEnv.map((name) => <li key={name}><code className="c">{name}</code></li>)}</ul>
-        <p className="t-small t-2">넣는 방법은 <code className="c">apps/web/.env.example</code>에 있습니다.</p>
+      <Frame places={unknown('연결 설정 없음')}>
+        <div className="stack c-say">
+          <h1 className="t-display">서버 설정이 필요합니다</h1>
+          <p className="lead">웹을 빌드할 때 아래 환경 변수가 없었거나 형식이 달랐습니다. 값을 넣고 다시 빌드하세요. 넣는 방법은 <code className="c">apps/web/.env.example</code>에 있습니다.</p>
+        </div>
+        <ul className="why c-act">{badEnv.map((name) => <li key={name}><code className="c">{name}</code></li>)}</ul>
       </Frame>
     );
   }
   if (failure) {
+    const offline = failure.code === 'OFFLINE';
     return (
-      <Frame>
-        <h1 className="t-title" ref={focusOnMount} tabIndex={-1}>
-          {failure.code === 'OFFLINE' ? '서버에 연결하지 못했습니다' : '상태를 확인하지 못했습니다'}
-        </h1>
-        <p className="t-small t-2">
-          {failure.code === 'OFFLINE' ? '인터넷 연결을 확인하고 다시 시도하세요. 이 브라우저의 로그인은 지우지 않았습니다.' : messageOf(failure.code)}
-        </p>
-        <Button className="btn btn-primary" onPress={() => go(failure.retry)}>다시 시도</Button>
-        {/* 같은 오류가 되풀이되면 다시 시도로는 벗어날 수 없다. 끊긴 동안에는 로그인을 남겨 둔다. */}
-        {failure.code !== 'OFFLINE' && <Button onPress={signOut(go)}>로그아웃</Button>}
+      <Frame places={offline ? [selfPlace(true), serverPlace(true, undefined)] : unknown('지금 확인할 수 없음')}>
+        <div className="stack c-say">
+          <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>{offline ? '서버에 연결하지 못했습니다' : '상태를 확인하지 못했습니다'}</h1>
+          <p className="lead">{offline ? '인터넷 연결을 확인하고 다시 시도하세요. 이 브라우저의 로그인은 지우지 않았습니다.' : messageOf(failure.code)}</p>
+        </div>
+        <div className="c-row c-do">
+          <Button className="btn btn-primary btn-l" onPress={() => go(failure.retry)}>다시 시도</Button>
+          {/* 같은 오류가 되풀이되면 다시 시도로는 벗어날 수 없다. 끊긴 동안에는 로그인을 남겨 둔다. */}
+          {!offline && <Button className="btn btn-l" onPress={signOut(go)}>로그아웃</Button>}
+        </div>
       </Frame>
     );
   }
 
   switch (step.name) {
     case 'checking':
-      return <Frame><p className="t-small t-2" role="status"><Mark as="run" /> 로그인 상태 확인 중</p></Frame>;
+      return <Frame places={unknown('확인 중', 'run')}><p className="lead" role="status">로그인 상태를 확인하고 있습니다.</p></Frame>;
     case 'login':
       return <Login notice={step.notice} go={go} />;
     case 'enroll':

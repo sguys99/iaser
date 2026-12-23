@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { devices, expect, test as base, type Page } from '@playwright/test';
+import { FONT } from '../apps/web/src/pixels.ts';
 import { CODE, EMAIL, FakeSupabase, HOST, PAIRING, PASSWORD, SECRET } from './supabase.ts';
 
 // 서비스 워커를 거친 요청은 가로챌 수 없다. 저장 여부는 서비스 워커를 켠 시험에서 따로 본다.
@@ -13,7 +14,9 @@ const test = base.extend<{ server: FakeSupabase }>({
 const title = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const digit = (page: Page, n: number) => page.getByRole('textbox', { name: `${n}번째 숫자` });
-const stages = (page: Page) => page.getByRole('list', { name: '처음 연결 단계' });
+/** 화소 벽. 그림의 이름이 기기마다 이어진 정도를 말한다. */
+const wall = (page: Page) => page.locator('canvas');
+const table = (page: Page) => page.getByRole('list', { name: '등록한 기기' });
 
 async function signIn(page: Page, password = PASSWORD) {
   await expect(title(page, 'iaser에 로그인')).toBeVisible();
@@ -43,12 +46,13 @@ test('처음 연결: 로그인, 인증 앱 등록, 예비 앱 권유, Mac 등록
   page.on('console', (message) => message.text().startsWith('Service Worker registration blocked') || leaks.push(message.text()));
   page.on('pageerror', (error) => leaks.push(error.message));
   await page.goto('/');
-  await expect(stages(page).locator('[aria-current="step"]')).toContainText('로그인');
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 로그인할 차례, iaser 서버: 로그인하면 이어집니다, Mac: 등록 전');
   await expect(page.getByLabel('이메일')).toBeFocused();
   await signIn(page);
 
   await expect(title(page, '인증 앱 등록')).toBeVisible();
   await expect(page.getByRole('img', { name: '첫 인증 앱 등록용 QR 코드' })).toHaveJSProperty('naturalWidth', 147);
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 비밀번호 확인, iaser 서버: 인증 앱 코드 확인 전');
   await expect(digit(page, 1)).toBeFocused();
   await button(page, '설정 키로 등록').click();
   await expect(page.getByRole('code').filter({ hasText: SECRET })).toHaveText(SECRET);
@@ -58,21 +62,30 @@ test('처음 연결: 로그인, 인증 앱 등록, 예비 앱 권유, Mac 등록
   await expect(title(page, '예비 인증 앱도 등록할까요?')).toBeFocused();
   await button(page, '건너뛰고 Mac 등록').click();
 
-  await expect(stages(page).locator('[aria-current="step"]')).toContainText('Mac 등록');
+  await expect(title(page, 'Mac에 표시된 코드 입력')).toBeVisible();
+  await expect(wall(page)).toHaveAccessibleName('입력할 코드 자리. 8자리 남음');
+  await page.getByLabel('Mac 등록 코드').fill(PAIRING.toLowerCase().slice(0, 7));
+  await expect(wall(page)).toHaveAccessibleName('입력한 코드 HV4K-9Q. 2자리 남음');
   await page.getByLabel('Mac 등록 코드').fill(PAIRING.toLowerCase());
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('기기 이름')).toHaveValue('작업용 Mac');
-  await expect(page.getByRole('list', { name: 'Mac 등록 단계' })).toContainText('macOS, 실행기 0.1.0');
+  await expect(wall(page)).toHaveAccessibleName(`입력한 코드 ${PAIRING}`);
+  await expect(page.getByText('macOS, 실행기 0.1.0')).toBeVisible();
   await page.keyboard.press('Enter');
   // 승인만으로는 끝나지 않는다. Mac이 등록을 마쳐 서버 목록에 나타나야 다음으로 간다.
-  await expect(title(page, 'Mac에서 로그인하기')).toBeVisible();
+  await expect(title(page, '이제 Mac에서 로그인하세요')).toBeFocused();
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 코드 승인, 작업용 Mac: Mac에서 로그인하세요');
+  await expect(page.getByRole('list', { name: 'Mac 등록에 남은 일' }).locator('[aria-current="step"]')).toContainText('Mac에서 비밀번호와 인증 앱 코드 입력');
+  await expect(page.getByText(/^9분\d+초$/)).toBeVisible();
   server.addDevice('mac', '작업용 Mac');
 
-  await expect(title(page, '계정 연결')).toBeVisible({ timeout: 10_000 });
+  await expect(title(page, 'Mac 등록을 마쳤습니다')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('계정 연결은 아직 지원하지 않습니다.')).toBeVisible();
   await button(page, '연결 상태 보기').click();
   await expect(title(page, '연결 상태')).toBeFocused();
-  await expect(page.getByRole('list', { name: '연결 사슬' })).toContainText('작업용 Mac 실행기');
+  // 실행기가 켜져 있는지는 모르므로 연결됐다고 하지 않는다.
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 연결됨, 작업용 Mac: 등록됨, 접속 여부 모름');
+  await expect(table(page)).toContainText('작업용 Mac');
   await page.reload();
   await expect(title(page, '연결 상태')).toBeVisible();
 
@@ -135,18 +148,17 @@ test('인증 앱 코드: 틀린 코드, 모자란 자리, 붙여 넣기, 키보�
   expect(server.requests.filter((request) => request.includes(`${server.factors[1]!.id}/verify`))).toHaveLength(1);
 });
 
-test('다시 로그인할 때는 단계 막대를 숨기고, 인증 앱이 하나뿐이면 예비 앱을 권한다', async ({ page, server }) => {
+test('다시 로그인할 때는 벽에서 Mac을 빼고, 인증 앱이 하나뿐이면 예비 앱을 권한다', async ({ page, server }) => {
   await enter(page, server);
   server.trusted.pop();
   server.factors.pop();
   await button(page, '로그아웃').click();
   await signIn(page);
   await expect(title(page, '인증 앱 코드')).toBeVisible();
-  await expect(stages(page)).toHaveCount(0);
-  await expect(page.getByText('4단계 중')).toHaveCount(0);
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 비밀번호 확인, iaser 서버: 인증 앱 코드 확인 전');
   await enterCode(page);
   await expect(title(page, '예비 인증 앱도 등록할까요?')).toBeVisible();
-  await expect(stages(page)).toHaveCount(0);
+  await expect(wall(page)).toHaveAccessibleName('첫 인증 앱: 등록됨, iaser 서버: 둘 중 하나로 로그인, 예비 인증 앱: 비어 있음');
 
   await button(page, '예비 인증 앱 등록').click();
   await expect(title(page, '예비 인증 앱 등록')).toBeVisible();
@@ -156,13 +168,14 @@ test('다시 로그인할 때는 단계 막대를 숨기고, 인증 앱이 하�
 
   // 두 개를 등록하면 더 권하지 않는다.
   await button(page, '로그아웃').click();
-  await expect(stages(page)).toHaveCount(0);
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 로그인할 차례, iaser 서버: 로그인하면 이어집니다');
   await signIn(page);
   await enterCode(page);
   await expect(title(page, '연결 상태')).toBeVisible();
-  // 로그아웃한 브라우저는 남기되 끝난 것으로 표시하고 대수에 넣지 않는다.
-  await expect(page.getByText('로그인 끝남')).not.toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '로그인한 기기 2대' })).toBeVisible();
+  // 로그아웃한 브라우저는 남기되 끝난 것으로 표시하고 이어진 기기로 세지 않는다.
+  await expect(wall(page)).toHaveAccessibleName(/, 다른 브라우저 2대: 로그인 끝남$/);
+  await expect(table(page).getByRole('listitem').filter({ hasText: '로그인 끝남' })).toHaveCount(2);
+  await expect(table(page).getByRole('listitem').filter({ hasNotText: '로그인 끝남' })).toHaveCount(2);
 });
 
 test('예비 앱을 신뢰하게 하지 못하면 마친 것처럼 보이지 않고 다시 시도할 수 있다', async ({ page, server }) => {
@@ -173,7 +186,7 @@ test('예비 앱을 신뢰하게 하지 못하면 마친 것처럼 보이지 않
   await button(page, '예비 인증 앱 등록').click();
   await expect(title(page, '예비 인증 앱 등록')).toBeVisible();
   await enterCode(page);
-  await expect(title(page, '예비 인증 앱 등록을 마치지 않았습니다')).toBeFocused();
+  await expect(title(page, '이 인증 앱을 직접 추가했나요?')).toBeFocused();
   await button(page, '예비 인증 앱 등록 마치기').click();
   await expect(page.getByRole('alert')).toContainText('등록을 마치지 못했습니다.');
   server.trustFails = false;
@@ -197,7 +210,7 @@ test('신뢰하지 않는 인증 앱으로는 기기를 등록할 수 없고 첫
   await button(page, '첫 인증 앱 사용').click();
   await enterCode(page);
   // 신뢰하지 않는 앱을 숨기지 않는다.
-  await expect(title(page, '예비 인증 앱 등록을 마치지 않았습니다')).toBeVisible();
+  await expect(title(page, '이 인증 앱을 직접 추가했나요?')).toBeVisible();
   await button(page, '건너뛰고 연결 상태 보기').click();
   await expect(title(page, '연결 상태')).toBeVisible();
   expect(server.trusted).toHaveLength(1);
@@ -213,6 +226,7 @@ test('신뢰하지 않는 인증 앱이 여럿이면 고른 하나만 승인한�
   await enterCode(page);
   const finish = button(page, '예비 인증 앱 등록 마치기');
   await expect(finish).toHaveCount(2);
+  await expect(wall(page)).toHaveAccessibleName(/다른 인증 앱 2개: 등록을 마치지 않음$/);
   await finish.first().click();
   await expect(finish).toHaveCount(1);
   expect(server.trusted.map(({ factor }) => factor)).not.toContain(planted.id);
@@ -221,7 +235,7 @@ test('신뢰하지 않는 인증 앱이 여럿이면 고른 하나만 승인한�
   expect(server.trusted).toHaveLength(2);
 });
 
-test('등록한 기기가 있으면 연결 상태의 상태 열이 줄마다 같은 자리에 있다', async ({ page, server }) => {
+test('등록한 기기가 있으면 연결 상태의 시각 열이 줄마다 같은 자리에 있다', async ({ page, server }) => {
   server.addTwoApps();
   server.addDevice('mac', '작업용 Mac');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -229,7 +243,8 @@ test('등록한 기기가 있으면 연결 상태의 상태 열이 줄마다 같
   await signIn(page);
   await enterCode(page);
   await expect(title(page, '연결 상태')).toBeVisible();
-  const lefts = await page.locator('.chain .state').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
+  const lefts = await table(page).locator('li > :nth-child(3)').evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().left)));
+  expect(lefts).toHaveLength(2);
   expect(new Set(lefts).size).toBe(1);
 });
 
@@ -269,7 +284,6 @@ test('확인하지 않은 등록이 남아 있거나 QR 코드의 유효 시간�
 test('Mac 등록 코드: 형식이 다르면 보내지 않고, 틀리거나 여러 번 틀리면 알린다', async ({ page, server }) => {
   await enter(page, server);
   await button(page, 'Mac 등록').click();
-  await expect(stages(page)).toHaveCount(0);
   const input = page.getByLabel('Mac 등록 코드');
   await input.fill('HV4K');
   await button(page, '코드 확인').click();
@@ -303,25 +317,28 @@ test('Mac을 원격 해제하면 서버 목록으로 결과를 확인하고, 취
   const mac = await enter(page, server);
   const open = button(page, '작업용 Mac 원격 해제');
   await open.click();
-  await expect(page.getByRole('heading', { level: 2, name: '작업용 Mac 원격 해제' })).toBeFocused();
+  await expect(title(page, '작업용 Mac을 해제할까요?')).toBeFocused();
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 그대로, iaser 서버: 이 Mac의 로그인을 끝냄, 작업용 Mac: 해제할 기기');
   await button(page, '취소').click();
   await expect(open).toBeFocused();
   expect(mac.revoked_at).toBeNull();
 
   await open.click();
   await button(page, '원격 해제').click();
-  await expect(page.getByRole('heading', { level: 2, name: '작업용 Mac을(를) 해제했습니다' })).toBeFocused();
+  await expect(title(page, '작업용 Mac을 해제했습니다')).toBeFocused();
   expect(mac.revoked_at).not.toBeNull();
-  await expect(page.getByRole('list', { name: '연결 사슬' })).not.toContainText('작업용 Mac');
+  await expect(wall(page)).toHaveAccessibleName(/작업용 Mac: 해제됨$/);
   await button(page, '닫기').click();
   await expect(title(page, '연결 상태')).toBeFocused();
+  await expect(table(page)).not.toContainText('작업용 Mac');
+  await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 연결됨');
 });
 
 test('다른 기기에서 이 브라우저를 해제하면 로그인으로 돌아가 이유를 알린다', async ({ page, server }) => {
   await enter(page, server);
   server.revoke(server.devices.find((device) => device.kind === 'browser')!);
   await expect(page.getByText('서버가 이 기기의 로그인을 끝냈습니다.')).toBeVisible({ timeout: 10_000 });
-  await expect(stages(page)).toHaveCount(0);
+  await expect(wall(page)).not.toHaveAccessibleName(/Mac/);
   expect(await page.evaluate(() => localStorage.getItem('iaser.auth'))).toBeNull();
 });
 
@@ -352,8 +369,9 @@ test('끊기면 입력과 로그인을 지우지 않고 알리며, 돌아오면 
   await enter(page, server);
 
   server.down = true;
-  const chain = page.getByRole('list', { name: '연결 사슬' });
-  await expect(chain).toContainText('연결 끊김', { timeout: 10_000 });
+  await expect(wall(page)).toHaveAccessibleName(/iaser 서버: 연결 끊김, 작업용 Mac: 지금 확인할 수 없음/, { timeout: 10_000 });
+  await expect(title(page, '서버와 연결이 끊겼습니다')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('인터넷 연결을 확인하세요.');
   await expect(page.getByText('마지막 확인')).toBeVisible();
   await button(page, '작업용 Mac 원격 해제').click();
   await button(page, '원격 해제').click();
@@ -364,33 +382,34 @@ test('끊기면 입력과 로그인을 지우지 않고 알리며, 돌아오면 
   server.down = false;
   await button(page, '다시 시도').click();
   await expect(title(page, '연결 상태')).toBeVisible();
-  await expect(chain).toContainText('연결됨');
+  await expect(wall(page)).toHaveAccessibleName(/iaser 서버: 연결됨/);
 });
 
 test('기기 목록의 답이 주기보다 늦어도 해제를 반영하고, 해제 뒤에는 해제 전의 답을 결과로 쓰지 않는다', async ({ page, server }) => {
   test.setTimeout(60_000);
   await enter(page, server);
   const other = server.addDevice('mac', '서재 Mac');
-  const chain = page.getByRole('list', { name: '연결 사슬' });
-  await expect(chain).toContainText('서재 Mac', { timeout: 10_000 });
+  await expect(table(page)).toContainText('서재 Mac', { timeout: 10_000 });
   server.listDelay = 6_000;
   server.revoke(other);
-  await expect(chain).not.toContainText('서재 Mac', { timeout: 20_000 });
+  await expect(table(page)).not.toContainText('서재 Mac', { timeout: 20_000 });
 
   await button(page, '작업용 Mac 원격 해제').click();
   await button(page, '원격 해제').click();
-  await expect(page.getByRole('heading', { level: 2, name: '작업용 Mac을(를) 해제했습니다' })).toBeVisible({ timeout: 10_000 });
+  await expect(title(page, '작업용 Mac을 해제했습니다')).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(7_000);
-  await expect(chain).not.toContainText('작업용 Mac');
+  await expect(title(page, '작업용 Mac을 해제했습니다')).toBeVisible();
+  await button(page, '닫기').click();
+  await expect(table(page)).not.toContainText('작업용 Mac');
 });
 
 test('서버가 답하지 않으면 연결됨으로 남지 않는다', async ({ page, server }) => {
   test.setTimeout(60_000);
   await enter(page, server);
   server.listSilent = true;
-  await expect(page.getByRole('list', { name: '연결 사슬' })).toContainText('연결 끊김', { timeout: 25_000 });
+  await expect(wall(page)).toHaveAccessibleName(/연결 끊김/, { timeout: 25_000 });
   server.listSilent = false;
-  await expect(page.getByRole('list', { name: '연결 사슬' })).not.toContainText('연결 끊김', { timeout: 10_000 });
+  await expect(wall(page)).not.toHaveAccessibleName(/연결 끊김/, { timeout: 10_000 });
 });
 
 test('다른 탭에서 로그아웃하면 이유를 알리고, 다시 로그인하면 새 기기를 이 브라우저로 표시한다', async ({ page, context, server }) => {
@@ -468,6 +487,22 @@ test('승인의 답을 잃고 다시 눌러도 틀린 코드라고 하지 않는
   await expect(page.getByRole('alert')).toContainText('앞서 보낸 승인이 처리됐을 수 있습니다.');
 });
 
+test('이 기기의 시계가 틀리면 코드의 남은 시간을 지어내거나 지났다고 하지 않는다', async ({ page, server }) => {
+  await page.addInitScript(() => {
+    const now = Date.now;
+    Date.now = () => now() + 7_200_000;
+  });
+  await enter(page, server);
+  await button(page, 'Mac 등록').click();
+  await page.getByLabel('Mac 등록 코드').fill(PAIRING);
+  await page.keyboard.press('Enter');
+  await page.getByLabel('기기 이름').fill('서재 Mac');
+  await page.keyboard.press('Enter');
+  await expect(title(page, '이제 Mac에서 로그인하세요')).toBeVisible();
+  await expect(page.getByText('이 코드를 쓸 수 있는 시간')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('인증 앱이 셋이면 전환 링크가 말한 앱으로 간다', async ({ page, server }) => {
   server.addTwoApps();
   server.addFactor('verified', '셋째 앱');
@@ -501,6 +536,30 @@ test('다른 탭이 등록을 새로 시작해도 방금 확인한 인증 앱을
   expect(server.verifiedDeleted).toBe(0);
 });
 
+test('다른 탭이 인증 앱 작업을 끝내지 않으면 30초 뒤에 멈추고 할 일을 알린다', async ({ page, context, server }) => {
+  test.setTimeout(60_000);
+  const stuck = await context.newPage();
+  await stuck.goto('/');
+  await stuck.evaluate(() => void navigator.locks.request('iaser.factors', () => new Promise(() => {})));
+  await page.goto('/');
+  await signIn(page);
+  await expect(page.getByRole('heading', { level: 1, name: '상태를 확인하지 못했습니다' })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByText('탭을 닫고 다시 시도하세요.')).toBeVisible();
+  expect(server.factors).toEqual([]);
+  await stuck.close();
+  await button(page, '다시 시도').click();
+  await expect(title(page, '인증 앱 등록')).toBeVisible();
+});
+
+test('저장된 로그인이 깨져 있으면 없는 것으로 보고 다시 로그인할 수 있다', async ({ page, server }) => {
+  server.addFactor('verified');
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('iaser.auth', '{"access_token":'));
+  await page.reload();
+  await signIn(page);
+  await expect(title(page, '인증 앱 코드')).toBeVisible();
+});
+
 test('서버의 답을 기다리는 단추는 진행 중임을 알린다', async ({ page, server }) => {
   server.addFactor('verified');
   server.addDevice('mac', '작업용 Mac');
@@ -515,7 +574,7 @@ test('서버의 답을 기다리는 단추는 진행 중임을 알린다', async
 });
 
 test.describe('QR 코드', () => {
-  // 실제 QR 코드는 모듈이 더 많아 한 모듈이 정수 픽셀로 떨어지지 않는다. 배율로 같은 조건(7.5px)을 만든다.
+  // 실제 QR 코드는 모듈이 더 많아 한 모듈이 정수 픽셀로 떨어지지 않는다. 배율로 같은 조건(8.8px)을 만든다.
   test.use({ deviceScaleFactor: 1.5 });
 
   test('서버가 주는 작은 QR 코드도 모듈 사이에 틈이 없다', async ({ page, server }) => {
@@ -580,6 +639,29 @@ test('긴 이름과 좁은 창에서도 화면이 옆으로 넘치지 않는다'
   await button(page, '취소').click();
   await button(page, 'Mac 등록').click();
   expect(await width()).toBe(320);
+});
+
+test('화소 글자는 등록 코드에 쓰는 글자를 빠짐없이 서로 다르게 그린다', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261222000000_devices_projects.sql', import.meta.url), 'utf8');
+  const alphabet = /c_alphabet constant text := '(\w+)'/.exec(sql)![1]!;
+  expect(Object.keys(FONT).sort()).toEqual([...alphabet].sort());
+  expect(new Set(Object.values(FONT)).size).toBe(alphabet.length);
+  for (const glyph of Object.values(FONT)) expect(glyph).toMatch(/^([01][0-9a-f]\/){6}[01][0-9a-f]$/);
+});
+
+test('화소 벽은 창 크기와 화면 배율에 맞춰 다시 그리고, 움직임 줄이기에서는 처음부터 켜져 있다', async ({ page, server }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await enter(page, server);
+  // 이 브라우저와 서버 사이에는 둘을 잇는 선만 있다. 켜진 화소는 글자색(#EFECE2)이다.
+  const wire = () => wall(page).evaluate((canvas: HTMLCanvasElement) => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d')!.getImageData(width * 0.34, height * 0.47, width * 0.05, height * 0.04);
+    return { ratio: Math.round((width / canvas.clientWidth) * 10) / 10, lit: data.some((red, i) => i % 4 === 0 && red === 239) };
+  });
+  for (const width of [1280, 1440, 900, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(wire).toEqual({ ratio: 2, lit: true });
+  }
 });
 
 test('서비스 워커가 있어도 API 응답을 저장하지 않는다', async ({ browser }) => {

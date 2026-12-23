@@ -12,10 +12,10 @@ test('첫 화면에 로고와 안내가 보이고 외부 요청이 없다', asyn
 
   await page.goto('/');
   await expect(page).toHaveTitle('iaser');
-  await expect(page.getByRole('img', { name: 'iaser' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'iaser', exact: true })).toBeVisible();
   await expect(heading(page)).toBeVisible();
-  // 처음 연결의 넷째 단계는 C01에서 만든다. 그 전에는 할 수 있는 일처럼 보이면 안 된다.
-  await expect(page.getByRole('listitem').filter({ hasText: '계정 연결' })).toContainText('지원 전');
+  // 계정 연결은 C01에서 만든다. 그 전에는 할 수 있는 일처럼 보이면 안 된다.
+  await expect(page.getByText('계정 연결')).toHaveCount(0);
 
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
@@ -29,7 +29,7 @@ test('첫 화면에 로고와 안내가 보이고 외부 요청이 없다', asyn
   expect(errors).toEqual([]);
 });
 
-test('어두운 테마가 기본이고 라이트를 고르면 바탕과 로고 색이 바뀐다', async ({ page }) => {
+test('어두운 테마가 기본이고 라이트를 고르면 조작대의 색이 바뀌고 화소 벽은 어두운 채로 남는다', async ({ page }) => {
   // 운영체제 테마는 따르지 않는다.
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
@@ -39,7 +39,10 @@ test('어두운 테마가 기본이고 라이트를 고르면 바탕과 로고 �
 
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(239, 236, 226)');
-  await expect(accent).toHaveCSS('fill', 'rgb(31, 32, 28)');
+  await expect(heading(page)).toHaveCSS('color', 'rgb(31, 32, 28)');
+  // 벽은 라이트에서도 어두운 계기다. 로고도 어두운 바탕의 색을 쓴다.
+  await expect(page.getByRole('banner')).toHaveCSS('background-color', 'rgb(20, 21, 17)');
+  await expect(accent).toHaveCSS('fill', 'rgb(220, 224, 74)');
 });
 
 test('manifest가 유효하고 아이콘 크기가 적힌 값과 같다', async ({ page }) => {
