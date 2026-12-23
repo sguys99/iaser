@@ -737,6 +737,13 @@ for (const [width, height] of [[844, 390], [667, 375]] as const) {
   });
 }
 
+test('세로로 든 작은 휴대폰에서는 주소창이 보여 창이 낮아져도 벽의 그림을 접지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto('/');
+  await expect(title(page, 'iaser에 로그인')).toBeVisible();
+  expect((await page.getByRole('banner').boundingBox())!.height).toBe(280);
+});
+
 test('휴대폰 벽도 등록한 Mac의 접속 여부를 모른다고 말한다', async ({ page, server }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await enter(page, server);
