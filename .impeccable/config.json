@@ -290,6 +290,33 @@
         ],
         "createdAt": "2026-12-22T06:04:06.786Z",
         "reason": "DESIGN.md 금지 목록 예외 1: 공통 ui.css의 결정 단추(.btn-go) 규칙이며 이 시안은 쓰지 않음"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-v4/A.html"
+        ],
+        "createdAt": "2026-12-23T03:30:56.452Z",
+        "reason": "오케스트레이터 판정 2026-12-23: 공통 ui.css의 .btn-go 규칙 때문. 이 시안은 그 단추를 쓰지 않는다"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-v4/B.html"
+        ],
+        "createdAt": "2026-12-23T03:30:56.465Z",
+        "reason": "오케스트레이터 판정 2026-12-23: 공통 ui.css의 .btn-go 규칙 때문. 이 시안은 그 단추를 쓰지 않는다"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "design/options/S01-v4/C.html"
+        ],
+        "createdAt": "2026-12-23T03:30:56.477Z",
+        "reason": "오케스트레이터 판정 2026-12-23: 공통 ui.css의 .btn-go 규칙 때문. 이 시안은 그 단추를 쓰지 않는다"
       }
     ]
   }
