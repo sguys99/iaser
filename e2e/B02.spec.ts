@@ -737,6 +737,25 @@ for (const [width, height] of [[844, 390], [667, 375]] as const) {
   });
 }
 
+test('Mac 등록을 미루면 새로 고치거나 다시 로그인해도 바로 연결 상태가 나온다', async ({ page, server }) => {
+  server.addTwoApps();
+  await page.goto('/');
+  await signIn(page);
+  await enterCode(page);
+  await expect(title(page, 'Mac에 표시된 코드 입력')).toBeVisible();
+  await page.reload();
+  await expect(title(page, 'Mac에 표시된 코드 입력')).toBeVisible();
+  await button(page, '나중에 등록').click();
+  await expect(title(page, '연결 상태')).toBeVisible();
+  await page.reload();
+  await expect(title(page, '연결 상태')).toBeVisible();
+  await expect(button(page, 'Mac 등록')).toBeVisible();
+  await button(page, '로그아웃').click();
+  await signIn(page);
+  await enterCode(page);
+  await expect(title(page, '연결 상태')).toBeVisible();
+});
+
 test('세로로 든 작은 휴대폰에서는 주소창이 보여 창이 낮아져도 벽의 그림을 접지 않는다', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 553 });
   await page.goto('/');

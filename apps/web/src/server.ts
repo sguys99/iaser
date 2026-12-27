@@ -103,8 +103,9 @@ let sessionId = '';
 /** 로그인한 적이 있는지. 저장된 세션이 사라졌을 때 처음 방문과 만료를 구분한다. */
 let hadSession = localStorage.getItem(SESSION_KEY) !== null;
 
-/** 로그인 전에 벽에 Mac을 그릴지 정하는 표시용 기록. 권한 판단에는 쓰지 않는다. */
+/** 처음 연결을 마쳤는지 이 브라우저에 남기는 표시용 기록. Mac 등록을 미룬 것도 마친 것으로 본다. 권한 판단에는 쓰지 않는다. */
 export const setup = () => localStorage.getItem(SETUP_KEY);
+export const endSetup = () => localStorage.setItem(SETUP_KEY, 'done');
 
 /** 다른 탭이 로그아웃하고 다시 로그인하면 sessionId가 옛 것일 수 있어 살아 있는지도 본다. */
 export const isSelf = (device: Device) => device.session_id === sessionId && device.live;
@@ -152,7 +153,7 @@ export async function nextStep(justVerified = false): Promise<Step> {
     // 예비 인증 앱을 확인하면 세션의 인증 앱이 바뀌어 등록이 거부된다. 그래서 권유보다 등록이 먼저다.
     const devices = await register();
     if (!devices) return code(true);
-    const first = !devices.some((device) => device.kind === 'mac');
+    const first = setup() !== 'done' && !devices.some((device) => device.kind === 'mac');
     localStorage.setItem(SETUP_KEY, first ? 'started' : 'done');
     if (justVerified) {
       const trusted: string[] = unwrap(await client.rpc('trusted_factors'));

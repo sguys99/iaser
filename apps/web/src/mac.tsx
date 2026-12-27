@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { group, selfPlace, serverPlace, useDevices } from './devices.tsx';
-import { active, approvePairing, checkPairing, type Device } from './server.ts';
+import { active, approvePairing, checkPairing, endSetup, type Device } from './server.ts';
 import { Button, ErrorLine, focusOnMount, Mark, messageOf, onSubmit, Submit, useAction, type Go } from './ui.tsx';
 import { Frame, type Place } from './wall.tsx';
 
@@ -22,7 +22,10 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
   const message = problem || (action.error && messageOf(action.error));
 
   const added = active(devices, 'mac').find((mac) => initial.every(({ id }) => id !== mac.id));
-  const home = async () => ({ name: 'devices', devices }) as const;
+  const home = async () => {
+    endSetup();
+    return { name: 'devices', devices } as const;
+  };
   const enter = (next: typeof stage, reason = '') => {
     setStage(next);
     setProblem(reason);
