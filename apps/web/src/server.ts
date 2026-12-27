@@ -103,7 +103,10 @@ let sessionId = '';
 /** 로그인한 적이 있는지. 저장된 세션이 사라졌을 때 처음 방문과 만료를 구분한다. */
 let hadSession = localStorage.getItem(SESSION_KEY) !== null;
 
-/** 처음 연결을 마쳤는지 이 브라우저에 남기는 표시용 기록. Mac 등록을 미룬 것도 마친 것으로 본다. 권한 판단에는 쓰지 않는다. */
+/**
+ * 처음 연결을 마쳤는지 이 브라우저에 남기는 표시용 기록. Mac 등록을 미룬 것도 마친 것으로 본다. 권한 판단에는 쓰지 않는다.
+ * shortcut: 계정별로 나누지 않는다. 한 브라우저를 여러 사람이 쓰게 되면 키에 사용자 ID를 붙인다.
+ */
 export const setup = () => localStorage.getItem(SETUP_KEY);
 export const endSetup = () => localStorage.setItem(SETUP_KEY, 'done');
 
@@ -124,7 +127,7 @@ function browserName(): string {
   return `${os}의 ${(find(['Edg', 'Firefox', 'Chrome', 'Safari']) ?? '브라우저').replace('Edg', 'Edge')}`;
 }
 
-/** 지금 해야 할 단계를 서버의 답만으로 정한다. */
+/** 지금 해야 할 단계를 정한다. 로그인, 인증 앱, 기기 등록은 서버의 답만으로 정하고 Mac 등록 안내만 이 브라우저의 기록도 본다. */
 export async function nextStep(justVerified = false): Promise<Step> {
   // 세션의 주인을 알기 전에 실패하면 앞 계정의 이메일이 남아 보인다. 다른 탭이 계정을 바꿨을 수도 있다.
   email = '';
