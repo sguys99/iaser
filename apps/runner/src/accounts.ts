@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { chmod, link, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AccountStatus, Provider } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
@@ -24,7 +24,7 @@ type Login = { subject: Subject } | { status: 'signed_out' | 'not_subscription' 
 export type LocalStatus = Exclude<AccountStatus, 'unchecked'> | 'released';
 
 const CLIENT_TIMEOUT_MS = 30_000;
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** 다른 곳을 가리키는 링크, 다른 사용자의 폴더, 다른 사용자가 바꿀 수 있던 폴더면 던진다. */
 async function checkDir(path: string): Promise<void> {
@@ -128,9 +128,12 @@ export async function listAccounts(root: string): Promise<(Account & { released:
 
 export const isReleased = async (root: string, id: string) => exists(join(await accountDir(root, id), 'released'));
 
-/** pnpm이 스크립트를 돌릴 때 앞에 붙인 폴더를 뺀다. 의존성이 넣은 같은 이름의 프로그램이 공식 클라이언트 대신 뜰 수 있다. */
+/**
+ * pnpm이 스크립트를 돌릴 때 앞에 붙인 폴더를 뺀다. 의존성이 넣은 같은 이름의 프로그램이 공식 클라이언트 대신 뜰 수 있다.
+ * 상대 경로도 뺀다. 작업 사본에서 띄우면 사본에 든 프로그램을 찾는다.
+ */
 export const clientPath = (path = '') =>
-  path.split(delimiter).filter((dir) => !dir.split('/').some((name) => name === 'node_modules' || name === 'node-gyp-bin')).join(delimiter);
+  path.split(delimiter).filter((dir) => isAbsolute(dir) && !dir.split('/').some((name) => name === 'node_modules' || name === 'node-gyp-bin')).join(delimiter);
 
 /**
  * 공식 클라이언트에 넘기는 환경 변수의 전부. 부모의 값은 아래 이름만 물려준다. ANTHROPIC_API_KEY, OPENAI_API_KEY, CODEX_HOME처럼
@@ -195,6 +198,21 @@ function ask({ home, env }: Client, file: string, args: string[], input = '', on
   });
 }
 
+/** App Server가 account/read로 답한 로그인. */
+export function readCodexAccount(result: Record<string, unknown>): Login {
+  const account = result.account as Record<string, unknown> | null | undefined;
+  if (account === undefined) return { status: 'unconfirmed' };
+  // 다른 모델 제공자로 설정돼 있으면 로그인이 없어도 실행되므로 구독이 아니다.
+  if (result.requiresOpenaiAuth !== true) return { status: 'not_subscription' };
+  if (account === null) return { status: 'signed_out' };
+  if (account.type !== 'chatgpt') return { status: 'not_subscription' };
+  const email = text(account.email);
+  const routing = result.workspaceRouting as { chatgptAccountId?: unknown } | null | undefined;
+  const workspace = text(routing?.chatgptAccountId);
+  // 작업 공간을 고르지 않은 로그인은 null로 온다. 어느 조직으로 실행될지 알 수 없다.
+  return email && workspace ? { subject: { email, user: text(result.userId), workspace } } : { status: 'unconfirmed' };
+}
+
 /** App Server의 account/read. https://learn.chatgpt.com/docs/app-server */
 async function codexLogin(run: Client): Promise<Login> {
   type Message = { id?: number; error?: unknown; result?: Record<string, unknown> };
@@ -214,17 +232,7 @@ async function codexLogin(run: Client): Promise<Login> {
     const { result } = message;
     if (!result) return { status: 'unconfirmed' };
     if (message.id === 1) return result.codexHome === run.home ? undefined : { status: 'unconfirmed' };
-    const account = result.account as Record<string, unknown> | null | undefined;
-    if (account === undefined) return { status: 'unconfirmed' };
-    // 다른 모델 제공자로 설정돼 있으면 로그인이 없어도 실행되므로 구독이 아니다.
-    if (result.requiresOpenaiAuth !== true) return { status: 'not_subscription' };
-    if (account === null) return { status: 'signed_out' };
-    if (account.type !== 'chatgpt') return { status: 'not_subscription' };
-    const email = text(account.email);
-    const routing = result.workspaceRouting as { chatgptAccountId?: unknown } | null | undefined;
-    const workspace = text(routing?.chatgptAccountId);
-    // 작업 공간을 고르지 않은 로그인은 null로 온다. 어느 조직으로 실행될지 알 수 없다.
-    return email && workspace ? { subject: { email, user: text(result.userId), workspace } } : { status: 'unconfirmed' };
+    return readCodexAccount(result);
   };
   let login: Login | undefined;
   await ask(run, 'codex', ['app-server'], messages.map((message) => `${JSON.stringify(message)}\n`).join(''), (line) => {
@@ -279,10 +287,10 @@ async function pinnedSubject(root: string, id: string): Promise<Subject | null |
   return email && workspace ? { email, user, workspace } : null;
 }
 
-async function checkClient(root: string, run: Client): Promise<LocalStatus> {
+async function checkClient(root: string, run: Client, read = () => readLogin(run)): Promise<LocalStatus> {
   const { id } = run.account;
   const pinned = await pinnedSubject(root, id);
-  const login = pinned ? await readLogin(run) : { status: pinned === null ? 'unconfirmed' as const : 'signed_out' as const };
+  const login = pinned ? await read() : { status: pinned === null ? 'unconfirmed' as const : 'signed_out' as const };
   // 확인하는 사이에 해제했을 수 있어 마지막에 본다.
   if (await isReleased(root, id)) return 'released';
   return 'subject' in login ? compare(pinned!, login.subject) : login.status;
@@ -301,8 +309,14 @@ export async function checkAccount(root: string, id: string, parent = process.en
  */
 export async function openAccount(root: string, id: string, parent = process.env): Promise<Client> {
   const run = await client(root, id, parent);
-  const status = await checkClient(root, run);
-  if (status === 'connected') return run;
+  await confirmLogin(root, run);
+  return run;
+}
+
+/** 고정한 주체와 다르면 규격의 오류 코드로 던진다. read를 주면 이미 띄운 클라이언트의 답으로 대조한다. */
+export async function confirmLogin(root: string, run: Client, read?: () => Promise<Login>): Promise<void> {
+  const status = await checkClient(root, run, read);
+  if (status === 'connected') return;
   throw new Error(status === 'released' ? 'ACCESS_DENIED' : status === 'signed_out' ? 'AUTH_EXPIRED' : 'ACCOUNT_MISMATCH');
 }
 

@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { MARKER, watchProcesses } from './processes.ts';
+import { sandboxPrefix, type Scope } from './scope.ts';
 import { workspaceVersion } from './version.ts';
 
 /** 프로젝트에 등록한 필수 검사. 셸을 거치지 않도록 인수 배열로 둔다. */
@@ -14,14 +17,29 @@ export type CheckRun = {
 };
 
 // shortcut: 실행 시간 제한이 없어 멈춘 검사를 계속 기다린다. R03에서 작업 시간 한도를 정하면 넣는다.
-function run([file, ...args]: CheckSet[number], cwd: string, env: NodeJS.ProcessEnv) {
+async function run(command: readonly string[], cwd: string, env: NodeJS.ProcessEnv, dirs: string[]) {
+  const mark = randomUUID();
+  const processes = await watchProcesses(mark, dirs);
   return new Promise<{ exitCode: number | null; output: string }>((resolve, reject) => {
-    const child = spawn(file, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const [file, ...args] = command;
+    const child = spawn(file!, args, { cwd, env: { ...env, [MARKER]: mark }, stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks: Buffer[] = [];
+    let stopped: Promise<boolean> | undefined;
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.on('error', reject);
-    child.on('close', (exitCode) => resolve({ exitCode, output: Buffer.concat(chunks).toString() }));
+    // 뒤에 남은 자식이 출력을 쥐고 있으면 close가 오지 않는다.
+    child.on('exit', () => {
+      stopped = processes.stop();
+      stopped.then((all) => {
+        if (!all) reject(new Error('RESULT_UNKNOWN'));
+      }, reject);
+    });
+    child.on('close', (exitCode) => {
+      stopped?.then((all) => {
+        if (all) resolve({ exitCode, output: Buffer.concat(chunks).toString() });
+      }, reject);
+    });
   });
 }
 
@@ -35,13 +53,17 @@ export async function runChecks(options: {
   checks: CheckSet;
   /** 부르는 쪽이 허용한 환경 변수만 전달한다. */
   env: NodeJS.ProcessEnv;
+  /** 검사를 가둘 범위. 모델이 고친 코드를 돌릴 때는 반드시 준다. null은 이 저장소의 예제처럼 믿는 코드에만 쓴다. */
+  scope: Scope | null;
 }): Promise<{ version: string; checks: CheckRun[] }> {
-  const { workspace, base, checks, env } = options;
+  const { workspace, base, checks, env, scope } = options;
   if (checks.length === 0) throw new Error('CHECK_MISSING');
+  const prefix = scope ? await sandboxPrefix(scope) : [];
+  const dirs = scope ? [scope.workspace, scope.temp] : [];
   const version = await workspaceVersion(workspace, base);
   const records: CheckRun[] = [];
   for (const check of checks) {
-    const result = await run(check, workspace, env);
+    const result = await run([...prefix, ...check], workspace, env, dirs);
     if ((await workspaceVersion(workspace, base)) !== version) throw new Error('VERSION_CHANGED');
     records.push({ command: check.join(' '), version, ...result });
   }

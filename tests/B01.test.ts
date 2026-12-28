@@ -247,7 +247,7 @@ describe('중복 메시지 예제', () => {
     const versions: string[] = [];
     for (const provider of PROVIDERS) {
       const { workspace, base } = await copy();
-      const check = () => runChecks({ workspace, base, checks: EXAMPLE_CHECKS, env: guard.env });
+      const check = () => runChecks({ workspace, base, checks: EXAMPLE_CHECKS, env: guard.env, scope: null });
       // 예제를 고치면 이 값도 바꾼다. 다른 기기에서도 같아야 한다.
       expect(base).toBe('a724c0987b44527292e085b922996361d5202c6d');
 
@@ -633,6 +633,7 @@ describe('중복 메시지 예제', () => {
         workspace,
         base,
         env: guard.env,
+        scope: null,
         checks: [
           ['node', '-e', "process.kill(process.pid, 'SIGKILL')"],
           ['node', '-e', 'process.exit(process.env.IASER_TEST_LEAK ? 1 : 0)'],
@@ -646,7 +647,7 @@ describe('중복 메시지 예제', () => {
 
   test('빈 검사 목록과 검사 중 바뀐 사본은 결과로 인정하지 않는다', async () => {
     const { workspace, base } = await copy();
-    const options = { workspace, base, env: guard.env };
+    const options = { workspace, base, env: guard.env, scope: null };
     await expect(runChecks({ ...options, checks: [] })).rejects.toThrow('CHECK_MISSING');
     const write = "require('fs').writeFileSync('생성됨.txt', '')";
     await expect(runChecks({ ...options, checks: [['node', '-e', write]] })).rejects.toThrow(

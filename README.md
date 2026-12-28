@@ -1,6 +1,6 @@
 # iaser(이어서)
 
-여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04)과 계정 등록(C01)까지 있고 작업을 실행하지는 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
+여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04), 계정 등록(C01), 쓰기 단계의 커넥터(C02)까지 있고 서버의 지시를 받아 실행하지는 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
 
 ## 설치
 
@@ -37,6 +37,7 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/C01.test.ts` | 계정 분리와 로그인 주체 대조 시험. 가짜 공식 클라이언트를 쓴다 |
 | `pnpm exec vitest run tests/C01.runner.test.ts` | 상주 실행기의 단일 실행, 서버 장애와 복구, 종료, LaunchAgent 재설치 시험. 가짜 서버와 가짜 `launchctl`을 쓴다 |
 | `pnpm exec vitest run tests/C01.db.test.ts` | 계정 상태·정지·해제와 상주 실행기 시험. 이 기기에서는 건너뛴다 |
+| `pnpm exec vitest run tests/C02.test.ts` | 쓰기 단계의 전송 한 번, 취소, 완료 판정과 격리 시험. 설치된 실제 `codex`·`claude`를 임시 설정 폴더와 모의 API로 돌리며 구독을 쓰지 않는다. macOS가 아니거나 프로그램이 없으면 격리 시험은 건너뛴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
@@ -156,6 +157,12 @@ update public.devices set revoked_at = now() where user_id = '사용자 ID' and 
 delete from private.trusted_factors where user_id = '사용자 ID';
 commit;
 ```
+
+## 작업할 저장소의 조건
+
+- 하위 모듈이 든 저장소는 아직 실행하지 않는다. 버전을 만들지 못해 멈춘다.
+- Git LFS 파일은 저장소에 적힌 포인터와 실제 내용이 달라 항상 바뀐 파일로 센다. 접수한 버전에도 같이 들어가므로 실행은 되지만 변경 파일 수가 실제보다 많다.
+- 경로에 `*`, `?`, 괄호, `!`, `\`, 큰따옴표가 있으면 격리 규칙이 어긋날 수 있어 실행하지 않는다.
 
 ## 폴더 경계
 

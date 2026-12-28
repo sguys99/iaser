@@ -91,11 +91,16 @@ const blobHash = (data: Buffer, like: string) =>
  * 종류는 A·M·D이고 삭제의 모드는 000000, 내용 해시는 빈 문자열이다.
  * 줄 끝 변환이나 필터 없이 파일의 바이트를 기준 커밋과 대조하고, 기준 커밋의 .gitignore만 따른다.
  * shortcut: 기준 커밋이 무시하는 파일과 최상위 `.git` 안의 내용은 보지 않으며, Git 객체 자체를 위조하면 알아채지 못한다. 신뢰하지
- * 않는 코드를 돌리는 C02·C03의 OS 격리에서 `.git` 쓰기를 막아야 한다.
+ * 않는 코드를 돌릴 때는 scope.ts의 격리가 `.git` 쓰기를 막는다.
  * shortcut: 추적 중인 .gitignore가 든 무시된 폴더나 `*`가 든 이름은 Git이 무시로 답하지 않을 때가 있다. 버전에 더 넣거나 멈출 뿐 숨기지는 않는다.
  * shortcut: 부를 때마다 추적 파일을 모두 읽는다. 큰 저장소에서 검사 앞뒤가 느려지면 R03에서 캐시를 검토한다.
  */
-export async function workspaceVersion(workspace: string, base: string): Promise<string> {
+export const workspaceVersion = async (workspace: string, base: string) => (await readWorkspace(workspace, base)).version;
+
+export type Change = { path: string; kind: 'A' | 'M' | 'D'; mode: string; sha256: string };
+
+/** 작업 사본의 버전과, 같은 때에 읽은 변경 목록. */
+export async function readWorkspace(workspace: string, base: string): Promise<{ version: string; changes: Change[] }> {
   const root = await realpath(workspace);
   const temp = await mkdtemp(join(tmpdir(), 'iaser-index-'));
   try {
@@ -149,7 +154,7 @@ export async function workspaceVersion(workspace: string, base: string): Promise
         return { mode: mode!, type: type!, hash: hash!, path: path! };
       });
     if (tracked.some(({ type }) => type !== 'blob')) {
-      throw new Error('하위 저장소가 있으면 버전으로 식별할 수 없다.');
+      throw new Error('하위 저장소(하위 모듈)가 든 저장소는 아직 지원하지 않는다. 버전으로 식별할 수 없다.');
     }
 
     // Git은 .gitignore가 작업 폴더에 없고 색인에 skip-worktree로 있으면 색인의 내용을 읽는다.
@@ -187,12 +192,12 @@ export async function workspaceVersion(workspace: string, base: string): Promise
       return real;
     };
 
-    const changes: { path: string; fields: [kind: string, mode: string, content: string] }[] = [];
+    const changes: Change[] = [];
     for (const { path, mode, hash } of tracked) {
       const entry = (await isRealFolder(dirname(path))) && (await readEntry(join(root, path)));
-      if (!entry) changes.push({ path, fields: ['D', '000000', ''] });
+      if (!entry) changes.push({ path, kind: 'D', mode: '000000', sha256: '' });
       else if (entry.mode !== mode || blobHash(entry.data, hash) !== hash) {
-        changes.push({ path, fields: ['M', entry.mode, sha256(entry.data)] });
+        changes.push({ path, kind: 'M', mode: entry.mode, sha256: sha256(entry.data) });
       }
     }
     const trackedPaths = new Set(tracked.map(({ path }) => canonical(path)));
@@ -200,14 +205,14 @@ export async function workspaceVersion(workspace: string, base: string): Promise
       if (trackedPaths.has(path)) continue;
       const entry = await readEntry(join(root, path));
       if (!entry) throw new Error('VERSION_CHANGED');
-      changes.push({ path, fields: ['A', entry.mode, sha256(entry.data)] });
+      changes.push({ path, kind: 'A', mode: entry.mode, sha256: sha256(entry.data) });
     }
-    if (changes.length === 0) return commit;
+    if (changes.length === 0) return { version: commit, changes };
     changes.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
 
     const hash = createHash('sha256').update(`${commit}\0`);
-    for (const { path, fields } of changes) hash.update([path, ...fields, ''].join('\0'));
-    return `h:${hash.digest('hex')}`;
+    for (const change of changes) hash.update([change.path, change.kind, change.mode, change.sha256, ''].join('\0'));
+    return { version: `h:${hash.digest('hex')}`, changes };
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

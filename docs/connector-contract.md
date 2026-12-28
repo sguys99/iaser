@@ -39,14 +39,22 @@
 | 구독 로그인 | `type`이 `chatgpt`이고 `requiresOpenaiAuth`가 참 | `authMethod`가 `claude.ai`이고 `apiProvider`가 `firstParty` |
 | 호출 경로 | App Server | 원본 CLI의 `claude -p` |
 | Mac에서만 쓰는 실제 세션 ID | App Server가 돌려준 세션 식별값 | CLI 결과에 담긴 세션 식별값 |
-| `write` | 작업 사본 쓰기만 허용하는 실행 설정 | 작업 사본 편집만 허용하는 도구 목록과 권한 설정 |
+| `write` | `thread/start`의 권한 프로필(`default_permissions`, `permissions`, 베타 기능). `:workspace`를 잇고 `:root`, `:slash_tmp`, `:tmpdir`을 거부한 뒤 필요한 폴더만 연다. `approvalPolicy: never` | `--restricted`, `--tools Bash,Edit,Read,Write`, `--permission-mode dontAsk`, `--permission-prompts none`과 `--settings`의 `sandbox`(`enabled`, `failIfUnavailable`, `allowUnsandboxedCommands: false`)·`permissions`(`blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`) |
+| 저장소 설정 무시 | `projects.<사본>.trust_level: untrusted`. 정하지 않으면 App Server가 사본을 스스로 신뢰해 `.codex/config.toml`의 MCP 서버를 격리 밖에서 띄운다 | `--restricted`(사용자·프로젝트 설정 제외), `--strict-mcp-config`, `disableAllHooks` |
+| 명령의 네트워크 | 권한 프로필 기본값이 차단. `web_search: disabled` | `network.allowedDomains: []`, `strictAllowlist: true` |
+| 격리 확인 | `thread/start` 응답의 `activePermissionProfile`, `sandbox`, `approvalPolicy`가 요청과 다르면 지시를 보내지 않음 | 격리를 켜지 못하면 클라이언트가 끝남. `init`의 도구·MCP·권한 모드·인증이 요청과 다르면 바로 끝냄 |
+| 지시 전달 | `turn/start` | 표준 입력 |
+| 비용과 한도 | `account/read`의 `planType`과 호출 앞뒤의 `account/rateLimits/read`(`ordinaryUsageAllowed`) | 실행 중 `rate_limit_event`의 `isUsingOverage`. 호출 전에는 알 수 없음 |
 | `readonly` | 읽기 전용 실행 설정과 읽기 전용 파일 권한 | 편집·명령 도구를 뺀 허용 목록과 읽기 전용 파일 권한 |
-| 취소 확인 | App Server의 중단 결과 | 프로세스 종료와 마지막 출력 |
+| 취소 확인 | `turn/interrupt` 뒤 `turn/completed`의 `interrupted` | `SIGINT` 뒤 프로세스 종료와 마지막 출력 |
 
 - 두 공급자는 같은 요청·이벤트·결과·오류 코드를 쓴다. Mac은 실제 세션 ID와 무관하게 임의의 `sessionRef`를 만들고, 선택 계정·공급자·시도와 실제 세션의 대응을 로컬에만 저장한다. 서버에는 이 참조만 보낸다. 참조로 다른 계정이나 단계의 세션을 열 수 없다.
 - 로그인 주체는 첫 공식 로그인 뒤 사용자가 확인하면 Mac에 고정하고 바꾸지 않는다. 실행기는 호출 직전에 공식 클라이언트에 다시 물어 고정한 값과 대조한다. 다르거나, 확인할 수 없거나, 구독 로그인이 아니면 호출하지 않는다. 이메일은 대소문자까지 같아야 하고, 작업 공간(조직) ID를 알려 주지 않는 로그인은 고정하지 않는다. 고정할 때 없던 값이 나중에 생겨도 확인할 수 없는 것으로 본다. 등록부가 깨졌거나 계정 폴더가 링크로 바뀌었으면 서버에 `unconfirmed`로 보고한다. iaser는 자격 증명 파일과 공식 클라이언트의 키체인 항목을 읽지 않는다. (C01)
 - 공식 클라이언트에는 허용 목록의 환경 변수와 그 계정의 설정 경로만 넘긴다. API 키나 다른 계정의 설정 경로를 물려주지 않는다. Claude Code에는 `ANTHROPIC_CONFIG_DIR`도 빈 경로로 지정한다. 구독 로그인이 만료됐을 때 Mac에 있는 [Anthropic 프로필](https://platform.claude.com/docs/en/manage-claude/wif-reference)로 과금되는 것을 막기 위해서다. (C01)
-- 세부 옵션 이름은 C02·C03에서 공식 문서로 확정해 이 표에 적는다. 확인하지 못한 공급자·모드 조합은 `미검증`으로 두고 자동 실행하지 않는다.
+- `write`의 옵션은 codex-cli 0.179.0과 Claude Code 2.1.358의 공식 문서([App Server](https://learn.chatgpt.com/docs/app-server), [headless](https://code.claude.com/docs/en/headless), [sandboxing](https://code.claude.com/docs/en/sandboxing), [settings](https://code.claude.com/docs/en/settings))와 실제 프로그램으로 확인했다. 임시 설정 폴더와 이 컴퓨터의 모의 API를 썼다. 실제 구독 계정의 응답과 키체인 접근 차단은 `미검증`이며 C04에서 확인한다. `readonly`는 C03에서 확정하며 그때까지 두 커넥터가 `ACCESS_DENIED`로 거부한다. 확인하지 못한 공급자·모드 조합은 자동 실행하지 않는다. (C02)
+- 작업 사본의 `.git`과, 연결된 worktree면 본 저장소의 `.git`은 읽기만 허용한다. 커밋·병합·훅·설정 변경이 모두 막힌다. 홈, 계정 폴더, 키체인 파일은 읽지 못한다. 실행마다 전용 임시 폴더를 만들고 끝나면 지운다. 실행기의 검사 명령은 macOS의 `sandbox-exec`로 같은 범위에 가두며, 없으면 실행하지 않는다. (C02)
+- 실행기는 `runs/<시도 ID>` 폴더를 처음 만든 한 프로세스만 지시를 보낸다. 폴더가 있으면 다시 보내지 않고 `RESULT_UNKNOWN`으로 답한다. 끝난 뒤 자식 프로세스가 남아 있으면 완료나 취소로 판정하지 않는다. 결과는 돌려받았지만 필수 검사까지 가지 못한 확정 실패는 원인 코드가 없으면 `CHECK_MISSING`이다. (C02)
+- Claude Code의 추가 과금은 호출 전에 알 수 없다. 첫 응답에서 `isUsingOverage`가 참이면 바로 멈추고 `EXTRA_COST`로 끝낸다. 그 한 번의 호출은 이미 과금됐을 수 있다. (C02)
 - `readonly`는 호출 전에 공급자 도구 제한과 읽기 전용 파일 권한을 모두 확인한다. 쓰기나 범위 밖 읽기를 차단할 수 없으면 호출하지 않는다. 전후 해시 대조는 변경을 탐지하는 추가 검사다.
 
 ## 2. 요청과 실행을 구분하는 키

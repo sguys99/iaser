@@ -7,7 +7,7 @@ import { delimiter, dirname, join } from 'node:path';
 // 실제 계정과 네트워크를 쓰지 않는다. 답의 형식은 codex-cli 0.179.0의 JSON 스키마와 Claude Code 2.1.358의 출력에서 옮겼다.
 
 const SCRIPT = `#!/usr/bin/env node
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } = require('node:fs');
 const { basename, join } = require('node:path');
 const codex = basename(process.argv[1]) === 'codex';
@@ -17,6 +17,15 @@ const file = (name) => join(home, name);
 appendFileSync(file('calls.jsonl'), JSON.stringify({ args, env: process.env }) + '\\n');
 const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
 const now = read();
+// turn.json이 이번 실행에서 할 일이다. sh는 모델 대신 작업 사본에서 돌리는 명령이다.
+const plan = () => (existsSync(file('turn.json')) ? JSON.parse(readFileSync(file('turn.json'), 'utf8')) : {});
+let workspace;
+const act = (cwd, done) => {
+  const { sh, hang, die } = plan();
+  if (sh) spawnSync('/bin/sh', ['-c', sh], { cwd });
+  if (die) process.exit(1);
+  done(hang);
+};
 if (/login|status|app-server/.test(args)) while (existsSync(file('hold'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 if (now && now.hang && /status|app-server/.test(args)) {
   // npm으로 설치한 클라이언트처럼 실제 프로그램을 자식으로 띄운다.
@@ -35,14 +44,54 @@ if (now && now.hang && /status|app-server/.test(args)) {
   process.exitCode = login ? login.exit || 0 : 1;
 } else if (args === 'app-server') {
   require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
-    const { id, method } = JSON.parse(line);
+    const { id, method, params } = JSON.parse(line);
     const login = read();
     if (login && login.raw !== undefined) return void process.stdout.write(login.raw + '\\n', () => process.exit(1));
     if (method === 'initialize') console.log(JSON.stringify({ id, result: { codexHome: (login && login.codexHome) || home } }));
+    if (method === 'account/rateLimits/read') console.log(JSON.stringify({ id, result: { ordinaryUsageAllowed: true, rateLimits: {}, ...plan().limits } }));
+    if (method === 'thread/start') {
+      const { cwd, approvalPolicy, config } = params;
+      const [temp] = Object.entries(config.permissions.iaser.filesystem).filter(([path, access]) => access === 'write' && path !== cwd).map(([path]) => path);
+      workspace = cwd;
+      console.log(JSON.stringify({ id, result: {
+        thread: { id: 'real-session' }, cwd, approvalPolicy, activePermissionProfile: { id: config.default_permissions },
+        sandbox: { type: 'workspaceWrite', writableRoots: [temp], networkAccess: false, excludeSlashTmp: true, excludeTmpdirEnvVar: true }, ...plan().thread,
+      } }));
+    }
+    const turn = (change) => console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { id: 't', status: 'completed', error: null, ...change } } }));
+    if (method === 'turn/start') {
+      appendFileSync(file('sent.jsonl'), JSON.stringify(params.input[0].text) + '\\n');
+      console.log(JSON.stringify({ id, result: { turn: { id: 't' } } }));
+      act(workspace, (hang) => {
+        console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text: '모든 검사를 통과했습니다.' } } }));
+        if (!hang) turn(plan().turn);
+      });
+    }
+    if (method === 'turn/interrupt' && !plan().deaf) {
+      console.log(JSON.stringify({ id, result: {} }));
+      turn({ status: 'interrupted' });
+    }
     if (method === 'account/read') {
       console.log(JSON.stringify({ method: 'remoteControl/status/changed', params: {} }));
       console.log(JSON.stringify({ id, result: { account: null, userId: null, requiresOpenaiAuth: true, workspaceRouting: null, ...login } }));
     }
+  });
+} else if (process.argv[2] === '-p') {
+  const value = (name) => process.argv[process.argv.indexOf(name) + 1];
+  const say = (event) => console.log(JSON.stringify({ session_id: value('--session-id'), ...event }));
+  appendFileSync(file('sent.jsonl'), JSON.stringify(readFileSync(0, 'utf8')) + '\\n');
+  say({ type: 'system', subtype: 'init', cwd: process.cwd(), permissionMode: value('--permission-mode'), apiKeySource: 'none', mcp_servers: [], tools: value('--tools').split(','), ...plan().init });
+  for (const event of plan().events || [{ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', isUsingOverage: false } }]) say(event);
+  if (!plan().deaf) process.on('SIGINT', () => {
+    say({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_tools' });
+    process.exit(0);
+  });
+  else for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
+  act(process.cwd(), (hang) => {
+    if (hang) return void setInterval(() => {}, 1000);
+    const result = { type: 'result', subtype: 'success', is_error: false, terminal_reason: 'completed', result: '모든 검사를 통과했습니다.', ...plan().result };
+    say(result);
+    process.exitCode = result.is_error ? 1 : 0;
   });
 } else process.exit(64);
 `;
@@ -58,8 +107,8 @@ export const claudeLogin = (name: string, change: object = {}) => ({
 /** 임시 등록부와, 가짜 클라이언트를 먼저 찾는 환경. */
 export async function fakeClients() {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'c01-')));
-  const bin = join(root, 'bin');
-  await mkdir(bin);
+  const bin = join(root, 'clients', 'bin');
+  await mkdir(bin, { recursive: true });
   for (const name of ['codex', 'claude']) {
     await writeFile(join(bin, name), SCRIPT);
     await chmod(join(bin, name), 0o755);
@@ -67,12 +116,18 @@ export async function fakeClients() {
   const home = (id: string) => join(root, 'accounts', id, 'home');
   return {
     root,
+    bin,
     env: { HOME: root, USER: 'tester', PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter) } as NodeJS.ProcessEnv,
     home,
     /** 다음 공식 로그인에서 사용자가 고를 계정. */
     choose: (id: string, login: object) => writeFile(join(home(id), 'next.json'), JSON.stringify(login)),
     /** 로그인을 거치지 않고 지금 상태를 바꾼다. */
     set: (id: string, login: object) => writeFile(join(home(id), 'login.json'), JSON.stringify(login)),
+    /** 다음 실행에서 모델 대신 할 일. */
+    plan: (id: string, turn: object) => writeFile(join(home(id), 'turn.json'), JSON.stringify(turn)),
+    /** 공급자에 보낸 지시. */
+    sent: async (id: string) => (await readFile(join(home(id), 'sent.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean)
+      .map((line) => JSON.parse(line) as string),
     calls: async (id: string) => (await readFile(join(home(id), 'calls.jsonl'), 'utf8')).trim().split('\n')
       .map((line) => JSON.parse(line) as { args: string; env: Record<string, string> }),
   };
