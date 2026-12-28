@@ -15,10 +15,13 @@ alter table public.accounts
   add column billing text not null default 'unknown' check (billing in ('included', 'extra', 'unknown'));
 
 -- epoch는 선점할 때마다 오른다. dispatched_at은 호출을 허용한 시각이고, 비어 있으면 공급자를 부른 적이 없다.
+-- 이 행 형식을 기본값에 쓰는 함수(private.rejection)가 있어 기본값이 있는 열은 한 번에 더할 수 없다.
 alter table public.runs
-  add column epoch integer not null default 0,
+  add column epoch integer,
   add column lease_until timestamptz,
   add column dispatched_at timestamptz;
+update public.runs set epoch = 0;
+alter table public.runs alter column epoch set default 0, alter column epoch set not null;
 
 -- 승인하는 사람이 본 조건을 그대로 옮겨 적는다. 단계의 입력과 하나라도 달라지면 쓸 수 없다(private.binding_holds).
 -- state: 결정 전, 승인됨, 거절됨, 사용함, 만료됨, 폐기됨(수정·취소·조건 변경).
