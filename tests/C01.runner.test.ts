@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loginAccount, releaseAccount, saveAccount } from '@iaser/runner';
+import { isReleased, loginAccount, releaseAccount, saveAccount } from '@iaser/runner';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { holdRunner, poke, runDaemon } from '../apps/runner/src/daemon.ts';
 import { install, uninstall } from '../apps/runner/src/launchd.ts';
@@ -58,6 +58,8 @@ const fakeServer = async () => {
     /** 토큰 갱신에 대신 줄 답. */
     refuse: undefined as { status: number; body: string; type?: string } | undefined,
     refreshed: 0, delay: 0, down: false,
+    /** 서버가 받는 공개 키. 다르면 Supabase의 API 게이트웨이처럼 401로 막는다. */
+    key: 'sb_publishable_test',
   };
   const server: Server = createServer((request, response) => {
     let body = '';
@@ -68,6 +70,7 @@ const fakeServer = async () => {
         response.end(typeof value === 'string' ? value : value === undefined ? undefined : JSON.stringify(value));
       };
       if (state.down) return void request.socket.destroy();
+      if (request.headers.apikey !== state.key) return send(401, { message: 'Invalid API key' });
       if (request.url!.startsWith('/auth/v1/token')) {
         state.refreshed += 1;
         await new Promise((resolve) => { setTimeout(resolve, state.delay); });
@@ -248,6 +251,50 @@ describe('서버와 맞추기', () => {
     await releaseAccount(fake.root, id, fake.env);
     await expect(again('n')).rejects.toThrow('SERVER_FAILED');
     expect(asked).toHaveLength(3);
+  });
+
+  describe('살아 있는 등록에서 register를 다시 부르면', () => {
+    const prompt = { ask: async () => { throw new Error('ASKED'); }, askSecret: async () => '', say: () => undefined };
+    const setup = async () => {
+      const server = await start();
+      const store: TokenStore = { read: async () => server.saved.token, write: async (value) => { server.saved.token = value; }, clear: async () => { server.saved.token = undefined; } };
+      const file = join(fake.root, 'config.json');
+      await writeFile(file, JSON.stringify(server.config));
+      const { id } = await server.row('codex', 'dev');
+      const again = (change: object, previous = server.config) => register(fake.root, { ...server.config, ...change }, store, prompt, previous);
+      return { ...server, id, again, saved: server.saved, file: async () => JSON.parse(await readFile(file, 'utf8')) as object };
+    };
+
+    test('키가 다르면 키만 바꾸고, 같으면 이미 등록한 Mac이라고 알린다', async () => {
+      const { config, state, saved, id, again, file } = await setup();
+      state.key = 'sb_publishable_new';
+      expect(await again({ key: state.key })).toEqual({ ...config, key: state.key });
+      expect(await file()).toEqual({ ...config, key: state.key });
+      expect(saved.token).toMatch(/^refresh-secret-/);
+      expect(await isReleased(fake.root, id)).toBe(false);
+      await expect(again({ key: state.key }, { ...config, key: state.key })).rejects.toThrow('ALREADY_REGISTERED');
+    });
+
+    test('주소를 다르게 적어도 같은 서버면 같은 등록으로 본다', async () => {
+      const { config, state, again, file } = await setup();
+      await expect(again({ url: `${config.url}/` })).rejects.toThrow('ALREADY_REGISTERED');
+      state.key = 'sb_publishable_new';
+      expect(await again({ url: `${config.url}/rest/`, key: state.key })).toEqual({ ...config, key: state.key });
+      expect(await file()).toEqual({ ...config, key: state.key });
+    });
+
+    test('확인하지 못하면 묻지도 바꾸지도 않고 따로 알린다', async () => {
+      hurry();
+      const { config, state, saved, id, again, file } = await setup();
+      state.key = 'sb_publishable_new';
+      await expect(again({ key: 'sb_publishable_wrong' })).rejects.toThrow('REGISTRATION_UNCONFIRMED');
+      state.down = true;
+      await expect(again({ key: state.key })).rejects.toThrow('REGISTRATION_UNCONFIRMED');
+      await expect(again({ url: 'https://other.example.com' })).rejects.toThrow('REGISTRATION_UNCONFIRMED');
+      expect(await file()).toEqual(config);
+      expect(saved.token).toBe('refresh-secret-0');
+      expect(await isReleased(fake.root, id)).toBe(false);
+    });
   });
 
   test('accounts 명령은 문제가 있는 계정만 표시하고 나머지를 계속 보여 준다', async () => {

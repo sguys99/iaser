@@ -135,14 +135,23 @@ async function fetchAccounts(client: SupabaseClient, deviceId: string): Promise<
 
 export interface Prompt { ask(question: string): Promise<string>; askSecret(question: string): Promise<string>; say(line: string): void }
 
-/** 코드를 띄우고, 브라우저에서 승인하는 동안 이 Mac에서 로그인해 등록을 마친다. */
+/** 코드를 띄우고, 브라우저에서 승인하는 동안 이 Mac에서 로그인해 등록을 마친다. 살아 있는 등록의 공개 키만 바꿨으면 기기 ID가 그대로다. */
 export async function register(
   root: string, { url, key }: Pick<Config, 'url' | 'key'>, store: TokenStore, { ask, askSecret, say }: Prompt, previous?: Config,
 ): Promise<Config> {
   await privateDir(root);
-  // 등록이 살아 있을 때 다시 등록하면 기존 계정이 모두 해제된다. 공개 키만 바뀌었을 수 있어 주소가 같으면 새 키로 묻는다.
-  const known = previous && { url: previous.url, key: previous.url === url ? key : previous.key };
-  if (known && (await fetchAccounts(await connect(known, store, false), previous.deviceId))) throw new Error('ALREADY_REGISTERED');
+  // 등록이 살아 있을 때 다시 등록하면 기존 계정이 모두 해제된다. 같은 서버인데 공개 키만 바뀌었으면 새 키로 묻고 키만 바꾼다.
+  if (previous) {
+    const known = new URL(previous.url).origin === new URL(url).origin ? { ...previous, key } : previous;
+    const alive = await connect(known, store, false).then((client) => fetchAccounts(client, known.deviceId)).catch(({ message }: Error) => {
+      throw new Error(message === 'KEYCHAIN_FAILED' ? message : 'REGISTRATION_UNCONFIRMED');
+    });
+    if (alive) {
+      if (known.key === previous.key) throw new Error('ALREADY_REGISTERED');
+      await writeJson(join(root, 'config.json'), known);
+      return known;
+    }
+  }
   const released = await Promise.all((await accountIds(root)).map((id) => isReleased(root, id).catch(() => false)));
   const left = released.filter((done) => !done).length;
   if (left && !/^y(es)?$/i.test(await ask(`다시 등록하면 이 Mac의 기존 계정 ${left}개가 모두 해제되고 공식 클라이언트에서 로그아웃됩니다. 계속할까요? [y/N] `))) {

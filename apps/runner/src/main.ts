@@ -21,6 +21,7 @@ const HELP = `사용법  pnpm --silent runner <명령>
 
 const ERRORS: Record<string, string> = {
   ALREADY_REGISTERED: '이미 등록한 Mac입니다. 다시 등록하려면 브라우저에서 이 Mac을 먼저 해제하세요.',
+  REGISTRATION_UNCONFIRMED: '이 Mac의 기존 등록이 살아 있는지 확인하지 못해 아무것도 바꾸지 않았습니다. 네트워크와 공개 키를 확인하고 다시 하세요. 서버를 없앴다면 README의 ‘등록을 확인하지 못할 때’를 보세요.',
   CANCELLED: '등록하지 않았습니다. 기존 계정은 그대로입니다.',
   ALREADY_RUNNING: '실행기가 이미 떠 있습니다.',
   LOGIN_FAILED: '이메일이나 비밀번호가 맞지 않습니다.',
@@ -79,11 +80,12 @@ async function main([command, ...args]: string[]): Promise<number> {
   if (command === 'register' && args.length === 2 && validServer(...args)) {
     const held = await holdRunner(root);
     try {
-      await register(root, { url: args[0]!, key: args[1]! }, keychain(), { ask, askSecret: (question) => ask(question, true), say }, await readConfig());
+      const previous = await readConfig();
+      const { deviceId } = await register(root, { url: args[0]!, key: args[1]! }, keychain(), { ask, askSecret: (question) => ask(question, true), say }, previous);
+      say(`${deviceId === previous?.deviceId ? '등록은 그대로 두고 공개 키만 바꿨습니다' : '이 Mac을 등록했습니다'}. install로 실행기를 띄우세요.`);
     } finally {
       held.close();
     }
-    say('이 Mac을 등록했습니다. install로 실행기를 띄우세요.');
   } else if (command === 'accounts' && args.length === 0) {
     const accounts = await listAccounts(root);
     const ids = await accountIds(root);
