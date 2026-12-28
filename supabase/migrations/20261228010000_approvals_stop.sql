@@ -3,8 +3,8 @@
 -- 승인은 등록된 브라우저가 decide를 부를 때만 생기고 dispatch가 호출을 허용하는 트랜잭션에서 한 번만 쓴다. 지시문, 결과 요약,
 -- 참조에 적힌 글을 읽어 승인으로 바꾸는 곳은 없다.
 --
--- 상태를 바꾸는 요청은 모두 사용자 잠금을 얻고 먼저 private.settle로 지난 기한·선점·승인을 정리한다. 그래서 예약 작업이 늦어도
--- 만료된 것을 쓰지 못한다.
+-- private.handle을 거치는 요청(claim, dispatch, decide, cancel, cancelResult)은 사용자 잠금을 얻고 먼저 private.settle로 지난
+-- 기한·선점·승인을 정리한다. 그래서 예약 작업이 늦어도 만료된 것을 쓰지 못한다.
 --
 -- '이미 있는 함수 고치기'의 함수는 앞선 마이그레이션의 정의에 필요한 줄만 더한 것이다.
 
@@ -715,11 +715,16 @@ begin
   select q.* into v_request from private.requests q where q.user_id = auth.uid() and q.id = v_id;
   if found and (v_request.op, v_request.run_id) <> (p_op, v_run.id) then
     return private.rejection(v_id, 'ID_CONFLICT', v_run);
-  elsif found and (p_op in ('cancel', 'cancelResult')
+  elsif found and (p_op = 'cancel'
     -- 지난 선점의 재전송에 새 선점이 받은 호출 허용을 알리지 않는다.
     or p_op = 'dispatch' and (v_body ->> 'epoch')::integer = v_run.epoch)
   then
     return private.run_response(v_id, v_run.id);
+  elsif found and p_op = 'cancelResult'
+    -- 처리한 요청 ID로 다른 사건을 새로 보고할 수 없다. 같은 사건의 재전송은 accept_cancel_result가 사건 ID로 대조한다.
+    and not exists (select 1 from public.run_events e where e.run_id = v_run.id and e.event_id = (v_body ->> 'eventId')::uuid)
+  then
+    return private.rejection(v_id, 'ID_CONFLICT', v_run);
   end if;
 
   v_response := case p_op

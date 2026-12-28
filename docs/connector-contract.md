@@ -66,6 +66,11 @@
 
 서버는 `v`가 1인 요청의 ID(`id`, `projectId`, `windowId`, `taskId`, `stepId`, `accountId`, `deviceId`, `runId`)를 UUID로만 받는다. 창·작업·단계 ID는 접수하는 기기가 만든다. `scopeRef`, `baseVersion`, `checkSetRef`는 영문·숫자와 `:` `_` `-`로 된 80자 이하이고, 지시문은 20,000자 이하다. 비밀값 형식이 남아 있으면 `INVALID_REQUEST`로 거부한다. `submit`은 지금 브라우저로 등록한 기기에서만 받고, CLI가 어떤 기기로 등록할지는 K01에서 정한다. 이 문서의 예시는 짧은 가상 ID를 쓴다. (B03) `approvalId`, `bindingRef`, `eventId`, `sessionRef`도 UUID로만 받는다. (B04)
 
+상태를 바꾼 `claim`, `dispatch`, `decide`, `cancel`은 요청 ID를 시도와 연산에만 묶는다. 같은 ID를 다른 시도나 연산에 쓰면 `ID_CONFLICT`로 거부한다. 같은 시도와 연산이면 나머지 내용은 저장하지 않으므로 달라져도 충돌로 보지 않고 아래처럼 답한다. (B04)
+
+- `claim`, `dispatch`, `cancel`은 새로 선점하거나 호출을 허용하거나 취소하지 않고 지금 상태를 알린다. `claim`은 그사이 새로 선점했으면 새 `epoch`를 답하고 선점 중이 아니면 거부한다. 선점 번호가 지난 `dispatch`도 거부한다.
+- `decide`는 요청 ID가 아니라 `approvalId`마다 첫 결정을 지킨다. 이미 결정한 승인이면 그 결정을 알리고, 같은 시도에 새로 발급한 승인을 가리키면 새 결정으로 처리한다.
+
 대기 중 수정은 같은 작업·단계에 `inputVersion`을 1 올린 `submit`으로 요청한다. 서버는 직전 버전과 호출 전 상태를 확인하고 이전 시도·승인·선점을 무효화한 뒤 새 버전을 한 번에 등록한다. 호출 허용 후에는 먼저 기존 실행의 종료를 확인한다. 순서에 맞지 않는 버전은 `STALE_INPUT`, 끝났는지 모르는 시도가 있으면 `RESULT_UNKNOWN`, 성공했거나 취소를 요청한 단계면 `ALREADY_FINISHED`로 거부한다. 기록을 지운 단계의 `submit`도 요청 ID, 버전, 기한과 상관없이 `ALREADY_FINISHED`로 거부하며 `state`와 `seq`는 붙이지 않는다. 이를 위해 지운 단계의 ID와 가장 늦은 기한만 그 기한까지 남긴다. (B03) 같은 버전의 지시, 공급자·계정, 모드, 실행 위치·기기, 허용 범위, 사본·검사 기준과 기한은 고정한다.
 
 ## 3. 정상 실행 예시

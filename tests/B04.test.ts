@@ -790,6 +790,64 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
     expect([await state(lapsed), await state(long)]).toEqual(['queued', 'cancel_pending TIMEOUT']);
   });
 
+  test('같은 요청 ID에 다른 내용을 보내도 선점·호출·취소가 늘지 않고 취소 보고는 충돌로 거부한다', async () => {
+    const count = (runId: string) => sql(`select count(*) from public.run_events where run_id = '${runId}'`);
+    // 선점: 기한이 지나면 거부하고, 새로 선점했으면 새 번호를 답한다.
+    const runId = await start();
+    const claiming = { id: randomUUID(), runId, deviceId: macId };
+    const claimed = await post('claim', claiming, mac);
+    expect(await post('claim', claiming, mac)).toEqual(claimed);
+    expect((await refuse('cancelResult', { id: claiming.id, runId, epoch: 1, eventId: randomUUID(), outcome: 'stopped' }, mac)).code).toBe('ID_CONFLICT');
+    expect((await refuse('claim', { ...claiming, runId: await start() }, mac)).code).toBe('ID_CONFLICT');
+    await settleAt(`(select lease_until from public.runs where id = '${runId}')`);
+    expect(await refuse('claim', claiming, mac)).toMatchObject({ code: 'STALE_INPUT', state: 'queued' });
+    await claim(runId);
+    expect(await post('claim', claiming, mac)).toMatchObject({ state: 'claimed', epoch: 2 });
+    expect(await eventCount(runId, 'claimed')).toBe('2');
+
+    // 호출: 비용을 바꿔 보내도 처음 판정한 대기를 알린다.
+    await bill('included');
+    const calling = { id: randomUUID(), runId, epoch: 2, cost: 'unknown' };
+    const asked = await post('dispatch', calling, mac);
+    expect(asked).toMatchObject({ state: 'waiting', code: 'COST_UNKNOWN' });
+    expect(await post('dispatch', { ...calling, cost: 'included' }, mac)).toEqual(asked);
+
+    // 결정: 같은 승인이면 첫 결정을 알리고, 새로 발급한 승인이면 새로 결정한다.
+    const deciding = randomUUID();
+    const first = await pending(runId);
+    expect(await post('decide', { id: deciding, ...decision(first) }, browser)).toMatchObject({ state: 'queued', approval: 'granted' });
+    expect(await post('decide', { id: deciding, ...decision(first, 'deny') }, browser)).toMatchObject({ state: 'queued', approval: 'granted' });
+    const { epoch, approvalId } = await claim(runId);
+    await call('dispatch', { runId, epoch, cost: 'extra', approvalId: approvalId! });
+    const second = await pending(runId);
+    expect(second.approvalId).not.toBe(first.approvalId);
+    expect(await post('decide', { id: deciding, ...decision(second, 'deny') }, browser)).toMatchObject({ state: 'cancelled', approval: 'denied' });
+    expect([await approvalState(first.approvalId), await approvalState(second.approvalId)]).toEqual(['void', 'denied']);
+
+    // 취소: 버전을 바꿔 보내도 지금 상태를 알린다.
+    const called = await dispatch('included');
+    const cancelling = { id: randomUUID(), runId: called.runId, inputVersion: 1 };
+    const cancelled = await post('cancel', cancelling, browser);
+    expect(cancelled).toMatchObject({ state: 'cancel_pending' });
+    expect(await post('cancel', { ...cancelling, inputVersion: 2 }, browser)).toEqual(cancelled);
+
+    // 취소 보고: 같은 사건이면 처음 판정과 순번을, 다른 내용이면 충돌을 답한다.
+    const report = { id: randomUUID(), runId: called.runId, epoch: called.epoch, eventId: randomUUID(), outcome: 'too_late' };
+    const reported = await post('cancelResult', report, mac);
+    expect(reported).toMatchObject({ state: 'reconciling', code: 'RESULT_UNKNOWN' });
+    const before = await count(called.runId);
+    expect(await post('cancelResult', report, mac)).toEqual(reported);
+    expect(await refuse('cancelResult', { ...report, outcome: 'stopped' }, mac)).toMatchObject({ code: 'ID_CONFLICT', state: 'reconciling' });
+    expect(await count(called.runId)).toBe(before);
+    // 다시 취소를 요청한 뒤에도 옛 요청 ID로 새 사건을 보고할 수 없다.
+    await call('cancel', { runId: called.runId, inputVersion: 1 });
+    expect(await post('cancelResult', report, mac)).toEqual(reported);
+    const next = { ...report, eventId: randomUUID(), outcome: 'stopped' };
+    expect(await refuse('cancelResult', next, mac)).toMatchObject({ code: 'ID_CONFLICT', state: 'cancel_pending' });
+    expect(await state(called.runId)).toBe('cancel_pending');
+    expect(await post('cancelResult', { ...next, id: randomUUID() }, mac)).toMatchObject({ state: 'cancelled' });
+  });
+
   test('승인을 기다리는 동안 권한을 빼거나 Mac을 해제하면 그 승인으로 실행하지 못한다', async () => {
     const second = await addMac();
     const { accountId, projectId } = await allow(second.id);
@@ -875,6 +933,8 @@ const MUTANTS: Mutant[] = [
   ['고치기 전: 0인 선점 번호', '선점·실행·작업 기한은', 'handle', `::integer < 1 then`, '::integer < 0 then'],
   ['고치기 전: 늦은 결정의 감사 기록', '승인·거절·선점·호출이', 'handle', `case when v_response ? 'approval' and`, 'case when false and'],
   ['고치기 전: 조회로 넘어간 취소 요청', '중지한 뒤에도', 'stop_status', `r.state = 'cancel_pending' or r.state = 'reconciling'`, `r.state = 'cancel_pending' or false`],
+  ['고치기 전: 취소 보고의 재전송', '같은 요청 ID에', 'handle', `(p_op = 'cancel'\n`, `(p_op in ('cancel', 'cancelResult')\n`],
+  ['처리한 요청 ID의 새 사건', '같은 요청 ID에', 'handle', `elsif found and p_op = 'cancelResult'`, 'elsif false'],
   ['공통 잠금', '잠금을 기다리던', 'handle', 'perform private.lock_user();', ''],
   ['중지의 잠금', '잠금을 기다리던', 'emergency_stop', 'perform private.lock_user();', ''],
   ['첫 결정만', '승인·거절·선점·호출이', 'accept_decide', `v.state in ('granted', 'consumed', 'denied')`, `v.state = 'consumed'`],
