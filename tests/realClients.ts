@@ -28,6 +28,8 @@ export function installed(name: string): string | undefined {
 export async function mockApi(calls: ToolCall[]) {
   const outputs: string[] = [];
   const requests: string[] = [];
+  type Item = { type?: string; role?: string };
+  let seen = 0;
   const server = createServer((request, response) => {
     let body = '';
     request.on('data', (chunk) => { body += chunk; });
@@ -35,8 +37,11 @@ export async function mockApi(calls: ToolCall[]) {
       const codex = request.url!.includes('/responses');
       if (!codex && !/^\/v1\/messages(\?|$)/.test(request.url!)) return void response.writeHead(404).end();
       requests.push(body);
-      const input = JSON.parse(body) as { input?: unknown[]; messages?: unknown[]; model: string };
-      if (requests.length > 1) outputs.push(JSON.stringify((input.input ?? input.messages)!.at(-1)));
+      const input = JSON.parse(body) as { input?: Item[]; messages?: Item[]; model: string };
+      const items = input.input ?? input.messages!;
+      // 모델이 부른 명령은 빼고 새로 돌아온 것만 모은다. 클라이언트가 결과 뒤에 안내를 덧붙일 때가 있다.
+      if (requests.length > 1) outputs.push(items.slice(seen).filter(({ type, role }) => type !== 'function_call' && role !== 'assistant').map((item) => JSON.stringify(item)).join('\n'));
+      seen = items.length;
       const call = calls[requests.length - 1];
       const id = `call_${requests.length}`;
       response.writeHead(200, {

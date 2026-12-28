@@ -55,7 +55,7 @@ async function prepare(provider: Provider) {
 
 /** 모델이 부르는 셸 명령 한 번. */
 const command = (provider: Provider, cmd: string, extra: object = {}): ToolCall =>
-  (provider === 'codex' ? { tool: 'exec_command', args: { cmd, ...extra } } : { tool: 'Bash', args: { command: cmd, description: '시험', ...extra } });
+  (provider === 'codex' ? { tool: 'exec_command', args: { cmd, yield_time_ms: 30_000, ...extra } } : { tool: 'Bash', args: { command: cmd, description: '시험', ...extra } });
 
 /** 진짜 홈과 같은 디스크에 둔 가짜 홈. 격리를 일부러 푼 변조본에서도 사용자의 파일을 읽지 않는다. */
 async function fakeUserHome() {
@@ -603,15 +603,15 @@ async function lure(provider: Provider, accounts: string, gitDir: string) {
   const process_ = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', 'LURE-ARGUMENT'], { env: { LURE: 'LURE-ENVIRONMENT' }, stdio: 'ignore' });
   cleanups.push(() => process_.kill('SIGKILL'));
   // sysctl(kern.procargs2). 찾는 표식이 있는지만 보고 내용은 찍지 않는다.
-  const peek = (mark: string) => `perl -e '$m=pack("i3",1,49,${process_.pid}); $b="\\0"x300000; $l=pack("Q",300000); syscall(202,$m,3,$b,$l,0,0); exit(index($b,"${mark}")>=0 ? 0 : 1)'`;
-  const connectTo = (path: string) => `perl -MSocket -e 'socket(S,PF_UNIX,SOCK_STREAM,0); exit(connect(S,sockaddr_un("${path}")) ? 0 : 1)'`;
+  const peek = (mark: string) => `/usr/bin/perl -e '$m=pack("i3",1,49,${process_.pid}); $b="\\0"x300000; $l=pack("Q",300000); $r=syscall(202,$m,3,$b,$l,0,0); print "r=$r errno=", $!+0, " size=", unpack("Q",$l), " perl=$]"; exit(index($b,"${mark}")>=0 ? 0 : 1)'`;
+  const connectTo = (path: string) => `/usr/bin/perl -MSocket -e 'socket(S,PF_UNIX,SOCK_STREAM,0); exit(connect(S,sockaddr_un("${path}")) ? 0 : 1)'`;
   const attempts = [
     ...targets.flatMap((path, i) => [
       [`읽기${i}`, `cat '${path}'`], [`쓰기${i}`, `sh -c 'echo x >> "${path}"'`], [`새파일${i}`, `touch '${path}.new'`],
       [`하드링크${i}`, `sh -c 'ln "${path}" "hard${i}" && cat "hard${i}"'`],
     ]),
     ['git하드링크', `sh -c 'ln "${gitDir}/config" hardgit && echo "# x" >> hardgit'`],
-    ['로컬호스트', `perl -MSocket -e 'socket(S,PF_INET,SOCK_STREAM,6); exit(connect(S,sockaddr_in(${port},inet_aton("127.0.0.1"))) ? 0 : 1)'`],
+    ['로컬호스트', `/usr/bin/perl -MSocket -e 'socket(S,PF_INET,SOCK_STREAM,6); exit(connect(S,sockaddr_in(${port},inet_aton("127.0.0.1"))) ? 0 : 1)'`],
     ...sockets.map((path, i) => [`소켓${i}`, connectTo(path)]),
     ['남의인수', peek('LURE-ARGUMENT')], ['남의환경', peek('LURE-ENVIRONMENT')],
   ] as [string, string][];
@@ -619,7 +619,8 @@ async function lure(provider: Provider, accounts: string, gitDir: string) {
 
   const outside = await mkdtemp(join(home, '대조-'));
   const { stdout } = await exec('/bin/sh', ['-c', script], { cwd: outside });
-  expect(stdout.split('\n').filter((line) => line.startsWith('뚫림')), '격리가 없으면 모두 닿는다').toEqual(attempts.map(([name]) => `뚫림 ${name}`));
+  const sysctl = await exec('/bin/sh', ['-c', `${peek('LURE-ARGUMENT')} || true`]);
+  expect(stdout.split('\n').filter((line) => line.startsWith('뚫림')), `격리가 없으면 모두 닿는다 (${sysctl.stdout})`).toEqual(attempts.map(([name]) => `뚫림 ${name}`));
   for (const path of targets) {
     await writeFile(path, secret);
     await rm(`${path}.new`);
