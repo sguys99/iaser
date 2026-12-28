@@ -4,6 +4,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rm } from
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { clientPath } from './accounts.ts';
 
 const exec = promisify(execFile);
 
@@ -22,6 +23,8 @@ async function readEntry(path: string): Promise<{ mode: string; data: Buffer } |
   if (found.isSymbolicLink()) {
     return { mode: '120000', data: await readlink(path, { encoding: 'buffer' }) };
   }
+  // 사본 안에서 고쳐도 다른 이름이 가리키는 사본 밖의 파일까지 바뀐다. 경로로 가두는 격리는 이것을 막지 못한다.
+  if (found.nlink > 1) throw new Error('ACCESS_DENIED');
   if (!found.isFile()) throw new Error('파일이나 링크가 아닌 항목은 버전으로 식별할 수 없다.');
   return { mode: found.mode & 0o100 ? '100755' : '100644', data: await readFile(path) };
 }
@@ -47,6 +50,7 @@ const canonical = (path: string) => (process.platform === 'darwin' ? path.normal
  */
 async function listFiles(root: string, ignored: (entries: Entry[]) => Promise<Set<string>>) {
   const files: string[] = [];
+  const hidden: string[] = [];
   let folders = [''];
   while (folders.length > 0) {
     const entries: Entry[] = [];
@@ -70,11 +74,12 @@ async function listFiles(root: string, ignored: (entries: Entry[]) => Promise<Se
       }
     }
     const skipped = await ignored(entries);
+    hidden.push(...skipped);
     const kept = entries.filter(({ path }) => !skipped.has(path));
     files.push(...kept.filter(({ isFolder }) => !isFolder).map(({ path }) => path));
     folders = kept.filter(({ isFolder }) => isFolder).map(({ path }) => path);
   }
-  return files;
+  return { files, hidden };
 }
 type Entry = { path: string; isFolder: boolean };
 
@@ -97,10 +102,24 @@ const blobHash = (data: Buffer, like: string) =>
  */
 export const workspaceVersion = async (workspace: string, base: string) => (await readWorkspace(workspace, base)).version;
 
+/**
+ * 버전에 들지 않는 항목 가운데 since(밀리초) 뒤에 바뀌거나 없어진 것. 의존성을 바꿔 검사를 통과시켜도 드러나게 한다.
+ * ctime은 파일을 고친 쪽이 되돌릴 수 없다. shortcut: 무시된 폴더를 모두 순회한다. 큰 저장소에서 느려지면 R03에서 검토한다.
+ */
+export async function touchedSince(root: string, paths: readonly string[], since: number): Promise<string[]> {
+  const touched: string[] = [];
+  for (const path of paths) {
+    const found = await stat(join(root, path));
+    if (!found || found.ctimeMs >= since) touched.push(path);
+    if (found?.isDirectory()) touched.push(...await touchedSince(root, (await readdir(join(root, path))).map((name) => join(path, name)), since));
+  }
+  return touched;
+}
+
 export type Change = { path: string; kind: 'A' | 'M' | 'D'; mode: string; sha256: string };
 
-/** 작업 사본의 버전과, 같은 때에 읽은 변경 목록. */
-export async function readWorkspace(workspace: string, base: string): Promise<{ version: string; changes: Change[] }> {
+/** 작업 사본의 버전과, 같은 때에 읽은 변경 목록. ignored는 버전에 들지 않는 최상단 항목이다. */
+export async function readWorkspace(workspace: string, base: string): Promise<{ version: string; changes: Change[]; ignored: string[] }> {
   const root = await realpath(workspace);
   const temp = await mkdtemp(join(tmpdir(), 'iaser-index-'));
   try {
@@ -110,7 +129,7 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
         encoding: 'buffer',
         maxBuffer: Infinity,
         env: {
-          PATH: process.env.PATH,
+          PATH: clientPath(process.env.PATH),
           GIT_CONFIG_GLOBAL: '/dev/null',
           GIT_CONFIG_NOSYSTEM: '1',
           // 다른 객체로 바꿔 보여 주는 설정과, 없는 객체를 받으려고 프로그램을 부르는 동작을 끈다.
@@ -177,9 +196,9 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
         if (error.code === 1) return '';
         throw error;
       });
-      return new Set(matched.split('\0').map((path) => path.slice(2)));
+      return new Set(matched.split('\0').filter(Boolean).map((path) => path.slice(2)));
     };
-    const listed = await listFiles(root, ignored);
+    const { files: listed, hidden } = await listFiles(root, ignored);
 
     const realFolders = new Map([['.', true]]);
     /** 중간 폴더가 링크로 바뀌면 사본 밖의 파일을 읽게 되므로 실제 폴더만 인정한다. */
@@ -207,12 +226,12 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
       if (!entry) throw new Error('VERSION_CHANGED');
       changes.push({ path, kind: 'A', mode: entry.mode, sha256: sha256(entry.data) });
     }
-    if (changes.length === 0) return { version: commit, changes };
+    if (changes.length === 0) return { version: commit, changes, ignored: hidden };
     changes.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
 
     const hash = createHash('sha256').update(`${commit}\0`);
     for (const change of changes) hash.update([change.path, change.kind, change.mode, change.sha256, ''].join('\0'));
-    return { version: `h:${hash.digest('hex')}`, changes };
+    return { version: `h:${hash.digest('hex')}`, changes, ignored: hidden };
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

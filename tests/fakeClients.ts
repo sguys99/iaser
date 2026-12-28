@@ -43,9 +43,12 @@ if (now && now.hang && /status|app-server/.test(args)) {
   else console.log(JSON.stringify({ loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', configDirectory: home, ...login }, null, 2));
   process.exitCode = login ? login.exit || 0 : 1;
 } else if (args === 'app-server') {
+  let running = false;
   require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
     const { id, method, params } = JSON.parse(line);
-    const login = read();
+    // 실행할 때만 권한 프로필(실험 기능)을 쓴다. turn.json의 login은 그 프로세스만의 로그인이다.
+    if (method === 'initialize') running = !!params.capabilities;
+    const login = (running && plan().login) || read();
     if (login && login.raw !== undefined) return void process.stdout.write(login.raw + '\\n', () => process.exit(1));
     if (method === 'initialize') console.log(JSON.stringify({ id, result: { codexHome: (login && login.codexHome) || home } }));
     if (method === 'account/rateLimits/read') console.log(JSON.stringify({ id, result: { ordinaryUsageAllowed: true, rateLimits: {}, ...plan().limits } }));

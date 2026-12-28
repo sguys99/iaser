@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ERROR_CODES, type ErrorCode, type Evidence, type RequestOf } from '@iaser/contract';
 import { clientPath, writeJson } from './accounts.ts';
@@ -6,7 +7,7 @@ import { runChecks, type CheckRun, type CheckSet } from './checks.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
 import { runDir } from './runs.ts';
 import { openScope } from './scope.ts';
-import { readWorkspace } from './version.ts';
+import { readWorkspace, touchedSince } from './version.ts';
 
 export type WriteSummary = Extract<RequestOf<'result'>['summary'], { changedFiles: number }>;
 
@@ -20,9 +21,9 @@ export interface WriteStep extends Omit<ConnectorRun, 'mode'> {
   checkSetRef: string;
 }
 
-/** code가 없을 때만 통과다. summary 말고는 서버로 보내지 않는다. */
+/** code가 없을 때만 통과다. summary 말고는 서버로 보내지 않는다. CANCELLED는 중단을 확인했다는 뜻이고 error가 아니라 cancelResult로 보고한다. */
 export interface WriteOutcome {
-  code?: ErrorCode;
+  code?: ErrorCode | 'CANCELLED';
   summary?: WriteSummary;
   evidence?: Evidence;
   result?: ConnectorResult;
@@ -43,6 +44,8 @@ const toCode = (error: unknown): ErrorCode => {
  */
 export async function runWriteStep(root: string, connector: Connector, step: WriteStep, env = process.env): Promise<WriteOutcome> {
   const { base, baseVersion, checks, checkSetRef, ...run } = step;
+  // 링크로 받았으면 처음 가리킨 폴더만 쓴다. 도중에 링크를 바꿔도 다른 폴더를 검사하지 않는다.
+  run.workspace = await realpath(run.workspace);
   const logs: CheckRun[] = [];
   /** 검사마다 새 범위를 열어 공급자가 임시 폴더에 남긴 것을 물려받지 않는다. */
   const check = async (set: CheckSet) => {
@@ -66,24 +69,30 @@ export async function runWriteStep(root: string, connector: Connector, step: Wri
     const required = [...new Map(checks.map((item) => [JSON.stringify(item), item])).values()];
     const [first] = required;
     if (!first) return { code: 'CHECK_MISSING', logs };
-    if ((await readWorkspace(run.workspace, base)).version !== baseVersion) return { code: 'STALE_INPUT', logs };
+    const before = await readWorkspace(run.workspace, base);
+    if (before.version !== baseVersion) return { code: 'STALE_INPUT', logs };
     const reproduction = await check([first]);
     if (reproduction.version !== baseVersion) return { code: 'VERSION_CHANGED', logs };
 
+    const since = Date.now();
     result = await connector.start({ ...run, mode: 'write' });
-    // 확정된 실행 실패에는 필수 검사를 돌리지 않았다.
-    if (result.stop.reason !== 'finished') return { code: result.stop.code ?? 'CHECK_MISSING', result, logs };
+    if (result.stop.reason === 'cancelled') return { code: 'CANCELLED', result, logs };
+    if (result.stop.reason === 'failed') return { code: result.stop.code ?? 'PROVIDER_FAILED', result, logs };
+    const after = await readWorkspace(run.workspace, base);
+    const ignored = await touchedSince(run.workspace, [...new Set([...before.ignored, ...after.ignored])], since);
 
     const { version, checks: ran } = await check(required);
     const { version: now, changes } = await readWorkspace(run.workspace, base);
     if (now !== version) return { code: 'VERSION_CHANGED', result, logs };
     const changesRef = randomUUID();
-    await writeJson(join(runDir(root, run.runId), 'changes.json'), { changesRef, version, changes });
+    await writeJson(join(runDir(root, run.runId), 'changes.json'), { changesRef, version, changes, ignored });
 
     const passed = ran.filter(({ exitCode }) => exitCode === 0).length;
-    const verified = passed === required.length;
+    const allPassed = passed === required.length;
+    const verified = allPassed && version !== baseVersion;
     return {
-      ...(!verified && { code: 'CHECK_FAILED' as const }),
+      // 바꾼 것이 없으면 처음부터 통과하던 검사일 뿐이다. 수정한 결과로 인정하지 않는다.
+      ...(!verified && { code: allPassed ? 'PROVIDER_FAILED' as const : 'CHECK_FAILED' as const }),
       summary: { verified, changedFiles: changes.length, required: required.length, passed, failed: required.length - passed, merge: 'held' },
       evidence: {
         runId: run.runId, sessionRef: result.sessionRef, changesRef, baseVersion,

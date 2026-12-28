@@ -3,6 +3,7 @@ import { access, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { clientPath } from './accounts.ts';
 
 const exec = promisify(execFile);
 
@@ -36,7 +37,7 @@ export async function checkOpen(root: string, paths: readonly string[]): Promise
 export async function openScope(root: string, workspace: string, tools: readonly string[] = []): Promise<Scope> {
   const [folder, ...readable] = await Promise.all([workspace, ...tools].map((path) => realpath(path)));
   const git = async (...args: string[]) => (await exec('git', ['rev-parse', '--path-format=absolute', ...args], {
-    cwd: folder, env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+    cwd: folder, env: { PATH: clientPath(process.env.PATH), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
   })).stdout.trimEnd();
   const gitDirs = [...new Set([join(folder!, '.git'), await realpath(await git('--absolute-git-dir')), await realpath(await git('--git-common-dir'))])];
   await checkOpen(root, [folder!, ...readable, ...gitDirs]);

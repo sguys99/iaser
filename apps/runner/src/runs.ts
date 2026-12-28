@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Provider } from '@iaser/contract';
-import { isReleased, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
+import { checkAccount, isReleased, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
 import { MARKER, watchProcesses } from './processes.ts';
 import { openScope, type Scope } from './scope.ts';
@@ -76,12 +76,15 @@ export function localConnector(
   root: string, provider: Provider, env: NodeJS.ProcessEnv, drive: (run: Drive) => Promise<Omit<ConnectorResult, 'sessionRef'>>,
 ): Connector {
   const running = new Map<string, AbortController>();
+  /** 시작하기 전에 취소한 시도. 시도 ID는 다시 쓰지 않으므로 지우지 않는다. */
+  const refused = new Set<string>();
 
   async function start({ runId, accountId, mode, instruction, workspace, tools }: ConnectorRun): Promise<ConnectorResult> {
     runDir(root, runId);
     // 읽기 전용은 C03에서 넣는다. 그때까지는 부르지 않는다.
     if (mode !== 'write') throw new Error('ACCESS_DENIED');
     if (running.has(runId)) throw new Error('RESULT_UNKNOWN');
+    if (refused.has(runId)) throw new Error('NOT_SENT');
     const cancel = new AbortController();
     running.set(runId, cancel);
     let scope: Scope | undefined;
@@ -107,7 +110,12 @@ export function localConnector(
             recorded = true;
           },
         }) };
+        // 실행하는 사이에 로그인이 바뀌었으면 다른 계정의 사용량을 썼을 수 있다.
+        if (result.stop.reason === 'finished' && (await checkAccount(root, accountId, env)).status === 'mismatch') {
+          result = { ...result, cost: 'unknown', stop: { reason: 'failed', evidence: 'login changed', code: 'ACCOUNT_MISMATCH' } };
+        }
       } catch (error) {
+        result = undefined;
         failure = error;
       }
       const stopped = await processes.stop();
@@ -141,9 +149,13 @@ export function localConnector(
       const call = await readRun<Call>(root, runId, 'call.json');
       if (!call) return 'unknown';
       if (call.provider !== provider || await isReleased(root, call.accountId)) throw new Error('ACCESS_DENIED');
-      return await readRun<ConnectorResult>(root, runId, 'result.json') ?? 'unknown';
+      const result = await readRun<ConnectorResult>(root, runId, 'result.json');
+      return result && result.sessionRef === call.sessionRef ? result : 'unknown';
     },
-    requestCancel: async (runId) => running.get(runId)?.abort(),
+    requestCancel: async (runId) => {
+      refused.add(runId);
+      running.get(runId)?.abort();
+    },
   };
 }
 

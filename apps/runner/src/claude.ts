@@ -54,7 +54,7 @@ async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1',
   });
-  let cost = 'unknown' as Cost;
+  let seen: Cost | undefined;
   let code: ErrorCode | undefined;
   let ready = false;
   let result: Fields | undefined;
@@ -77,9 +77,12 @@ async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
     if (event.type === 'rate_limit_event') {
       const info = (event.rate_limit_info ?? {}) as Fields;
       if (info.isUsingOverage === true) {
-        cost = 'extra';
+        seen = 'extra';
         refuse('EXTRA_COST');
-      } else if (cost !== 'extra' && info.isUsingOverage === false && typeof info.rateLimitType === 'string') cost = 'included';
+      } else if (seen !== 'extra') {
+        // 한 번이라도 모르는 값이 오면 구독으로 두지 않는다.
+        seen = info.isUsingOverage === false && typeof info.rateLimitType === 'string' && seen !== 'unknown' ? 'included' : 'unknown';
+      }
     }
     if (event.type === 'result') result = event;
   };
@@ -97,6 +100,7 @@ async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
     if (cancelled.aborted) cancel();
     else cancelled.addEventListener('abort', cancel);
     const exitCode = await closed;
+    const cost = seen ?? 'unknown';
 
     const output = typeof result?.result === 'string' ? result.result : '';
     const evidence = `exit ${exitCode}, ${String(result?.terminal_reason ?? 'no result')}`;

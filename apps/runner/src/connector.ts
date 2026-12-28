@@ -32,5 +32,6 @@ export interface Connector {
   readonly provider: Provider;
   start(run: ConnectorRun): Promise<ConnectorResult>;
   lookup(runId: string): Promise<ConnectorResult | 'running' | 'unknown'>;
+  /** 아직 시작하지 않은 시도면 뒤에 오는 start가 NOT_SENT로 거부한다. */
   requestCancel(runId: string): Promise<void>;
 }
