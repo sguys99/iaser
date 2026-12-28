@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { expectCaught, expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, addAccount, admin, api, approve, as, claim, closeClients, createUser, exec, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn,
+  add, addAccount, admin, api, approve, as, claim, closeClients, createUser, exec, find, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn,
   signInMfa, skipped, sql, startPairing, type User,
 } from './supabase.ts';
 
@@ -174,18 +174,6 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       and (select count(*) from pgmq.q_steps q where q.message ->> 'stepId' = s.id::text)
         <> (select count(*) from public.runs r where r.step_id = s.id and r.state = 'queued')
     union all select '남은 큐 ' || q.msg_id from pgmq.q_steps q where not exists (select 1 from public.steps s where s.id::text = q.message ->> 'stepId')`);
-  /**
-   * 이 글이 든 열의 목록을 찾는 SQL. 열은 형식과 상관없이 카탈로그에서 찾으므로 새 테이블도 저절로 본다. bytea는 16진수로 찾는다.
-   * 시스템 카탈로그는 클라이언트의 글을 담지 않아 뺀다. 실행한 SQL을 모으는 pg_stat_statements는 뷰지만 본다.
-   */
-  const find = (text: string) => `select coalesce(string_agg(place, ' ' order by place), '') from (
-    select c.relnamespace::regnamespace || '.' || c.relname || '.' || a.attname as place, (xpath('/row/n/text()', query_to_xml(format(
-        'select count(*) as n from %s where %I::text ~ %L', c.oid::regclass, a.attname, '${text}|${Buffer.from(text).toString('hex')}'
-      ), false, true, '')))[1]::text::int as n
-      from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-      where (c.relkind in ('r', 'm') or c.relname = 'pg_stat_statements')
-        and c.relnamespace not in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
-  ) found where n > 0`;
   /** 켜져 있는 모든 서비스 컨테이너의 로그. */
   const containerLogs = async () => {
     const { stdout } = await exec('docker', ['ps', '--format', '{{.Names}}']);

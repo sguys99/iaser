@@ -35,6 +35,7 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/B03.test.ts` | 비밀값 제거와 작업 기록 시험. DB가 필요한 부분은 이 기기에서 건너뛴다 |
 | `pnpm exec vitest run tests/B04.test.ts` | 승인, 비용 판정, 취소와 긴급 중지 시험. 이 기기에서는 건너뛴다 |
 | `pnpm exec vitest run tests/C01.test.ts` | 계정 분리와 로그인 주체 대조 시험. 가짜 공식 클라이언트를 쓴다 |
+| `pnpm exec vitest run tests/C01.runner.test.ts` | 상주 실행기의 단일 실행, 서버 장애와 복구, 종료, LaunchAgent 재설치 시험. 가짜 서버와 가짜 `launchctl`을 쓴다 |
 | `pnpm exec vitest run tests/C01.db.test.ts` | 계정 상태·정지·해제와 상주 실행기 시험. 이 기기에서는 건너뛴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
@@ -55,6 +56,7 @@ pnpm --silent runner uninstall                                                # 
 
 - 계정은 등록된 브라우저가 추가하고 정지·해제한다. 화면은 W03에서 만든다. 추가한 계정은 실행기가 1분 안에 받는다.
 - 계정마다 `~/.iaser/accounts/<계정 ID>/home`을 `CODEX_HOME`이나 `CLAUDE_CONFIG_DIR`로 쓴다. 기존 `~/.codex`와 `~/.claude`는 읽거나 바꾸지 않는다.
+- `~/.iaser/accounts` 안의 폴더가 링크이거나 다른 사용자가 바꿀 수 있으면 그 계정은 실행하지 않는다.
 - 처음 로그인할 때 확인한 주체를 고정한다. 다른 계정으로 다시 로그인하면 그 계정은 실행하지 않는다. 다른 계정을 쓰려면 해제하고 새로 추가한다.
 - iaser 갱신 토큰은 로그인 키체인의 `app.iaser.runner` 항목에 둔다. 서버에는 `d•••@example.com`처럼 가린 식별자와 연결 상태만 보낸다.
 - 해제하면 공식 클라이언트로 로그아웃한다. 대화 기록이 든 `home` 폴더는 지우지 않으므로 필요 없으면 직접 지운다.

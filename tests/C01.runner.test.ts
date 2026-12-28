@@ -1,0 +1,349 @@
+import { spawn, type execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loginAccount, releaseAccount, saveAccount } from '@iaser/runner';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { holdRunner, poke, runDaemon } from '../apps/runner/src/daemon.ts';
+import { install, uninstall } from '../apps/runner/src/launchd.ts';
+import { keychain, type TokenStore } from '../apps/runner/src/server.ts';
+import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
+
+// 상주 실행기를 가짜 서버, 가짜 launchctl과 함께 돌린다. 실제 서버와 도는 시험은 C01.db.test.ts에 있다.
+
+const commands = vi.hoisted(() => ({ calls: [] as string[][], launchctl: '' }));
+vi.mock('node:child_process', async (original) => {
+  const real = await original<typeof import('node:child_process')>();
+  const { promisify: wrap } = await import('node:util');
+  const run = wrap(real.execFile);
+  // 이 Mac의 launchd와 키체인에 닿지 않게 launchctl은 가짜로 바꾸고 security는 부르지 못하게 한다.
+  const fake = (file: string, args: string[]) => {
+    commands.calls.push([file, ...args]);
+    return run(file === '/bin/launchctl' ? commands.launchctl : file === '/usr/bin/security' ? '/bin/cat' : file, file === '/usr/bin/security' ? [] : args);
+  };
+  return { ...real, execFile: Object.assign(() => { throw new Error('promisify로만 부른다'); }, { [wrap.custom]: fake }) as unknown as typeof execFile };
+});
+// launchd를 기다리는 간격만 줄인다.
+vi.mock('node:timers/promises', async (original) => {
+  const real = await original<typeof import('node:timers/promises')>();
+  return { ...real, setTimeout: (ms: number) => real.setTimeout(ms / 20) };
+});
+
+let fake: Awaited<ReturnType<typeof fakeClients>>;
+beforeEach(async () => {
+  fake = await fakeClients();
+  commands.calls.length = 0;
+  return () => rm(fake.root, { recursive: true, force: true });
+});
+
+/** 기다리는 시간만 줄인다. 공식 클라이언트의 제한 시간은 그대로 둔다. */
+const hurry = () => {
+  const real = setTimeout;
+  const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) =>
+    real(run, ms >= 200 && ms !== 30_000 ? ms / 200 : ms, ...args)) as typeof setTimeout);
+  onTestFinished(() => spy.mockRestore());
+};
+const until = (check: () => unknown, timeout = 20_000) => expect.poll(check, { timeout, interval: 20 });
+
+interface Row { id: string; provider: 'codex' | 'claude'; alias: string; status: string; released_at: string | null }
+
+/** 로그인, 계정 목록과 상태 보고만 답하는 서버. 실시간 연결은 받지 않는다. */
+const fakeServer = async () => {
+  const state = {
+    rows: [] as Row[], registered: true, tokens: 0, bodies: [] as string[], reports: [] as { p_account_id: string; p_status: string; p_login?: string }[],
+    /** 토큰 갱신에 대신 줄 답. */
+    refuse: undefined as { status: number; body: string; type?: string } | undefined,
+    refreshed: 0, delay: 0, down: false,
+  };
+  const server: Server = createServer((request, response) => {
+    let body = '';
+    request.on('data', (chunk: Buffer) => { body += chunk.toString(); });
+    request.on('end', () => void (async () => {
+      const send = (status: number, value?: unknown, type = 'application/json') => {
+        response.writeHead(status, { 'Content-Type': type, 'X-Supabase-Api-Version': '2024-01-01' });
+        response.end(typeof value === 'string' ? value : value === undefined ? undefined : JSON.stringify(value));
+      };
+      if (state.down) return void request.socket.destroy();
+      if (request.url!.startsWith('/auth/v1/token')) {
+        state.refreshed += 1;
+        await new Promise((resolve) => { setTimeout(resolve, state.delay); });
+        if (state.refuse) return send(state.refuse.status, state.refuse.body, state.refuse.type);
+        state.tokens += 1;
+        return send(200, { access_token: `access-secret-${state.tokens}`, refresh_token: `refresh-secret-${state.tokens}`, token_type: 'bearer', expires_in: 3_600, user: { id: 'user' } });
+      }
+      state.bodies.push(body);
+      if (request.url!.startsWith('/rest/v1/devices')) return send(200, state.registered ? [{ id: 'mac', accounts: state.rows }] : []);
+      if (request.url === '/rest/v1/rpc/report_account') {
+        const report = JSON.parse(body) as (typeof state.reports)[number];
+        state.reports.push(report);
+        state.rows.find(({ id }) => id === report.p_account_id)!.status = report.p_status;
+        return send(204);
+      }
+      send(404, { message: 'NOT_FOUND' });
+    })());
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  onTestFinished(() => { server.closeAllConnections(); server.close(); });
+  return { state, config: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, key: 'sb_publishable_test', deviceId: 'mac' } };
+};
+
+const start = async () => {
+  const { state, config } = await fakeServer();
+  const saved = { token: 'refresh-secret-0' as string | undefined };
+  const store: TokenStore = { read: async () => saved.token, write: async (value) => { saved.token = value; }, clear: async () => { saved.token = undefined; } };
+  const logs: string[] = [];
+  const consoles = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name).mockImplementation((...args) => { logs.push(args.map(String).join(' ')); }));
+  onTestFinished(() => { for (const spy of consoles) spy.mockRestore(); });
+  const run = () => {
+    const stop = new AbortController();
+    let ended: string | undefined;
+    const done = runDaemon({ root: fake.root, config, store, env: fake.env, signal: stop.signal, log: (line) => logs.push(line) }).then((result) => (ended = result));
+    onTestFinished(async () => { stop.abort(); await done; });
+    return { stop, done, ended: () => ended };
+  };
+  const row = async (provider: 'codex' | 'claude', alias: string, login = true) => {
+    const id = randomUUID();
+    if (login) {
+      await saveAccount(fake.root, { id, provider, alias });
+      await fake.choose(id, (provider === 'codex' ? codexLogin : claudeLogin)(alias));
+      expect(await loginAccount(fake.root, id, async () => true, fake.env)).toBe('connected');
+    }
+    const added: Row = { id, provider, alias, status: 'unchecked', released_at: null };
+    state.rows.push(added);
+    return added;
+  };
+  return { state, config, saved, logs, run, row };
+};
+
+describe('서버와 맞추기', () => {
+  test('등록부가 깨졌거나 확인하지 못한 계정은 확인 실패로 보고하고, 나머지 계정은 계속 맞춘다', async () => {
+    hurry();
+    const { state, logs, run, row } = await start();
+    const [torn, repinned, linked, healthy, released, lost] = [await row('codex', 'torn'), await row('codex', 'repinned'), await row('claude', 'linked'),
+      await row('claude', 'healthy'), await row('codex', 'released'), await row('codex', 'lost')];
+    for (const each of state.rows) each.status = 'connected';
+    const file = (id: string, name: string) => join(fake.root, 'accounts', id, name);
+    await writeFile(file(torn.id, 'account.json'), '{"id":');
+    await writeFile(file(repinned.id, 'subject.json'), '');
+    await chmod(file(linked.id, 'home'), 0o777);
+    // 해제한 계정의 등록부가 깨져도 로그아웃까지 마친다. 서버에서 이미 지워진 계정은 쓰지 못하게만 한다.
+    released.released_at = '2026-12-28T00:00:00Z';
+    await writeFile(file(released.id, 'account.json'), '');
+    state.rows.splice(state.rows.indexOf(lost), 1);
+    await writeFile(file(lost.id, 'account.json'), '');
+    run();
+    await until(() => state.rows.map(({ alias, status }) => `${alias} ${status}`)).toEqual(['torn connected', 'repinned unconfirmed', 'linked unconfirmed', 'healthy connected', 'released connected']);
+    await until(() => state.reports.map(({ p_account_id }) => p_account_id)).toContain(healthy.id);
+    await until(() => readdir(join(fake.root, 'accounts', released.id))).toContain('signed-out');
+    expect(await readdir(fake.home(released.id))).not.toContain('login.json');
+    expect(await readdir(join(fake.root, 'accounts', lost.id))).toContain('released');
+    expect(state.reports.map(({ p_account_id }) => p_account_id)).not.toContain(released.id);
+    expect(logs.join('\n')).not.toMatch(/@example\.com|secret|accounts\//);
+  });
+
+  test('확인하는 사이에 다시 확인하라는 신호가 오면 끝난 뒤 한 번 더 확인한다', async () => {
+    const { state, run, row } = await start();
+    const { id } = await row('claude', 'dev');
+    const login = await readFile(join(fake.home(id), 'login.json'), 'utf8');
+    await rm(join(fake.home(id), 'login.json'));
+    run();
+    await until(() => state.rows[0]!.status).toBe('signed_out');
+    // 조회가 옛 상태를 읽은 뒤 멈춰 있는 동안 다시 로그인했다.
+    await writeFile(join(fake.home(id), 'hold'), '');
+    const before = (await fake.calls(id)).length;
+    expect(await poke(fake.root)).toBe(true);
+    await until(async () => (await fake.calls(id)).length).toBe(before + 1);
+    await writeFile(join(fake.home(id), 'login.json'), login);
+    expect(await poke(fake.root)).toBe(true);
+    await new Promise((resolve) => { setTimeout(resolve, 200); });
+    await rm(join(fake.home(id), 'hold'));
+    await until(() => state.rows[0]!.status, 5_000).toBe('connected');
+  });
+
+  test('알림을 받지 못해도 주기 조회로 계정 추가와 해제를 맞춘다', async () => {
+    hurry();
+    const { state, run, row } = await start();
+    run();
+    await until(() => state.bodies.length).toBeGreaterThan(0);
+    const { id } = await row('codex', 'dev', false);
+    await until(() => state.rows[0]!.status).toBe('signed_out');
+    expect(await readdir(join(fake.root, 'accounts', id))).toContain('home');
+    state.rows[0]!.released_at = '2026-12-28T00:00:00Z';
+    await until(() => readdir(join(fake.root, 'accounts', id))).toContain('signed-out');
+  });
+
+  test.each([
+    ['연결 끊김', undefined], ['서버 오류', { status: 500, body: '{}' }], ['요청 제한', { status: 429, body: '{"code":"over_request_rate_limit","message":"x"}' }],
+    ['사용량 제한', { status: 402, body: '{"message":"exceed_usage"}' }], ['일시 중지한 프로젝트', { status: 540, body: 'paused', type: 'text/plain' }],
+    ['중간 서버의 차단 화면', { status: 403, body: '<html></html>', type: 'text/html' }],
+  ])('로그인을 갱신하지 못해도(%s) 저장한 토큰을 지우거나 끝내지 않고, 풀리면 이어진다', async (_, refuse) => {
+    hurry();
+    const { state, saved, logs, run, row } = await start();
+    await row('codex', 'dev');
+    if (refuse) state.refuse = refuse;
+    else state.down = true;
+    const { ended } = run();
+    await until(() => logs.join('\n')).toContain('OFFLINE');
+    expect([saved.token, ended()]).toEqual(['refresh-secret-0', undefined]);
+    state.refuse = undefined;
+    state.down = false;
+    const now = Date.now.bind(Date);
+    // 클라이언트는 실패한 갱신을 1분 동안 다시 하지 않는다.
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + 120_000);
+    onTestFinished(() => clock.mockRestore());
+    await until(() => state.rows[0]!.status).toBe('connected');
+    expect([saved.token, ended()]).toEqual(['refresh-secret-1', undefined]);
+    expect(logs.join('\n')).not.toMatch(/secret|@example\.com/);
+  });
+
+  test('서버가 갱신 토큰을 거부하면 토큰을 지우고 끝난다. 공급자 로그인은 그대로 둔다', async () => {
+    const { state, saved, run, row } = await start();
+    const { id } = await row('codex', 'dev');
+    state.refuse = { status: 400, body: '{"code":"refresh_token_not_found","message":"x"}' };
+    expect(await run().done).toBe('ended');
+    expect(saved.token).toBeUndefined();
+    expect(await readdir(fake.home(id))).toContain('login.json');
+  });
+
+  test('서버에는 가린 식별자와 상태만 보내고, 기록과 명령 인수에 토큰과 이메일을 남기지 않는다', async () => {
+    const { state, saved, logs, run, row } = await start();
+    for (const provider of ['codex', 'claude'] as const) await row(provider, `${provider}-dev`);
+    run();
+    await until(() => state.reports.length).toBe(2);
+    expect(state.reports).toEqual(state.rows.map(({ id }) => ({ p_account_id: id, p_status: 'connected', p_login: 'c•••@example.com' })));
+    expect(state.bodies.join('\n')).not.toMatch(/-dev|user-|ws-|org-|secret|c01-/);
+    expect(saved.token).toBe('refresh-secret-1');
+    expect(logs.join('\n')).not.toMatch(/secret|@example\.com/);
+    await keychain().write('refresh-secret-9');
+    expect(commands.calls.filter(([file]) => file === '/usr/bin/security')).toEqual([['/usr/bin/security', '-i']]);
+    expect(JSON.stringify((await fake.calls(state.rows[0]!.id)))).not.toContain('secret');
+  });
+});
+
+describe('단일 실행', () => {
+  /** 잠금을 쥔 채 비정상 종료한 실행기. */
+  const crash = async () => {
+    const code = `const { holdRunner } = await import(${JSON.stringify(pathToFileURL(fileURLToPath(new URL('../apps/runner/src/daemon.ts', import.meta.url))).href)});
+      await holdRunner(${JSON.stringify(fake.root)}); process.kill(process.pid, 'SIGKILL');`;
+    await new Promise((resolve) => { spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: 'inherit' }).on('close', resolve); });
+    expect((await stat(join(fake.root, 'runner.sock'))).isSocket()).toBe(true);
+  };
+
+  test('비정상 종료 뒤 여럿이 동시에 다시 떠도 하나만 남고, 그 하나에 신호가 닿는다', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      await crash();
+      let poked = 0;
+      const results = await Promise.allSettled(Array.from({ length: 6 }, () => holdRunner(fake.root, () => { poked += 1; })));
+      const held = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+      const errors = results.flatMap((result) => (result.status === 'rejected' ? [(result.reason as Error).message] : []));
+      try {
+        expect(held).toHaveLength(1);
+        expect(new Set(errors)).toEqual(new Set(['ALREADY_RUNNING']));
+        const before = poked;
+        expect(await poke(fake.root)).toBe(true);
+        await until(() => poked).toBeGreaterThan(before);
+      } finally {
+        await Promise.all(held.map((server) => new Promise((resolve) => server.close(resolve))));
+      }
+    }
+  });
+
+  test('종료 신호를 받으면 갱신 중이던 토큰을 저장하고 끝난다', async () => {
+    const { state, config } = await fakeServer();
+    state.delay = 1_500;
+    const home = join(fake.root, 'user');
+    await mkdir(join(home, '.iaser'), { recursive: true, mode: 0o700 });
+    await chmod(join(home, '.iaser'), 0o700);
+    await writeFile(join(home, '.iaser/config.json'), JSON.stringify(config));
+    const token = join(fake.root, 'token');
+    await writeFile(token, 'refresh-secret-0');
+    // 이 Mac의 키체인 대신 파일을 쓴다.
+    const preload = join(fake.root, 'preload.mjs');
+    await writeFile(preload, `import cp from 'node:child_process'; import fs from 'node:fs'; import { syncBuiltinESMExports } from 'node:module'; import { promisify } from 'node:util';
+      cp.execFile = Object.assign(() => { throw new Error('막음'); }, { [promisify.custom]: (file, args) => {
+        if (file !== '/usr/bin/security') throw new Error('막음');
+        let done; const result = new Promise((resolve) => { done = resolve; });
+        return Object.assign(result, { child: { stdin: { end: (input) => {
+          if (args[0] === '-i') fs.writeFileSync(${JSON.stringify(token)}, input.match(/-w (\\S+)/)[1]);
+          done({ stdout: args[0] === 'find-generic-password' ? fs.readFileSync(${JSON.stringify(token)}, 'utf8') : '' });
+        } } } });
+      } }); syncBuiltinESMExports();`);
+    const child = spawn(process.execPath, ['--import', preload, fileURLToPath(new URL('../apps/runner/src/main.ts', import.meta.url)), 'run'], {
+      env: { ...fake.env, HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+    const closed = new Promise<[number | null, NodeJS.Signals | null]>((resolve) => { child.on('close', (code, signal) => resolve([code, signal])); });
+    await until(() => state.refreshed).toBe(1);
+    child.kill('SIGTERM');
+    const [code] = await closed;
+    expect(await readFile(token, 'utf8')).toBe('refresh-secret-1');
+    // 0이면 launchd가 다시 띄우지 않는다. 0은 등록이 끝났을 때만 쓴다.
+    expect(code).toBe(143);
+    expect(output).not.toMatch(/secret/);
+  });
+});
+
+describe('LaunchAgent', () => {
+  /** 내린 뒤에도 잠시 남아 있고, 남아 있는 동안에는 새로 올리지 못하는 launchctl. */
+  const fakeLaunchctl = async (lingers: number) => {
+    commands.launchctl = join(fake.root, 'launchctl');
+    const at = (name: string) => JSON.stringify(join(fake.root, name));
+    await writeFile(commands.launchctl, `#!${process.execPath}
+      const fs = require('node:fs'); const [command] = process.argv.slice(2);
+      const left = fs.existsSync(${at('loaded')}) ? Number(fs.readFileSync(${at('loaded')}, 'utf8')) : 0;
+      fs.appendFileSync(${at('order')}, command + '\\n');
+      if (command === 'bootout') { if (left === 0) process.exit(3); if (left > Date.now() && left !== 9e15) process.exit(36); fs.writeFileSync(${at('loaded')}, String(Date.now() + ${lingers})); }
+      if (command === 'print') process.exit(left > Date.now() ? 0 : 113);
+      if (command === 'bootstrap') { if (left > Date.now()) process.exit(5); fs.writeFileSync(${at('loaded')}, '9e15'); }
+    `);
+    await chmod(commands.launchctl, 0o755);
+  };
+  const agent = () => join(fake.root, 'Library/LaunchAgents/app.iaser.runner.plist');
+  beforeEach(() => {
+    vi.stubEnv('HOME', fake.root);
+    if (homedir() !== fake.root) throw new Error('이 Mac의 LaunchAgents를 건드릴 수 있어 멈춘다.');
+    return () => void vi.unstubAllEnvs();
+  });
+
+  test('다시 설치할 때 옛 실행기가 완전히 내려간 뒤에 올린다', async () => {
+    await fakeLaunchctl(700);
+    for (let round = 0; round < 3; round += 1) await install(fake.root, '/app/main.ts');
+    expect(await readFile(join(fake.root, 'loaded'), 'utf8')).toBe('9e15');
+    expect((await stat(agent())).mode & 0o777).toBe(0o600);
+    await uninstall();
+    await uninstall();
+    await expect(stat(agent())).rejects.toThrow('ENOENT');
+    // 인수에는 이름과 경로만 있다.
+    expect(new Set(commands.calls.flat().filter((word) => !word.startsWith('/')))).toEqual(new Set(['bootout', 'print', 'bootstrap', `gui/${process.getuid!()}`, `gui/${process.getuid!()}/app.iaser.runner`]));
+  });
+
+  test('끝내 내려가지 않으면 멈췄다고 하지 않고 설정 파일을 남긴다', async () => {
+    await fakeLaunchctl(600_000);
+    await install(fake.root, '/app/main.ts');
+    await expect(uninstall()).rejects.toThrow('STILL_RUNNING');
+    await expect(install(fake.root, '/app/main.ts')).rejects.toThrow('STILL_RUNNING');
+    expect((await stat(agent())).isFile()).toBe(true);
+  });
+});
+
+test('해제한 계정은 실행기를 다시 띄워도 로그아웃한 채로 남는다', async () => {
+  const { state, run, row } = await start();
+  const { id } = await row('claude', 'dev');
+  expect(await releaseAccount(fake.root, id, fake.env)).toBe(true);
+  state.rows[0]!.released_at = '2026-12-28T00:00:00Z';
+  for (let round = 0; round < 2; round += 1) {
+    const before = state.bodies.length;
+    const daemon = run();
+    await until(() => state.bodies.length).toBeGreaterThan(before);
+    daemon.stop.abort();
+    expect(await daemon.done).toBe('stopped');
+  }
+  expect(state.reports).toEqual([]);
+  expect(await readdir(fake.home(id))).not.toContain('login.json');
+});
+

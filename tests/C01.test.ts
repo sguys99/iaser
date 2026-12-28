@@ -1,12 +1,12 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { access, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ACCOUNT_STATUSES, type Provider } from '@iaser/contract';
 import { checkAccount, listAccounts, loginAccount, maskLogin, openAccount, releaseAccount, saveAccount } from '@iaser/runner';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { beforeEach, describe, expect, onTestFinished, test } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { holdRunner, poke, subscribe } from '../apps/runner/src/daemon.ts';
 import { plist } from '../apps/runner/src/launchd.ts';
 import { keychain, STATUS_TEXT } from '../apps/runner/src/server.ts';
@@ -72,7 +72,86 @@ describe('계정 분리', () => {
     await rm(fake.home(other), { recursive: true });
     await symlink(fake.home(id), fake.home(other));
     await expect(open(other)).rejects.toThrow('FOLDER_NOT_PRIVATE');
-    await expect(saveAccount(fake.root, { id: '../../x', provider: 'codex', alias: 'x' })).rejects.toThrow('ACCOUNT_NOT_FOUND');
+    for (const bad of ['../../x', `${id}/../${other}`, `${id}/`, id.toUpperCase(), '', '.']) {
+      await expect(saveAccount(fake.root, { id: bad, provider: 'codex', alias: 'x' }), bad).rejects.toThrow('ACCOUNT_NOT_FOUND');
+      for (const use of [open, login, check, (value: string) => releaseAccount(fake.root, value, fake.env)]) await expect(use(bad), bad).rejects.toThrow('ACCOUNT_NOT_FOUND');
+    }
+  });
+
+  test('계정 폴더 전체를 다른 계정으로 돌린 링크와 다른 사용자가 바꿀 수 있던 폴더는 쓰지 않는다', async () => {
+    const [id, other] = [await connected('codex', 'dev'), await connected('codex', 'review')];
+    const at = (name: string) => join(fake.root, 'accounts', name);
+    await rename(at(other), at('moved'));
+    await symlink(at(id), at(other));
+    const refused = 'FOLDER_NOT_PRIVATE';
+    for (const use of [open, login, check, (value: string) => releaseAccount(fake.root, value, fake.env)]) await expect(use(other)).rejects.toThrow(refused);
+    await expect(saveAccount(fake.root, { id: other, provider: 'codex', alias: 'review' })).rejects.toThrow(refused);
+    // 링크를 따라가 멀쩡한 계정을 해제하거나 그 계정의 이름으로 목록에 넣지 않는다.
+    expect(await listAccounts(fake.root)).toEqual([{ id, provider: 'codex', alias: 'dev', released: false }]);
+    expect((await open(id)).home).toBe(fake.home(id));
+
+    await rm(at(other));
+    await rename(at('moved'), at(other));
+    expect((await open(other)).home).toBe(fake.home(other));
+    for (const path of [fake.home(other), at(other), join(fake.root, 'accounts')]) {
+      await chmod(path, 0o770);
+      await expect(open(other), path).rejects.toThrow(refused);
+      await chmod(path, 0o700);
+    }
+    // 읽기만 열려 있던 폴더는 좁혀서 쓴다.
+    await chmod(fake.home(other), 0o755);
+    await open(other);
+    expect((await stat(fake.home(other))).mode & 0o777).toBe(0o700);
+
+    await rename(join(fake.root, 'accounts'), join(fake.root, 'elsewhere'));
+    await symlink(join(fake.root, 'elsewhere'), join(fake.root, 'accounts'));
+    await expect(open(id)).rejects.toThrow(refused);
+  });
+
+  test('깨지거나 잘린 등록부로 열지 않고, 주체를 다시 고정하지 않으며, 다른 계정은 그대로 쓴다', async () => {
+    const [id, other] = [await connected('claude', 'dev'), await connected('claude', 'review')];
+    const file = (name: string) => join(fake.root, 'accounts', id, name);
+    const [account, subject] = [await readFile(file('account.json'), 'utf8'), await readFile(file('subject.json'), 'utf8')];
+    const broken = { ...JSON.parse(account) as object };
+    for (const text of ['', account.slice(0, -5), 'null', '[]', JSON.stringify({ ...broken, id: other }), JSON.stringify({ ...broken, provider: 'other' })]) {
+      await writeFile(file('account.json'), text);
+      await expect(open(id), text).rejects.toThrow('ACCOUNT_NOT_FOUND');
+      expect((await listAccounts(fake.root)).map((found) => found.id), text).toEqual([other]);
+      expect(await check(other), text).toBe('connected');
+    }
+    await saveAccount(fake.root, { id, provider: 'claude', alias: 'dev' });
+    expect(await check(id)).toBe('connected');
+
+    for (const text of ['', subject.slice(0, -5), 'null', '{}', '[]', '{"email":null,"user":null,"workspace":null}', '{"email":"dev@example.com","user":null,"workspace":null}']) {
+      await writeFile(file('subject.json'), text);
+      await expect(open(id), text).rejects.toThrow('ACCOUNT_MISMATCH');
+      await fake.choose(id, claudeLogin('dev'));
+      expect(await login(id), text).toBe('unconfirmed');
+      expect(await readFile(file('subject.json'), 'utf8')).toBe(text);
+    }
+    await fake.choose(other, claudeLogin('review'));
+    expect(await login(other)).toBe('connected');
+  });
+
+  test('한 계정을 다시 로그인하거나 해제해도 나머지 계정의 설정 경로, 환경과 주체가 그대로다', async () => {
+    const ids: string[] = [];
+    for (const provider of ['codex', 'claude'] as const) for (const name of ['dev', 'review']) ids.push(await connected(provider, `${provider}-${name}`));
+    const view = (id: string) => Promise.all([open(id), checkAccount(fake.root, id, fake.env), readFile(join(fake.root, 'accounts', id, 'subject.json'), 'utf8')]);
+    const before = new Map(await Promise.all(ids.map(async (id) => [id, await view(id)] as const)));
+    expect(new Set([...before.values()].map(([{ home }]) => home)).size).toBe(4);
+    for (const [index, id] of ids.entries()) {
+      const make = LOGIN[index < 2 ? 'codex' : 'claude'];
+      const others = ids.slice(index + 1);
+      const same = async () => { for (const other of others) expect(await view(other)).toEqual(before.get(other)); };
+      await fake.choose(id, make('private'));
+      expect(await login(id)).toBe('mismatch');
+      await same();
+      await rm(join(fake.home(id), 'login.json'));
+      expect(await check(id)).toBe('signed_out');
+      await same();
+      expect(await releaseAccount(fake.root, id, fake.env)).toBe(true);
+      await same();
+    }
   });
 });
 
@@ -114,6 +193,7 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
       ['API 키', provider === 'codex' ? { account: { type: 'apiKey' } } : make('dev', { authMethod: 'api_key', apiKeySource: 'ANTHROPIC_API_KEY' }), 'not_subscription', 'ACCOUNT_MISMATCH'],
       ['다른 제공자', provider === 'codex' ? make('dev', { requiresOpenaiAuth: false }) : make('dev', { apiProvider: 'bedrock' }), 'not_subscription', 'ACCOUNT_MISMATCH'],
       ['다른 설정 폴더', make('dev', provider === 'codex' ? { codexHome: '/other' } : { configDirectory: '/other' }), 'unconfirmed', 'ACCOUNT_MISMATCH'],
+      ['대소문자만 다른 이메일', make('dev', email('Dev@example.com')), 'mismatch', 'ACCOUNT_MISMATCH'],
       ['깨진 답', { raw: '{' }, 'unconfirmed', 'ACCOUNT_MISMATCH'],
       ['빈 답', { raw: '' }, 'unconfirmed', 'ACCOUNT_MISMATCH'],
     ];
@@ -126,9 +206,50 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
     await expect(open(id)).rejects.toThrow('AUTH_EXPIRED');
     // 공식 클라이언트가 없을 때.
     await expect(openAccount(fake.root, id, { ...fake.env, PATH: '/nonexistent' })).rejects.toThrow('ACCOUNT_MISMATCH');
-    // 대소문자만 다른 이메일은 같은 주체다.
-    await fake.set(id, make('dev', email('Dev@Example.com')));
+    await fake.set(id, make('dev'));
     expect(await check(id)).toBe('connected');
+  });
+
+  test('작업 공간을 모르는 로그인은 고정하지 않는다', async () => {
+    const id = await addAccount(provider);
+    await fake.choose(id, make('dev', provider === 'codex' ? { workspaceRouting: null } : { orgId: null }));
+    expect(await login(id)).toBe('unconfirmed');
+    // 같은 이메일로 다른 조직에 들어가도 열리지 않는다.
+    await fake.set(id, make('dev', provider === 'codex' ? { workspaceRouting: { chatgptAccountId: 'ws-other' } } : { orgId: 'org-other' }));
+    await expect(open(id)).rejects.toThrow('AUTH_EXPIRED');
+  });
+
+  test('답하지 않는 클라이언트는 시간이 지나면 그 자식까지 끝내고 열지 않는다', async () => {
+    const id = await connected(provider, 'dev');
+    await fake.set(id, make('dev', { hang: true }));
+    const real = setTimeout;
+    const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(run, ms === 30_000 ? 1_500 : ms)) as typeof setTimeout);
+    onTestFinished(() => spy.mockRestore());
+    const result = open(id).then(() => 'opened', (error: Error) => error.message);
+    expect(await Promise.race([result, new Promise((resolve) => void real(resolve, 10_000, '끝나지 않음'))])).toBe('ACCOUNT_MISMATCH');
+    const pids = JSON.parse(await readFile(join(fake.home(id), 'pids.json'), 'utf8')) as number[];
+    expect(pids).toHaveLength(2);
+    const alive = () => pids.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
+    try {
+      await expect.poll(alive, { timeout: 3_000 }).toEqual([]);
+    } finally {
+      for (const pid of alive()) process.kill(pid, 'SIGKILL');
+    }
+  });
+
+  test('로그인하는 사이에 해제되면 방금 한 로그인까지 로그아웃한다', async () => {
+    const id = await connected(provider, 'dev');
+    await fake.choose(id, make('dev'));
+    await writeFile(join(fake.home(id), 'hold'), '');
+    const pending = login(id);
+    await expect.poll(async () => (await fake.calls(id)).at(-1)!.args).toMatch(/login/);
+    // 상주 실행기가 해제를 마쳤다. 조회가 멈추지 않게 표시만 만든다.
+    for (const name of ['released', 'signed-out']) await writeFile(join(fake.root, 'accounts', id, name), '');
+    await rm(join(fake.home(id), 'login.json'));
+    await rm(join(fake.home(id), 'hold'));
+    expect(await pending).toBe('released');
+    expect(await readdir(fake.home(id))).not.toContain('login.json');
+    expect(await readdir(join(fake.root, 'accounts', id))).toContain('signed-out');
   });
 
   test('이미 연결한 로그인은 다른 계정에 연결하지 않는다', async () => {
@@ -170,6 +291,13 @@ test('서버에 보내는 로그인 식별자는 첫 글자와 도메인만 남�
   expect(Object.keys(STATUS_TEXT).sort()).toEqual([...ACCOUNT_STATUSES.filter((status) => status !== 'unchecked'), 'released'].sort());
 });
 
+test('비정상 종료한 Claude Code의 답은 믿지 않는다', async () => {
+  const id = await connected('claude', 'dev');
+  await fake.set(id, claudeLogin('dev', { exit: 1 }));
+  expect(await check(id)).toBe('unconfirmed');
+  await expect(open(id)).rejects.toThrow('ACCOUNT_MISMATCH');
+});
+
 describe('실행기', () => {
   test('하나만 뜨고, 비정상 종료로 남은 소켓은 치우며, 접속하면 다시 확인한다', async () => {
     let pokes = 0;
@@ -177,7 +305,7 @@ describe('실행기', () => {
     const first = await holdRunner(fake.root, () => { pokes += 1; });
     await expect(holdRunner(fake.root)).rejects.toThrow('ALREADY_RUNNING');
     expect(await poke(fake.root)).toBe(true);
-    await expect.poll(() => pokes).toBe(2);
+    await expect.poll(() => pokes).toBe(1);
     await new Promise((resolve) => first.close(resolve));
 
     // 소켓 파일만 남기고 죽은 프로세스.

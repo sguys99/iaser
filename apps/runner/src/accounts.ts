@@ -26,29 +26,49 @@ export type LocalStatus = Exclude<AccountStatus, 'unchecked'> | 'released';
 const CLIENT_TIMEOUT_MS = 30_000;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-/** 소유자만 읽는 폴더로 만든다. 다른 곳을 가리키는 링크나 다른 사용자의 폴더면 던진다. */
+/** 다른 곳을 가리키는 링크, 다른 사용자의 폴더, 다른 사용자가 바꿀 수 있던 폴더면 던진다. */
+async function checkDir(path: string): Promise<void> {
+  const info = await lstat(path);
+  if (!info.isDirectory() || info.uid !== process.getuid!() || info.mode & 0o022) throw new Error('FOLDER_NOT_PRIVATE');
+}
+
+/** 소유자만 읽는 폴더로 만든다. */
 export async function privateDir(path: string): Promise<string> {
   await mkdir(path, { recursive: true, mode: 0o700 });
-  const info = await lstat(path);
-  if (!info.isDirectory() || info.uid !== process.getuid!()) throw new Error('FOLDER_NOT_PRIVATE');
+  await checkDir(path);
   await chmod(path, 0o700);
   return realpath(path);
 }
 
-const accountDir = (root: string, id: string) => {
+const accountPath = (root: string, id: string) => {
   if (!UUID.test(id)) throw new Error('ACCOUNT_NOT_FOUND');
   return join(root, 'accounts', id);
 };
+
+/** 이미 있는 계정 폴더. 링크로 바뀌었으면 다른 계정의 폴더를 쓰게 되므로 던진다. */
+async function accountDir(root: string, id: string): Promise<string> {
+  const dir = accountPath(root, id);
+  try {
+    await checkDir(join(root, 'accounts'));
+    await checkDir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('ACCOUNT_NOT_FOUND', { cause: error });
+    throw error;
+  }
+  return dir;
+}
 const exists = (path: string) => lstat(path).then(() => true, (error: NodeJS.ErrnoException) => {
   if (error.code === 'ENOENT') return false;
   throw error;
 });
 
-async function readJson<T>(path: string): Promise<T | undefined> {
+/** 없으면 undefined, 깨졌으면 null이다. */
+async function readJson(path: string): Promise<Record<string, unknown> | null | undefined> {
   try {
-    return JSON.parse(await readFile(path, 'utf8')) as T;
+    return JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown> | null;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    if (error instanceof SyntaxError) return null;
     throw error;
   }
 }
@@ -72,27 +92,41 @@ async function pinSubject(dir: string, subject: Subject): Promise<void> {
 }
 
 export async function saveAccount(root: string, { id, provider, alias }: Account): Promise<void> {
-  const dir = accountDir(root, id);
+  const dir = accountPath(root, id);
   await privateDir(join(root, 'accounts'));
   await privateDir(dir);
   await privateDir(join(dir, 'home'));
   await writeJson(join(dir, 'account.json'), { id, provider, alias });
 }
 
-/** 해제한 계정까지 모두. */
-export async function listAccounts(root: string): Promise<(Account & { released: boolean })[]> {
-  const ids = await readdir(join(root, 'accounts')).catch((error: NodeJS.ErrnoException) => {
+async function readAccount(dir: string, id: string): Promise<Account> {
+  const { id: saved, provider, alias } = (await readJson(join(dir, 'account.json'))) ?? {};
+  if (saved !== id || (provider !== 'codex' && provider !== 'claude') || typeof alias !== 'string') throw new Error('ACCOUNT_NOT_FOUND');
+  return { id, provider, alias };
+}
+
+/** 이 Mac에 폴더가 있는 계정 ID. 해제했거나 등록부가 깨진 것도 들어 있다. */
+export async function accountIds(root: string): Promise<string[]> {
+  const names = await readdir(join(root, 'accounts')).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  const accounts = await Promise.all(ids.filter((id) => UUID.test(id)).map(async (id) => {
-    const account = await readJson<Account>(join(accountDir(root, id), 'account.json'));
-    return account && { ...account, released: await isReleased(root, id) };
+  return names.filter((name) => UUID.test(name));
+}
+
+/** 해제한 계정까지 모두. 등록부가 깨진 계정은 뺀다. 해제하지 않았으면 상주 실행기가 서버 목록으로 다시 만든다. */
+export async function listAccounts(root: string): Promise<(Account & { released: boolean })[]> {
+  const accounts = await Promise.all((await accountIds(root)).map(async (id) => {
+    try {
+      return { ...await readAccount(await accountDir(root, id), id), released: await isReleased(root, id) };
+    } catch {
+      return undefined;
+    }
   }));
   return accounts.filter((account) => account !== undefined);
 }
 
-export const isReleased = (root: string, id: string) => exists(join(accountDir(root, id), 'released'));
+export const isReleased = async (root: string, id: string) => exists(join(await accountDir(root, id), 'released'));
 
 /**
  * 공식 클라이언트에 넘기는 환경 변수의 전부. 부모의 값은 아래 이름만 물려준다. ANTHROPIC_API_KEY, OPENAI_API_KEY, CODEX_HOME처럼
@@ -114,29 +148,40 @@ function clientEnv(provider: Provider, dir: string, home: string, parent: NodeJS
 export interface Client { account: Account; home: string; env: NodeJS.ProcessEnv }
 
 async function client(root: string, id: string, parent: NodeJS.ProcessEnv): Promise<Client> {
-  const dir = accountDir(root, id);
-  const account = await readJson<Account>(join(dir, 'account.json'));
-  if (!account) throw new Error('ACCOUNT_NOT_FOUND');
+  const dir = await accountDir(root, id);
+  const account = await readAccount(dir, id);
   const home = await privateDir(join(dir, 'home'));
   return { account, home, env: clientEnv(account.provider, dir, home, parent) };
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
-const lower = (email: string) => email.toLowerCase();
 
-/** 공식 클라이언트를 띄워 표준 출력의 줄을 done이 값을 낼 때까지 읽는다. 끝까지 값이 없거나 시간이 지나면 undefined다. */
-function ask<T>({ home, env }: Client, file: string, args: string[], input: string, done: (line: string) => T | undefined) {
-  return new Promise<T | undefined>((resolve) => {
-    let answer: T | undefined;
-    const child = spawn(file, args, { cwd: home, env, stdio: ['pipe', 'pipe', 'ignore'], timeout: CLIENT_TIMEOUT_MS, killSignal: 'SIGKILL' });
-    child.on('error', () => resolve(undefined));
-    child.on('close', () => resolve(answer));
+/**
+ * 공식 클라이언트를 뒤에서 띄워 입력을 넣고, 표준 출력의 줄마다 onLine을 부르며 끝나기를 기다린다. onLine이 참을 내면 바로 끝낸다.
+ * 클라이언트가 띄운 프로세스까지 함께 끝나게 프로세스 묶음을 따로 만든다. npm으로 설치한 codex는 실제 프로그램을 자식으로 띄운다.
+ * 스스로 정상 종료했을 때만 참이다.
+ */
+function ask({ home, env }: Client, file: string, args: string[], input = '', onLine: (line: string) => boolean = () => false) {
+  return new Promise<boolean>((resolve) => {
+    const child = spawn(file, args, { cwd: home, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true });
+    const kill = (signal: NodeJS.Signals) => {
+      try {
+        process.kill(-child.pid!, signal);
+      } catch {
+        // 이미 끝났거나 뜨지 못했다.
+      }
+    };
+    const timer = setTimeout(() => kill('SIGKILL'), CLIENT_TIMEOUT_MS);
+    const finish = (done: boolean) => {
+      clearTimeout(timer);
+      resolve(done);
+    };
+    child.on('error', () => finish(false));
+    child.on('close', (code) => finish(code === 0));
     child.stdin.on('error', () => undefined);
     child.stdin.write(input);
     createInterface({ input: child.stdout }).on('line', (line) => {
-      if (answer !== undefined) return;
-      answer = done(line);
-      if (answer !== undefined) child.stdin.end(() => child.kill());
+      if (onLine(line)) child.stdin.end(() => kill('SIGTERM'));
     });
   });
 }
@@ -149,7 +194,7 @@ async function codexLogin(run: Client): Promise<Login> {
     { method: 'initialized' },
     { id: 2, method: 'account/read', params: { refreshToken: false } },
   ];
-  const login = await ask<Login>(run, 'codex', ['app-server'], messages.map((message) => `${JSON.stringify(message)}\n`).join(''), (line) => {
+  const read = (line: string): Login | undefined => {
     let message: Message;
     try {
       message = JSON.parse(line) as Message;
@@ -168,7 +213,14 @@ async function codexLogin(run: Client): Promise<Login> {
     if (account.type !== 'chatgpt') return { status: 'not_subscription' };
     const email = text(account.email);
     const routing = result.workspaceRouting as { chatgptAccountId?: unknown } | null | undefined;
-    return email ? { subject: { email: lower(email), user: text(result.userId), workspace: text(routing?.chatgptAccountId) } } : { status: 'unconfirmed' };
+    const workspace = text(routing?.chatgptAccountId);
+    // 작업 공간을 고르지 않은 로그인은 null로 온다. 어느 조직으로 실행될지 알 수 없다.
+    return email && workspace ? { subject: { email, user: text(result.userId), workspace } } : { status: 'unconfirmed' };
+  };
+  let login: Login | undefined;
+  await ask(run, 'codex', ['app-server'], messages.map((message) => `${JSON.stringify(message)}\n`).join(''), (line) => {
+    login ??= read(line);
+    return login !== undefined;
   });
   return login ?? { status: 'unconfirmed' };
 }
@@ -176,9 +228,9 @@ async function codexLogin(run: Client): Promise<Login> {
 /** `claude auth status`. 로그인하지 않았으면 종료 코드가 1이지만 답은 같은 JSON이다. */
 async function claudeLogin(run: Client): Promise<Login> {
   let output = '';
-  await ask(run, 'claude', ['auth', 'status', '--json'], '', (line) => {
+  const done = await ask(run, 'claude', ['auth', 'status', '--json'], '', (line) => {
     output += line;
-    return undefined;
+    return false;
   });
   let status: Record<string, unknown>;
   try {
@@ -188,19 +240,19 @@ async function claudeLogin(run: Client): Promise<Login> {
   }
   if ((status.configDirectory ?? run.home) !== run.home) return { status: 'unconfirmed' };
   if (status.loggedIn === false) return { status: 'signed_out' };
-  if (status.loggedIn !== true) return { status: 'unconfirmed' };
+  if (status.loggedIn !== true || !done) return { status: 'unconfirmed' };
   if (status.authMethod !== 'claude.ai' || status.apiProvider !== 'firstParty' || status.apiKeySource) return { status: 'not_subscription' };
   const [email, workspace] = [text(status.email), text(status.orgId)];
-  return email && workspace ? { subject: { email: lower(email), user: null, workspace } } : { status: 'unconfirmed' };
+  return email && workspace ? { subject: { email, user: null, workspace } } : { status: 'unconfirmed' };
 }
 
 const readLogin = (run: Client) => (run.account.provider === 'codex' ? codexLogin(run) : claudeLogin(run));
 
-/** 고정한 값만 대조한다. 고정한 값을 이번에 알려 주지 않으면 같은 주체인지 알 수 없다. */
+/** 글자 그대로 대조한다. 한쪽에만 있는 값이 있으면 같은 주체인지 알 수 없다. */
 function compare(pinned: Subject, now: Subject): 'connected' | 'mismatch' | 'unconfirmed' {
-  const known = (['email', 'user', 'workspace'] as const).filter((key) => pinned[key] !== null);
-  if (known.some((key) => now[key] !== null && now[key] !== pinned[key])) return 'mismatch';
-  return known.every((key) => now[key] !== null) ? 'connected' : 'unconfirmed';
+  const different = (['email', 'user', 'workspace'] as const).filter((key) => now[key] !== pinned[key]);
+  if (different.some((key) => now[key] !== null && pinned[key] !== null)) return 'mismatch';
+  return different.length === 0 ? 'connected' : 'unconfirmed';
 }
 
 /** 첫 글자와 도메인만 남긴다. 서버와 화면에는 이 값만 보낸다. */
@@ -210,12 +262,18 @@ export function maskLogin(email: string): string | undefined {
   return /^[^@\s\p{Cc}/\\]•••@[0-9A-Za-z.-]{1,100}$/u.test(masked) ? masked : undefined;
 }
 
-const pinnedSubject = (root: string, id: string) => readJson<Subject>(join(accountDir(root, id), 'subject.json'));
+/** 고정한 주체. 없으면 undefined, 깨졌으면 null이다. 깨진 것을 없는 것으로 보면 다른 주체를 새로 고정하게 된다. */
+async function pinnedSubject(root: string, id: string): Promise<Subject | null | undefined> {
+  const saved = await readJson(join(await accountDir(root, id), 'subject.json'));
+  if (!saved) return saved;
+  const [email, user, workspace] = [text(saved.email), text(saved.user), text(saved.workspace)];
+  return email && workspace ? { email, user, workspace } : null;
+}
 
 async function checkClient(root: string, run: Client): Promise<LocalStatus> {
   const { id } = run.account;
   const pinned = await pinnedSubject(root, id);
-  const login = pinned ? await readLogin(run) : { status: 'signed_out' as const };
+  const login = pinned ? await readLogin(run) : { status: pinned === null ? 'unconfirmed' as const : 'signed_out' as const };
   // 확인하는 사이에 해제했을 수 있어 마지막에 본다.
   if (await isReleased(root, id)) return 'released';
   return 'subject' in login ? compare(pinned!, login.subject) : login.status;
@@ -225,7 +283,7 @@ async function checkClient(root: string, run: Client): Promise<LocalStatus> {
 export async function checkAccount(root: string, id: string, parent = process.env): Promise<{ status: LocalStatus; login?: string }> {
   const status = await checkClient(root, await client(root, id, parent));
   const pinned = await pinnedSubject(root, id);
-  return { status, login: pinned && maskLogin(pinned.email) };
+  return { status, login: pinned ? maskLogin(pinned.email) : undefined };
 }
 
 /**
@@ -239,11 +297,10 @@ export async function openAccount(root: string, id: string, parent = process.env
   throw new Error(status === 'released' ? 'ACCESS_DENIED' : status === 'signed_out' ? 'AUTH_EXPIRED' : 'ACCOUNT_MISMATCH');
 }
 
-/** 공식 클라이언트의 명령을 이 터미널에 그대로 띄우고 끝나기를 기다린다. */
-const official = ({ home, env }: Client, file: string, args: string[], stdio: 'inherit' | 'ignore') =>
+/** 공식 클라이언트의 로그인을 이 터미널에 그대로 띄우고 끝나기를 기다린다. */
+const official = ({ home, env }: Client, file: string, args: string[]) =>
   new Promise<boolean>((resolve) => {
-    const timeout = stdio === 'ignore' ? CLIENT_TIMEOUT_MS : undefined;
-    const child = spawn(file, args, { cwd: home, env, stdio, timeout });
+    const child = spawn(file, args, { cwd: home, env, stdio: 'inherit' });
     child.on('error', () => resolve(false));
     child.on('close', (code) => resolve(code === 0));
   });
@@ -257,10 +314,19 @@ export async function loginAccount(
 ): Promise<LocalStatus | 'duplicate' | 'cancelled'> {
   if (await isReleased(root, id)) return 'released';
   const run = await client(root, id, parent);
-  const { provider } = run.account;
-  const done = await (provider === 'codex' ? official(run, 'codex', ['login'], 'inherit') : official(run, 'claude', ['auth', 'login', '--claudeai'], 'inherit'));
+  const result = await signIn(root, run, confirm);
+  if (!(await isReleased(root, id))) return result;
+  // 로그인하는 사이에 해제했다. 먼저 끝난 로그아웃 표시를 지우고 방금 한 로그인까지 로그아웃한다.
+  await rm(join(await accountDir(root, id), 'signed-out'), { force: true });
+  await releaseAccount(root, id, parent);
+  return 'released';
+}
+
+async function signIn(root: string, run: Client, confirm: (email: string) => Promise<boolean>): Promise<LocalStatus | 'duplicate' | 'cancelled'> {
+  const { id, provider } = run.account;
+  const done = await (provider === 'codex' ? official(run, 'codex', ['login']) : official(run, 'claude', ['auth', 'login', '--claudeai']));
   if (!done) return 'cancelled';
-  if (!(await pinnedSubject(root, id))) {
+  if ((await pinnedSubject(root, id)) === undefined) {
     const login = await readLogin(run);
     if (!('subject' in login)) return login.status;
     // 두 계정이 같은 로그인을 쓰면 계정을 나눈 뜻이 없다.
@@ -270,11 +336,9 @@ export async function loginAccount(
       if (pinned && compare(pinned, login.subject) === 'connected') return 'duplicate';
     }
     if (!(await confirm(login.subject.email))) return 'cancelled';
-    await pinSubject(accountDir(root, id), login.subject);
+    await pinSubject(await accountDir(root, id), login.subject);
   }
-  const status = await checkClient(root, run);
-  if (status === 'released') await releaseAccount(root, id, parent);
-  return status;
+  return checkClient(root, run);
 }
 
 /**
@@ -282,11 +346,11 @@ export async function loginAccount(
  * 한다. 대화 기록이 든 home은 지우지 않는다.
  */
 export async function releaseAccount(root: string, id: string, parent = process.env): Promise<boolean> {
-  const dir = accountDir(root, id);
+  const dir = await accountDir(root, id);
   if (await exists(join(dir, 'signed-out'))) return true;
   await writeFile(join(dir, 'released'), '', { mode: 0o600 });
   const run = await client(root, id, parent);
-  await (run.account.provider === 'codex' ? official(run, 'codex', ['logout'], 'ignore') : official(run, 'claude', ['auth', 'logout'], 'ignore'));
+  await (run.account.provider === 'codex' ? ask(run, 'codex', ['logout']) : ask(run, 'claude', ['auth', 'logout']));
   const login = await readLogin(run);
   if (!('status' in login) || login.status !== 'signed_out') return false;
   await writeFile(join(dir, 'signed-out'), '', { mode: 0o600 });

@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises';
 import { createConnection, createServer, type Server } from 'node:net';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { privateDir } from './accounts.ts';
 import { connect, sync, type Checks, type Config, type TokenStore } from './server.ts';
@@ -20,24 +21,37 @@ export const poke = (root: string) =>
     socket.on('error', () => resolve(false));
   });
 
+/** 프로세스가 어떻게 끝나든 운영체제가 푸는 잠금. Node에 flock이 없어 SQLite의 파일 잠금을 쓴다. 저장하는 내용은 없다. */
+function lock(root: string): DatabaseSync {
+  const file = new DatabaseSync(join(root, 'runner.lock'), { timeout: 0 });
+  try {
+    file.exec('BEGIN EXCLUSIVE');
+    return file;
+  } catch (error) {
+    file.close();
+    // 5는 SQLITE_BUSY다.
+    throw (error as { errcode?: number }).errcode === 5 ? new Error('ALREADY_RUNNING') : error;
+  }
+}
+
 /** 실행기를 한 Mac에 하나만 띄운다. 둘이 같은 갱신 토큰을 쓰면 로그인이 끊긴다. 이미 있으면 ALREADY_RUNNING으로 던진다. */
 export async function holdRunner(root: string, onPoke = () => {}): Promise<Server> {
   await privateDir(root);
-  const listen = () => new Promise<Server>((resolve, reject) => {
+  const held = lock(root);
+  // 잠금을 쥐었으므로 남아 있는 소켓은 비정상 종료한 실행기의 것이다.
+  await rm(socketPath(root), { force: true });
+  return new Promise<Server>((resolve, reject) => {
     const server = createServer((socket) => {
       socket.on('error', () => undefined);
       socket.destroy();
       onPoke();
     });
-    server.on('error', reject);
+    server.on('error', (error) => {
+      held.close();
+      reject(error);
+    });
+    server.on('close', () => held.close());
     server.listen(socketPath(root), () => resolve(server));
-  });
-  return listen().catch(async (error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EADDRINUSE') throw error;
-    if (await poke(root)) throw new Error('ALREADY_RUNNING');
-    // 비정상 종료로 남은 소켓이다.
-    await rm(socketPath(root), { force: true });
-    return listen();
   });
 }
 
@@ -81,13 +95,15 @@ export async function runDaemon(options: {
   const { root, config, store, log, signal, env } = options;
   const checks: Checks = new Map();
   let pending: boolean;
+  let recheck = false;
   let wake = () => {};
   const again = () => {
     pending = true;
     wake();
   };
   const server = await holdRunner(root, () => {
-    checks.clear();
+    // 지금 확인하던 결과가 뒤늦게 적힐 수 있어 다음 차례를 시작할 때 비운다.
+    recheck = true;
     again();
   });
   signal?.addEventListener('abort', again);
@@ -97,6 +113,8 @@ export async function runDaemon(options: {
   try {
     while (!signal?.aborted) {
       pending = false;
+      if (recheck) checks.clear();
+      recheck = false;
       try {
         client ??= await connect(config, store);
         if (!(await sync(client, root, config.deviceId, checks, log, env))) {

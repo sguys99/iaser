@@ -30,7 +30,8 @@ const ERRORS: Record<string, string> = {
   OFFLINE: '서버에 연결하지 못했습니다.',
   SERVER_FAILED: '서버가 요청을 처리하지 못했습니다.',
   KEYCHAIN_FAILED: '키체인에 접근하지 못했습니다. 키체인 잠금을 풀고 다시 하세요.',
-  FOLDER_NOT_PRIVATE: '~/.iaser 폴더를 다른 사용자가 만들었거나 링크입니다. 확인한 뒤 다시 하세요.',
+  STILL_RUNNING: '실행기가 아직 끝나지 않았습니다. 잠시 뒤에 다시 하세요.',
+  FOLDER_NOT_PRIVATE: '~/.iaser 안의 폴더가 링크이거나, 다른 사용자가 만들었거나 바꿀 수 있습니다. 확인한 뒤 다시 하세요.',
   NOT_REGISTERED: '등록하지 않은 Mac입니다. register를 먼저 실행하세요.',
   ACCOUNT_NOT_FOUND: '이 Mac에 그 계정이 없습니다. 브라우저에서 추가했다면 실행기를 띄운 뒤 다시 하세요.',
   ALIAS_NOT_UNIQUE: '별칭이 같은 계정이 여럿입니다. accounts에 나온 계정 ID를 쓰세요.',
@@ -103,7 +104,12 @@ async function main([command, ...args]: string[]): Promise<number> {
   } else if (command === 'run' && args.length === 0) {
     const config = await readConfig();
     if (!config) throw new Error('NOT_REGISTERED');
-    await runDaemon({ root, config, store: keychain(), log: (line) => say(`${new Date().toISOString()} ${line}`) });
+    // 갱신 중이던 토큰을 저장하고 끝낸다. 신호를 한 번 더 받으면 바로 끝난다.
+    const stop = new AbortController();
+    for (const name of ['SIGINT', 'SIGTERM'] as const) process.once(name, () => stop.abort());
+    const result = await runDaemon({ root, config, store: keychain(), signal: stop.signal, log: (line) => say(`${new Date().toISOString()} ${line}`) });
+    // 0이면 launchd가 다시 띄우지 않는다. 등록이 끝났을 때만 0이다.
+    return result === 'ended' ? 0 : 143;
   } else if (command === 'install' && args.length === 0) {
     if (!(await readConfig())) throw new Error('NOT_REGISTERED');
     await install(await privateDir(root), fileURLToPath(import.meta.url));

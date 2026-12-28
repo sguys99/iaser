@@ -3,10 +3,12 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 // 공식 클라이언트(codex, claude)를 흉내 내는 스크립트. 설정 폴더의 login.json이 지금 로그인이고, 로그인 명령은 next.json을 옮긴다.
+// hold 파일이 있는 동안 로그인과 조회의 답을 미루고, 로그인 값의 hang은 자식을 띄운 채 답하지 않으며 exit는 종료 코드를 바꾼다.
 // 실제 계정과 네트워크를 쓰지 않는다. 답의 형식은 codex-cli 0.179.0의 JSON 스키마와 Claude Code 2.1.358의 출력에서 옮겼다.
 
 const SCRIPT = `#!/usr/bin/env node
-const { appendFileSync, existsSync, readFileSync, renameSync, rmSync } = require('node:fs');
+const { spawn } = require('node:child_process');
+const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } = require('node:fs');
 const { basename, join } = require('node:path');
 const codex = basename(process.argv[1]) === 'codex';
 const home = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
@@ -14,17 +16,23 @@ const args = process.argv.slice(2).join(' ');
 const file = (name) => join(home, name);
 appendFileSync(file('calls.jsonl'), JSON.stringify({ args, env: process.env }) + '\\n');
 const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
-if (args === 'login' || args === 'auth login --claudeai') {
+const now = read();
+if (/login|status|app-server/.test(args)) while (existsSync(file('hold'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+if (now && now.hang && /status|app-server/.test(args)) {
+  // npm으로 설치한 클라이언트처럼 실제 프로그램을 자식으로 띄운다.
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+  writeFileSync(file('pids.json'), JSON.stringify([process.pid, child.pid]));
+} else if (args === 'login' || args === 'auth login --claudeai') {
   if (!existsSync(file('next.json'))) process.exit(1);
   renameSync(file('next.json'), file('login.json'));
 } else if (args === 'logout' || args === 'auth logout') {
   if (existsSync(file('stuck'))) process.exit(1);
   rmSync(file('login.json'), { force: true });
 } else if (args === 'auth status --json') {
-  const login = read();
+  const login = now;
   if (login && login.raw !== undefined) process.stdout.write(login.raw);
   else console.log(JSON.stringify({ loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', configDirectory: home, ...login }, null, 2));
-  process.exit(login ? 0 : 1);
+  process.exitCode = login ? login.exit || 0 : 1;
 } else if (args === 'app-server') {
   require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
     const { id, method } = JSON.parse(line);

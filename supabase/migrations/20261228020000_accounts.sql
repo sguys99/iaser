@@ -296,14 +296,17 @@ create trigger lock_change before delete on public.project_folders for each stat
 create trigger lock_change before delete on public.projects for each statement execute function private.lock_change();
 
 -- 권한이 없어진 진행 중 시도에 취소를 요청한다. 아직 호출하지 않은 시도는 선점·호출 시점에 권한 없음으로 끝난다.
+-- 바뀐 행의 계정이나 기기를 쓰는 시도만 본다. run_allowed는 로그아웃한 Mac도 거부하므로, 넓게 보면 상관없는 계정의 실행까지 취소한다.
 create function private.cancel_revoked() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   v_run_id uuid;
 begin
   for v_run_id in
-    select r.id from public.runs r
+    select r.id
+      from public.runs r join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
       where r.user_id = auth.uid() and r.project_id = old.project_id
+        and coalesce(to_jsonb(old) ->> 'account_id', to_jsonb(old) ->> 'device_id') in (i.account_id::text, i.device_id::text)
         and r.ended_at is null and r.dispatched_at is not null and r.state <> 'cancel_pending'
         and not private.run_allowed(r)
   loop
@@ -333,6 +336,9 @@ begin
     raise exception 'DEVICE_NOT_ALLOWED' using errcode = '42501';
   elsif p_status is null or p_status = 'unchecked' then
     raise exception 'STATUS_INVALID';
+  elsif private.has_secret(p_login) then
+    -- 도메인 자리에 적은 비밀값. 형식 검사는 API 역할로 돌아 has_secret을 부를 수 없으므로 여기서 본다.
+    raise exception 'LOGIN_INVALID';
   end if;
   select a.* into v_old from public.accounts a
     where a.id = p_account_id and a.user_id = auth.uid() and a.device_id = v_device_id and a.released_at is null

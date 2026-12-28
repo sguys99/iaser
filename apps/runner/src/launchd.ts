@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 // 로그인할 때 실행기를 띄우고 앱 창을 닫아도 유지하는 LaunchAgent.
@@ -13,10 +14,20 @@ const launchctl = (...args: string[]) => promisify(execFile)('/bin/launchctl', a
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
-/** 띄워 둔 실행기를 내린다. 코드 3은 띄운 것이 없다는 뜻이라 넘어가고, 나머지는 아직 돌고 있을 수 있어 던진다. */
-const stop = () => launchctl('bootout', `${domain()}/${LABEL}`).catch((error: { code?: number }) => {
-  if (error.code !== 3) throw error;
-});
+/**
+ * 띄워 둔 실행기를 내린다. bootout은 프로세스가 끝나기 전에 돌아올 수 있고, 그때 bootstrap하면 실패한다. 그래서 launchd가 모르는
+ * 서비스라고 답할 때(코드 113)까지 기다린다. launchd는 20초 안에 끝나지 않은 프로세스를 강제로 끝낸다.
+ */
+async function stop(): Promise<void> {
+  const service = `${domain()}/${LABEL}`;
+  await launchctl('bootout', service).catch(() => undefined);
+  for (let tries = 0; tries < 150; tries += 1) {
+    const gone = await launchctl('print', service).then(() => false, (error: { code?: number }) => error.code === 113);
+    if (gone) return;
+    await sleep(200);
+  }
+  throw new Error('STILL_RUNNING');
+}
 
 /** 등록이 끝나 스스로 멈춘 것(종료 코드 0)은 다시 띄우지 않고, 비정상 종료만 다시 띄운다. */
 export const plist = ({ node, main, root, path }: { node: string; main: string; root: string; path: string }) => `<?xml version="1.0" encoding="UTF-8"?>

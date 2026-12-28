@@ -60,6 +60,19 @@ export const holdLock = async (userId: string, query: string) => {
   return { done };
 };
 
+/**
+ * 이 글이 든 열의 목록을 찾는 SQL. 열은 형식과 상관없이 카탈로그에서 찾으므로 새 테이블도 저절로 본다. bytea는 16진수로 찾는다.
+ * 시스템 카탈로그는 클라이언트의 글을 담지 않아 뺀다. 실행한 SQL을 모으는 pg_stat_statements는 뷰지만 본다.
+ */
+export const find = (text: string) => `select coalesce(string_agg(place, ' ' order by place), '') from (
+  select c.relnamespace::regnamespace || '.' || c.relname || '.' || a.attname as place, (xpath('/row/n/text()', query_to_xml(format(
+      'select count(*) as n from %s where %I::text ~ %L', c.oid::regclass, a.attname, '${text}|${Buffer.from(text).toString('hex')}'
+    ), false, true, '')))[1]::text::int as n
+    from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+    where (c.relkind in ('r', 'm') or c.relname = 'pg_stat_statements')
+      and c.relnamespace not in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+) found where n > 0`;
+
 export interface User { id: string; email: string; password: string; factorId: string; totpSecret: string }
 export interface Session { access_token: string; refresh_token: string }
 

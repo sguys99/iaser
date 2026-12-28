@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { removeSecrets, type Provider } from '@iaser/contract';
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 import manifest from '../package.json' with { type: 'json' };
-import { checkAccount, listAccounts, privateDir, releaseAccount, saveAccount, writeJson, type LocalStatus } from './accounts.ts';
+import { accountIds, checkAccount, isReleased, privateDir, releaseAccount, saveAccount, writeJson, type LocalStatus } from './accounts.ts';
 
 // iaser 서버와의 연결. 실행기가 먼저 접속하고, 밖에서 이 Mac으로 들어오는 연결은 받지 않는다.
 
@@ -43,6 +43,17 @@ export function keychain(file?: string): TokenStore {
 
 interface Saved { access_token: string; refresh_token: string; expires_in?: number; expires_at: number }
 
+/**
+ * 서버가 판정한 답만 돌려준다. 장애, 요청·사용량 제한, 일시 중지한 프로젝트와 중간 서버의 차단 화면은 닿지 못한 것으로 던진다.
+ * 그대로 넘기면 클라이언트가 갱신 토큰이 거부된 것으로 보고 저장한 로그인을 지운다.
+ */
+async function reach(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
+  const response = await fetch(input, { ...init, signal: AbortSignal.timeout(15_000) });
+  const judged = response.status < 500 && ![402, 408, 429].includes(response.status) && response.headers.get('content-type')?.includes('json');
+  if (response.ok || judged) return response;
+  throw new Error('OFFLINE');
+}
+
 /** 저장한 갱신 토큰으로 여는 클라이언트. 토큰이 바뀔 때마다 store에 다시 적는다. */
 export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: TokenStore, autoRefreshToken = true): Promise<SupabaseClient> {
   const token = await store.read();
@@ -72,7 +83,7 @@ export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: 
         },
       },
     },
-    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }) },
+    global: { fetch: reach },
   });
 }
 
@@ -164,25 +175,32 @@ export async function sync(
   const accounts = await fetchAccounts(client, deviceId);
   if (!accounts) return false;
   const live = accounts.filter((account) => !account.released_at);
-  const each = async (alias: string, work: () => Promise<void>) => work().catch((error: Error) => {
-    log(`${alias}: 처리하지 못했습니다(${/^[A-Z_]+$/.test(error.message) ? error.message : 'LOCAL_FAILED'}).`);
-  });
+  const failed = (alias: string, { message }: Error) => log(`${alias}: 처리하지 못했습니다(${/^[A-Z_]+$/.test(message) ? message : 'LOCAL_FAILED'}).`);
+  const each = async (alias: string, work: () => Promise<void>) => work().catch((error: Error) => failed(alias, error));
 
-  for (const local of await listAccounts(root)) {
-    if (live.some(({ id }) => id === local.id)) continue;
-    await each(local.alias, async () => {
-      const first = !local.released;
-      if (!(await releaseAccount(root, local.id, parent))) log(`${local.alias}: 해제했지만 로그아웃을 확인하지 못했습니다. 다시 시도합니다.`);
-      else if (first) log(`${local.alias}: 해제하고 로그아웃했습니다.`);
+  for (const id of await accountIds(root)) {
+    if (live.some((account) => account.id === id)) continue;
+    const known = accounts.find((account) => account.id === id);
+    const name = known?.alias ?? id;
+    await each(name, async () => {
+      const first = !(await isReleased(root, id));
+      // 등록부가 깨졌으면 공급자를 몰라 로그아웃할 수 없다. 서버에 남아 있는 동안 되살린다.
+      if (known) await saveAccount(root, known).catch(() => undefined);
+      if (!(await releaseAccount(root, id, parent))) log(`${name}: 해제했지만 로그아웃을 확인하지 못했습니다. 다시 시도합니다.`);
+      else if (first) log(`${name}: 해제하고 로그아웃했습니다.`);
     });
   }
   for (const account of live) {
     await each(account.alias, async () => {
-      await saveAccount(root, account);
       const last = checks.get(account.id);
-      if (last && last.status !== 'unconfirmed' && last.status === account.status && Date.now() - last.at < RECHECK_MS) return;
-      const { status, login } = await checkAccount(root, account.id, parent);
-      if (status === 'released') return;
+      const fresh = last && last.status !== 'unconfirmed' && last.status === account.status && Date.now() - last.at < RECHECK_MS;
+      const result = await saveAccount(root, account).then(() => (fresh ? undefined : checkAccount(root, account.id, parent))).catch((error: Error) => {
+        // 이 Mac에서 처리하지 못한 계정도 서버에 확인 실패로 알려 새 지시를 막는다.
+        if (last?.status !== 'unconfirmed') failed(account.alias, error);
+        return { status: 'unconfirmed' as const, login: undefined };
+      });
+      if (!result || result.status === 'released') return;
+      const { status, login } = result;
       await send(client, 'report_account', { p_account_id: account.id, p_status: status, p_login: login });
       checks.set(account.id, { status, at: Date.now() });
       if (last?.status !== status) log(`${account.alias}: ${STATUS_TEXT[status]}`);
