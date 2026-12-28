@@ -118,7 +118,7 @@ export async function runDaemon(options: {
       try {
         client ??= await connect(config, store);
         if (!(await sync(client, root, config.deviceId, checks, log, env))) {
-          log('이 Mac의 등록이 끝났습니다. 다시 쓰려면 register를 실행하세요.');
+          log('이 Mac의 등록이 끝났습니다. 다시 쓰려면 register를 실행하세요. 다시 등록하면 이 Mac의 기존 계정이 모두 해제됩니다.');
           return 'ended';
         }
         unsubscribe ??= subscribe(client, config.deviceId, again);

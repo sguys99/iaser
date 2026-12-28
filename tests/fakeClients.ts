@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 
 // 공식 클라이언트(codex, claude)를 흉내 내는 스크립트. 설정 폴더의 login.json이 지금 로그인이고, 로그인 명령은 next.json을 옮긴다.
-// hold 파일이 있는 동안 로그인과 조회의 답을 미루고, 로그인 값의 hang은 자식을 띄운 채 답하지 않으며 exit는 종료 코드를 바꾼다.
+// hold 파일이 있는 동안 로그인과 조회의 답을 미루고, 로그인 값의 hang은 자식을 띄운 채 답하지 않으며('escape'면 자식이 별도 세션으로 빠져나간다) exit는 종료 코드를 바꾼다.
 // 실제 계정과 네트워크를 쓰지 않는다. 답의 형식은 codex-cli 0.179.0의 JSON 스키마와 Claude Code 2.1.358의 출력에서 옮겼다.
 
 const SCRIPT = `#!/usr/bin/env node
@@ -20,7 +20,7 @@ const now = read();
 if (/login|status|app-server/.test(args)) while (existsSync(file('hold'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 if (now && now.hang && /status|app-server/.test(args)) {
   // npm으로 설치한 클라이언트처럼 실제 프로그램을 자식으로 띄운다.
-  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit', detached: now.hang === 'escape' });
   writeFileSync(file('pids.json'), JSON.stringify([process.pid, child.pid]));
 } else if (args === 'login' || args === 'auth login --claudeai') {
   if (!existsSync(file('next.json'))) process.exit(1);

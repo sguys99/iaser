@@ -4,13 +4,13 @@ import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/pr
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loginAccount, releaseAccount, saveAccount } from '@iaser/runner';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { holdRunner, poke, runDaemon } from '../apps/runner/src/daemon.ts';
 import { install, uninstall } from '../apps/runner/src/launchd.ts';
-import { keychain, type TokenStore } from '../apps/runner/src/server.ts';
+import { keychain, register, type TokenStore } from '../apps/runner/src/server.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
 
 // 상주 실행기를 가짜 서버, 가짜 launchctl과 함께 돌린다. 실제 서버와 도는 시험은 C01.db.test.ts에 있다.
@@ -93,8 +93,11 @@ const fakeServer = async () => {
 
 const start = async () => {
   const { state, config } = await fakeServer();
-  const saved = { token: 'refresh-secret-0' as string | undefined };
-  const store: TokenStore = { read: async () => saved.token, write: async (value) => { saved.token = value; }, clear: async () => { saved.token = undefined; } };
+  const saved = { token: 'refresh-secret-0' as string | undefined, locked: false };
+  const store: TokenStore = { read: async () => saved.token, write: async (value) => {
+    if (saved.locked) throw new Error('KEYCHAIN_FAILED');
+    saved.token = value;
+  }, clear: async () => { saved.token = undefined; } };
   const logs: string[] = [];
   const consoles = (['log', 'info', 'warn', 'error', 'debug'] as const).map((name) => vi.spyOn(console, name).mockImplementation((...args) => { logs.push(args.map(String).join(' ')); }));
   onTestFinished(() => { for (const spy of consoles) spy.mockRestore(); });
@@ -181,6 +184,8 @@ describe('서버와 맞추기', () => {
     ['사용량 제한', { status: 402, body: '{"message":"exceed_usage"}' }], ['일시 중지한 프로젝트', { status: 540, body: 'paused', type: 'text/plain' }],
     ['코드가 낯선 서버 오류', { status: 540, body: '{"message":"paused"}' }],
     ['중간 서버의 차단 화면', { status: 403, body: '<html></html>', type: 'text/html' }],
+    ['거부된 공개 키', { status: 401, body: '{"message":"Invalid API key"}' }], ['없는 경로', { status: 404, body: '{"message":"no Route matched"}' }],
+    ['로그인 거부가 아닌 코드', { status: 400, body: '{"code":"validation_failed","message":"x"}' }], ['토큰이 없는 성공 응답', { status: 200, body: '{}' }],
   ])('로그인을 갱신하지 못해도(%s) 저장한 토큰을 지우거나 끝내지 않고, 풀리면 이어진다', async (_, refuse) => {
     hurry();
     const { state, saved, logs, run, row } = await start();
@@ -201,13 +206,65 @@ describe('서버와 맞추기', () => {
     expect(logs.join('\n')).not.toMatch(/secret|@example\.com/);
   });
 
-  test('서버가 갱신 토큰을 거부하면 토큰을 지우고 끝난다. 공급자 로그인은 그대로 둔다', async () => {
-    const { state, saved, run, row } = await start();
+  test.each([
+    '{"code":"refresh_token_not_found","message":"x"}', '{"code":"refresh_token_already_used","message":"x"}', '{"code":"session_not_found","message":"x"}',
+    '{"code":"session_expired","message":"x"}', '{"code":400,"error_code":"refresh_token_not_found","msg":"x"}',
+  ])('서버가 로그인을 거부하면(%s) 토큰을 지우고 끝난다. 공급자 로그인은 그대로 둔다', async (body) => {
+    const { state, saved, logs, run, row } = await start();
     const { id } = await row('codex', 'dev');
-    state.refuse = { status: 400, body: '{"code":"refresh_token_not_found","message":"x"}' };
+    state.refuse = { status: 400, body };
     expect(await run().done).toBe('ended');
+    expect(logs.join('\n')).toContain('다시 등록하면 이 Mac의 기존 계정이 모두 해제됩니다');
     expect(saved.token).toBeUndefined();
     expect(await readdir(fake.home(id))).toContain('login.json');
+  });
+
+  test('키체인에 쓰지 못한 새 토큰은 다음 교체를 기다리지 않고 다시 쓴다', async () => {
+    hurry();
+    const { state, saved, logs, run, row } = await start();
+    await row('codex', 'dev');
+    saved.locked = true;
+    run();
+    await until(() => logs.join('\n')).toContain('KEYCHAIN_FAILED');
+    await until(() => state.rows[0]!.status).toBe('connected');
+    expect(saved.token).toBe('refresh-secret-0');
+    saved.locked = false;
+    await until(() => saved.token).toBe('refresh-secret-1');
+    expect(state.refreshed).toBe(1);
+  });
+
+  test('이 Mac에 계정이 있으면 다시 등록하기 전에 모두 해제된다고 알리고 확인을 받는다', async () => {
+    const { config, saved, row } = await start();
+    const { id } = await row('codex', 'dev');
+    const asked: string[] = [];
+    // 가짜 서버는 등록 코드를 주지 않으므로, 확인을 지나면 SERVER_FAILED로 끝난다.
+    const again = (answer: string) => register(fake.root, config, { read: async () => saved.token, write: async () => undefined, clear: async () => { saved.token = undefined; } }, {
+      ask: async (question) => { asked.push(question); return answer; }, askSecret: async () => '', say: () => undefined,
+    });
+    for (const answer of ['n', '']) await expect(again(answer)).rejects.toThrow('CANCELLED');
+    expect(asked[0]).toMatch(/계정 1개.*모두 해제/);
+    expect(saved.token).toBe('refresh-secret-0');
+    await expect(again('y')).rejects.toThrow('SERVER_FAILED');
+    await releaseAccount(fake.root, id, fake.env);
+    await expect(again('n')).rejects.toThrow('SERVER_FAILED');
+    expect(asked).toHaveLength(3);
+  });
+
+  test('accounts 명령은 문제가 있는 계정만 표시하고 나머지를 계속 보여 준다', async () => {
+    const home = join(fake.root, 'user');
+    const ids = [randomUUID(), randomUUID(), randomUUID()] as const;
+    await mkdir(home, { mode: 0o700 });
+    for (const [index, id] of ids.entries()) await saveAccount(join(home, '.iaser'), { id, provider: 'codex', alias: `계정${index}` });
+    await chmod(join(home, '.iaser/accounts', ids[0], 'home'), 0o777);
+    await writeFile(join(home, '.iaser/accounts', ids[1], 'account.json'), '{');
+    const child = spawn(process.execPath, [fileURLToPath(new URL('../apps/runner/src/main.ts', import.meta.url)), 'accounts'], { env: { ...fake.env, HOME: home } });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+    expect(await new Promise((resolve) => { child.on('close', resolve); })).toBe(0);
+    const line = (id: string) => output.split('\n').find((text) => text.includes(id));
+    expect(line(ids[0])).toMatch(/계정0 .*폴더/);
+    expect(line(ids[1])).toContain('확인하지 못함');
+    expect(line(ids[2])).toMatch(/계정2 .*로그인 필요/);
   });
 
   test('서버에는 가린 식별자와 상태만 보내고, 기록과 명령 인수에 토큰과 이메일을 남기지 않는다', async () => {
@@ -313,9 +370,11 @@ describe('LaunchAgent', () => {
 
   test('다시 설치할 때 옛 실행기가 완전히 내려간 뒤에 올린다', async () => {
     await fakeLaunchctl(700);
+    vi.stubEnv('PATH', ['/repo/node_modules/.bin', '/pnpm/dist/node-gyp-bin', '/usr/bin', '/bin'].join(delimiter));
     for (let round = 0; round < 3; round += 1) await install(fake.root, '/app/main.ts');
     expect(await readFile(join(fake.root, 'loaded'), 'utf8')).toBe('9e15');
     expect((await stat(agent())).mode & 0o777).toBe(0o600);
+    expect(await readFile(agent(), 'utf8')).toContain('<key>PATH</key><string>/usr/bin:/bin</string>');
     await uninstall();
     await uninstall();
     await expect(stat(agent())).rejects.toThrow('ENOENT');
@@ -350,4 +409,3 @@ test('해제한 계정은 실행기를 다시 띄워도 로그아웃한 채로 �
   expect(state.reports).toEqual([]);
   expect(await readdir(fake.home(id))).not.toContain('login.json');
 });
-

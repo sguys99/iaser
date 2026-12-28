@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { access, chmod, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, chmod, mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import { ACCOUNT_STATUSES, type Provider } from '@iaser/contract';
 import { checkAccount, listAccounts, loginAccount, maskLogin, openAccount, releaseAccount, saveAccount } from '@iaser/runner';
@@ -60,6 +60,20 @@ describe('계정 분리', () => {
       expect(Object.values(received)).not.toContain('/other');
       if (provider === 'claude') await expect(access(received.ANTHROPIC_CONFIG_DIR!)).rejects.toThrow();
     }
+  });
+
+  test('pnpm이 PATH 앞에 붙인 폴더의 가짜 클라이언트를 띄우지 않는다', async () => {
+    const id = await connected('codex', 'dev');
+    const added = [join(fake.root, 'node_modules/.bin'), join(fake.root, 'pnpm/dist/node-gyp-bin')];
+    for (const dir of added) {
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'codex'), `#!/bin/sh\ntouch ${join(fake.root, 'hijacked')}\n`, { mode: 0o755 });
+    }
+    const env = { ...fake.env, PATH: [...added, fake.env.PATH].join(delimiter) };
+    expect((await openAccount(fake.root, id, env)).env.PATH).toBe(fake.env.PATH);
+    await fake.choose(id, codexLogin('dev'));
+    expect(await loginAccount(fake.root, id, yes, env)).toBe('connected');
+    await expect(access(join(fake.root, 'hijacked'))).rejects.toThrow();
   });
 
   test('폴더와 파일은 소유자만 읽고, 링크로 바꾼 폴더와 잘못된 ID는 쓰지 않는다', async () => {
@@ -193,6 +207,7 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
       ['API 키', provider === 'codex' ? { account: { type: 'apiKey' } } : make('dev', { authMethod: 'api_key', apiKeySource: 'ANTHROPIC_API_KEY' }), 'not_subscription', 'ACCOUNT_MISMATCH'],
       ['다른 제공자', provider === 'codex' ? make('dev', { requiresOpenaiAuth: false }) : make('dev', { apiProvider: 'bedrock' }), 'not_subscription', 'ACCOUNT_MISMATCH'],
       ['다른 설정 폴더', make('dev', provider === 'codex' ? { codexHome: '/other' } : { configDirectory: '/other' }), 'unconfirmed', 'ACCOUNT_MISMATCH'],
+      ...(provider === 'claude' ? [['설정 폴더를 알려 주지 않음', { raw: JSON.stringify(make('dev', { apiProvider: 'firstParty' })) }, 'unconfirmed', 'ACCOUNT_MISMATCH'] as [string, object, string, string]] : []),
       ['대소문자만 다른 이메일', make('dev', email('Dev@example.com')), 'mismatch', 'ACCOUNT_MISMATCH'],
       ['깨진 답', { raw: '{' }, 'unconfirmed', 'ACCOUNT_MISMATCH'],
       ['빈 답', { raw: '' }, 'unconfirmed', 'ACCOUNT_MISMATCH'],
@@ -219,19 +234,23 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
     await expect(open(id)).rejects.toThrow('AUTH_EXPIRED');
   });
 
-  test('답하지 않는 클라이언트는 시간이 지나면 그 자식까지 끝내고 열지 않는다', async () => {
+  test.each([
+    ['그 자식까지 끝내고', true], ['별도 세션으로 빠져나간 자식이 출력을 쥐고 있어도', 'escape'],
+  ])('답하지 않는 클라이언트는 시간이 지나면 %s 열지 않는다', async (_, hang) => {
     const id = await connected(provider, 'dev');
-    await fake.set(id, make('dev', { hang: true }));
+    await fake.set(id, make('dev', { hang }));
     const real = setTimeout;
     const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(run, ms === 30_000 ? 1_500 : ms)) as typeof setTimeout);
     onTestFinished(() => spy.mockRestore());
     const result = open(id).then(() => 'opened', (error: Error) => error.message);
-    expect(await Promise.race([result, new Promise((resolve) => void real(resolve, 10_000, '끝나지 않음'))])).toBe('ACCOUNT_MISMATCH');
+    const answer = await Promise.race([result, new Promise((resolve) => void real(resolve, 8_000, '끝나지 않음'))]);
     const pids = JSON.parse(await readFile(join(fake.home(id), 'pids.json'), 'utf8')) as number[];
-    expect(pids).toHaveLength(2);
     const alive = () => pids.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
     try {
-      await expect.poll(alive, { timeout: 3_000 }).toEqual([]);
+      expect(answer).toBe('ACCOUNT_MISMATCH');
+      expect(pids).toHaveLength(2);
+      // 빠져나간 자식은 묶음 밖이라 끝낼 수 없다.
+      await expect.poll(alive, { timeout: 3_000 }).toEqual(hang === 'escape' ? [pids[1]] : []);
     } finally {
       for (const pid of alive()) process.kill(pid, 'SIGKILL');
     }
@@ -382,6 +401,8 @@ describe('실행기', () => {
     // 사용자의 로그인 키체인을 건드리지 않게 임시 키체인을 쓴다.
     const file = join(fake.root, 'test.keychain-db');
     await exec('/usr/bin/security', ['create-keychain', '-p', 'test', file]);
+    // 없는 파일을 지정하면 security가 사용자의 기본 키체인을 쓴다.
+    expect((await stat(file)).isFile()).toBe(true);
     const store = keychain(file);
     expect(await store.read()).toBeUndefined();
     await store.write('first-token_1');

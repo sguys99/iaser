@@ -155,6 +155,44 @@ begin
 end
 $$;
 
+-- 더한 것: 정지했거나 연결을 확인하지 못한 계정의 입력은 주지 않는다.
+create or replace function public.resolve(json) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_device_id uuid := private.current_device_id('mac');
+  v_error text := private.request_error('resolve', $1);
+  p private.resolve_request;
+  v_run public.runs;
+  i public.step_inputs;
+begin
+  if v_device_id is null then
+    return private.rejection(private.request_id($1), 'ACCESS_DENIED');
+  end if;
+  if v_error is not null then
+    return private.rejection(private.request_id($1), v_error);
+  end if;
+  p := jsonb_populate_record(null::private.resolve_request, $1::jsonb);
+  select r.* into v_run from public.runs r
+    where r.step_id = p."stepId" and r.user_id = auth.uid() order by r.input_version desc, r.attempt desc limit 1;
+  select s.* into i from public.step_inputs s where s.step_id = v_run.step_id and s.input_version = v_run.input_version;
+  if p."deviceId" <> v_device_id or i.device_id is distinct from v_device_id
+    or not private.can_run(v_run.project_id, i.account_id, i.device_id, i.mode)
+  then
+    return private.rejection(p.id, 'ACCESS_DENIED');
+  end if;
+  return private.run_status(p.id, v_run) || case when v_run.state = 'queued' and i.deadline > now() and not private.stopped()
+    and private.account_block(i.account_id) is null then
+    jsonb_build_object('input', jsonb_build_object(
+      'projectId', v_run.project_id, 'windowId', (select t.window_id from public.tasks t where t.id = v_run.task_id),
+      'taskId', v_run.task_id, 'stepId', i.step_id, 'inputVersion', i.input_version,
+      'provider', i.provider, 'mode', i.mode, 'accountId', i.account_id, 'location', i.location, 'deviceId', i.device_id,
+      'scopeRef', i.scope_ref, 'baseVersion', i.base_version, 'checkSetRef', i.check_set_ref,
+      'deadline', to_char(i.deadline at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'instruction', i.instruction))
+    else '{}' end;
+end
+$$;
+
 -- 더한 것: 정지했거나 연결을 확인하지 못한 계정의 단계는 주지 않는다.
 create or replace function public.next_steps() returns setof uuid
 language sql security definer set search_path = '' as $$
@@ -296,7 +334,7 @@ create trigger lock_change before delete on public.project_folders for each stat
 create trigger lock_change before delete on public.projects for each statement execute function private.lock_change();
 
 -- 권한이 없어진 진행 중 시도에 취소를 요청한다. 아직 호출하지 않은 시도는 선점·호출 시점에 권한 없음으로 끝난다.
--- 바뀐 행의 계정이나 기기를 쓰는 시도만 본다. run_allowed는 로그아웃한 Mac도 거부하므로, 넓게 보면 상관없는 계정의 실행까지 취소한다.
+-- 남은 권한 행과 폴더로만 판정한다. run_allowed는 로그아웃한 Mac도 거부하므로, 쓰면 권한을 거두지 않은 실행까지 취소한다.
 create function private.cancel_revoked() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -306,9 +344,12 @@ begin
     select r.id
       from public.runs r join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
       where r.user_id = auth.uid() and r.project_id = old.project_id
-        and coalesce(to_jsonb(old) ->> 'account_id', to_jsonb(old) ->> 'device_id') in (i.account_id::text, i.device_id::text)
         and r.ended_at is null and r.dispatched_at is not null and r.state <> 'cancel_pending'
-        and not private.run_allowed(r)
+        and not exists (
+          select 1 from public.project_accounts pa join public.project_folders f on f.project_id = pa.project_id
+            where pa.project_id = r.project_id and pa.account_id = i.account_id and f.device_id = i.device_id
+              and case i.mode when 'write' then 'edit' else 'read' end = any (pa.tools)
+        )
   loop
     perform private.record_event(v_run_id, 'cancel_pending', 'ACCESS_DENIED');
   end loop;

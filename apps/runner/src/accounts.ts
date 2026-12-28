@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { chmod, link, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AccountStatus, Provider } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
@@ -128,15 +128,20 @@ export async function listAccounts(root: string): Promise<(Account & { released:
 
 export const isReleased = async (root: string, id: string) => exists(join(await accountDir(root, id), 'released'));
 
+/** pnpm이 스크립트를 돌릴 때 앞에 붙인 폴더를 뺀다. 의존성이 넣은 같은 이름의 프로그램이 공식 클라이언트 대신 뜰 수 있다. */
+export const clientPath = (path = '') =>
+  path.split(delimiter).filter((dir) => !dir.split('/').some((name) => name === 'node_modules' || name === 'node-gyp-bin')).join(delimiter);
+
 /**
  * 공식 클라이언트에 넘기는 환경 변수의 전부. 부모의 값은 아래 이름만 물려준다. ANTHROPIC_API_KEY, OPENAI_API_KEY, CODEX_HOME처럼
  * 다른 계정이나 종량제 API로 바꾸는 값이 섞이지 않는다.
  */
 function clientEnv(provider: Provider, dir: string, home: string, parent: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const kept = ['HOME', 'USER', 'LOGNAME', 'PATH', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM']
+  const kept = ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM']
     .flatMap((name) => (parent[name] === undefined ? [] : [[name, parent[name]]]));
   return {
     ...Object.fromEntries(kept),
+    PATH: clientPath(parent.PATH),
     ...(provider === 'codex' ? { CODEX_HOME: home } : {
       CLAUDE_CONFIG_DIR: home,
       // 구독 로그인이 만료되면 Claude Code가 ~/.config/anthropic의 프로필(종량제)로 넘어간다. 없는 폴더를 가리켜 막는다.
@@ -159,7 +164,7 @@ const text = (value: unknown) => (typeof value === 'string' && value !== '' ? va
 /**
  * 공식 클라이언트를 뒤에서 띄워 입력을 넣고, 표준 출력의 줄마다 onLine을 부르며 끝나기를 기다린다. onLine이 참을 내면 바로 끝낸다.
  * 클라이언트가 띄운 프로세스까지 함께 끝나게 프로세스 묶음을 따로 만든다. npm으로 설치한 codex는 실제 프로그램을 자식으로 띄운다.
- * 스스로 정상 종료했을 때만 참이다.
+ * 스스로 정상 종료했을 때만 참이다. 묶음에서 빠져나간 프로세스가 출력을 쥐고 있어도 제한 시간이 지나면 기다리지 않는다.
  */
 function ask({ home, env }: Client, file: string, args: string[], input = '', onLine: (line: string) => boolean = () => false) {
   return new Promise<boolean>((resolve) => {
@@ -171,11 +176,15 @@ function ask({ home, env }: Client, file: string, args: string[], input = '', on
         // 이미 끝났거나 뜨지 못했다.
       }
     };
-    const timer = setTimeout(() => kill('SIGKILL'), CLIENT_TIMEOUT_MS);
     const finish = (done: boolean) => {
       clearTimeout(timer);
       resolve(done);
     };
+    const timer = setTimeout(() => {
+      kill('SIGKILL');
+      child.stdout.destroy();
+      finish(false);
+    }, CLIENT_TIMEOUT_MS);
     child.on('error', () => finish(false));
     child.on('close', (code) => finish(code === 0));
     child.stdin.on('error', () => undefined);
@@ -238,7 +247,7 @@ async function claudeLogin(run: Client): Promise<Login> {
   } catch {
     return { status: 'unconfirmed' };
   }
-  if ((status.configDirectory ?? run.home) !== run.home) return { status: 'unconfirmed' };
+  if (status.configDirectory !== run.home) return { status: 'unconfirmed' };
   if (status.loggedIn === false) return { status: 'signed_out' };
   if (status.loggedIn !== true || !done) return { status: 'unconfirmed' };
   if (status.authMethod !== 'claude.ai' || status.apiProvider !== 'firstParty' || status.apiKeySource) return { status: 'not_subscription' };

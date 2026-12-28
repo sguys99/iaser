@@ -43,12 +43,21 @@ export function keychain(file?: string): TokenStore {
 
 interface Saved { access_token: string; refresh_token: string; expires_in?: number; expires_at: number }
 
+/** Auth가 이 로그인을 더 받지 않는다는 코드. https://supabase.com/docs/guides/auth/debugging/error-codes */
+const LOGIN_ENDED = ['refresh_token_not_found', 'refresh_token_already_used', 'session_not_found', 'session_expired'];
+
 /**
  * 서버가 판정한 답만 돌려준다. 장애, 요청·사용량 제한, 일시 중지한 프로젝트와 중간 서버의 차단 화면은 닿지 못한 것으로 던진다.
- * 그대로 넘기면 클라이언트가 갱신 토큰이 거부된 것으로 보고 저장한 로그인을 지운다.
+ * 그대로 넘기면 클라이언트가 갱신 토큰이 거부된 것으로 보고 저장한 로그인을 지운다. 그래서 토큰 갱신은 새 토큰이나 위 코드가 있을 때만 넘긴다.
  */
 async function reach(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
   const response = await fetch(input, { ...init, signal: AbortSignal.timeout(15_000) });
+  if (String(input).includes('/auth/v1/token?grant_type=refresh_token')) {
+    const body = await response.clone().json().catch(() => null) as { access_token?: unknown; code?: unknown; error_code?: unknown } | null;
+    const ended = response.status >= 400 && response.status < 500 && LOGIN_ENDED.some((code) => code === body?.code || code === body?.error_code);
+    if (ended || (response.ok && body?.access_token)) return response;
+    throw new Error('OFFLINE');
+  }
   const judged = response.status < 500 && ![402, 408, 429].includes(response.status) && response.headers.get('content-type')?.includes('json');
   if (response.ok || judged) return response;
   throw new Error('OFFLINE');
@@ -59,6 +68,14 @@ export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: 
   const token = await store.read();
   // 만료된 세션으로 넣어 첫 요청에서 갱신하게 한다.
   let saved: Saved | undefined = token ? { access_token: '', refresh_token: token, expires_at: 1 } : undefined;
+  // 저장에 성공한 토큰. 저장하지 못했으면 다음에 세션을 읽을 때 다시 쓴다.
+  let stored = token;
+  const persist = async () => {
+    const next = saved?.refresh_token;
+    if (!next || next === stored) return;
+    await store.write(next);
+    stored = next;
+  };
   const name = 'iaser';
   return createClient(url, key, {
     auth: {
@@ -66,7 +83,11 @@ export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: 
       autoRefreshToken,
       detectSessionInUrl: false,
       storage: {
-        getItem: (item) => (item === name && saved ? JSON.stringify(saved) : null),
+        async getItem(item) {
+          if (item !== name) return null;
+          await persist().catch(() => undefined);
+          return saved ? JSON.stringify(saved) : null;
+        },
         async setItem(item, value) {
           if (item !== name) return;
           const next = JSON.parse(value) as Saved;
@@ -74,11 +95,12 @@ export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: 
           // 서버의 만료 시각을 그대로 쓰면 이 Mac의 시계가 틀릴 때 만료된 토큰을 계속 쓴다.
           if (changed && next.expires_in) next.expires_at = Math.floor(Date.now() / 1000) + next.expires_in;
           saved = next;
-          if (changed) await store.write(next.refresh_token);
+          await persist();
         },
         async removeItem(item) {
           if (item !== name) return;
           saved = undefined;
+          stored = undefined;
           await store.clear();
         },
       },
@@ -118,8 +140,14 @@ export async function register(
   root: string, { url, key }: Pick<Config, 'url' | 'key'>, store: TokenStore, { ask, askSecret, say }: Prompt, previous?: Config,
 ): Promise<Config> {
   await privateDir(root);
-  // 등록이 살아 있을 때 다시 등록하면 기존 계정이 모두 해제된다.
-  if (previous && (await fetchAccounts(await connect(previous, store, false), previous.deviceId))) throw new Error('ALREADY_REGISTERED');
+  // 등록이 살아 있을 때 다시 등록하면 기존 계정이 모두 해제된다. 공개 키만 바뀌었을 수 있어 주소가 같으면 새 키로 묻는다.
+  const known = previous && { url: previous.url, key: previous.url === url ? key : previous.key };
+  if (known && (await fetchAccounts(await connect(known, store, false), previous.deviceId))) throw new Error('ALREADY_REGISTERED');
+  const released = await Promise.all((await accountIds(root)).map((id) => isReleased(root, id).catch(() => false)));
+  const left = released.filter((done) => !done).length;
+  if (left && !/^y(es)?$/i.test(await ask(`다시 등록하면 이 Mac의 기존 계정 ${left}개가 모두 해제되고 공식 클라이언트에서 로그아웃됩니다. 계속할까요? [y/N] `))) {
+    throw new Error('CANCELLED');
+  }
 
   const response = await fetch(new URL('/functions/v1/start-pairing', url), {
     method: 'POST',

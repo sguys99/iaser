@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { clientPath } from './accounts.ts';
 
 // 로그인할 때 실행기를 띄우고 앱 창을 닫아도 유지하는 LaunchAgent.
 
@@ -54,7 +55,7 @@ export async function install(root: string, main: string): Promise<void> {
   const file = agentPath();
   await mkdir(dirname(file), { recursive: true });
   await stop();
-  await writeFile(file, plist({ node: process.execPath, main, root, path: process.env.PATH ?? '' }), { mode: 0o600 });
+  await writeFile(file, plist({ node: process.execPath, main, root, path: clientPath(process.env.PATH) }), { mode: 0o600 });
   await launchctl('bootstrap', domain(), file);
 }
 

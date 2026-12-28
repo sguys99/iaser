@@ -48,7 +48,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     scopeRef: 'scope1', baseVersion: 'b1', checkSetRef: 'checks1', deadline: new Date(Date.now() + 3_600_000).toISOString(), instruction: '고쳐 줘',
   });
   const post = async (op: Operation, body: object): Promise<unknown> =>
-    ok(await (['claim', 'dispatch', 'cancelResult'].includes(op) ? mac : browser).rpc(op, { v: 1, op, id: randomUUID(), ...body }));
+    ok(await (['resolve', 'claim', 'dispatch', 'cancelResult'].includes(op) ? mac : browser).rpc(op, { v: 1, op, id: randomUUID(), ...body }));
   const call = async <Op extends Operation>(op: Op, body: object) => {
     const response = await post(op, body);
     if (!isResponse(op, response)) throw new Error(`${op} 응답이 아니다: ${JSON.stringify(response)}`);
@@ -154,7 +154,11 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
       const claimed = await start(target);
       const { epoch } = await claim(claimed);
       const active = await running(target);
+      const resolve = () => call('resolve', { stepId: input.stepId, deviceId: macId });
+      expect((await resolve()).input?.instruction, name).toBe(input.instruction);
       await block();
+      const blocked = await resolve();
+      expect([blocked.state, blocked.input], name).toEqual(['queued', undefined]);
       expect((await refuse('submit', instruction(target))).code, name).toBe(code);
       expect((await refuse('submit', { ...input, inputVersion: 2 })).code, name).toBe(code);
       // 이미 접수한 지시의 재전송에는 기존 시도를 알린다.
@@ -167,6 +171,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
       expect(await sql(`select count(*) from public.runs where dispatched_at is not null and id in ('${queued}', '${claimed}')`), name).toBe('0');
 
       await unblock();
+      expect((await resolve()).input?.instruction, name).toBe(input.instruction);
       expect(ok(await mac.rpc('next_steps')), name).toContain(input.stepId);
       const { epoch: again } = await claim(queued);
       expect((await call('dispatch', { runId: queued, epoch: again, cost: 'included' })).state, name).toBe('dispatching');
@@ -342,13 +347,31 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     const farAccount = await addAccount(browser, far.id);
     await add(browser, 'project_folders', { project_id: near.projectId, device_id: far.id });
     await add(browser, 'project_accounts', { project_id: near.projectId, account_id: farAccount, tools: ['read', 'edit'] });
-    const apart = await running({ ...near, accountId: farAccount, deviceId: far.id });
+    const spare = await add(browser, 'project_folders', { project_id: near.projectId, device_id: far.id });
+    const elseTarget = { ...near, accountId: farAccount, deviceId: far.id };
+    const [apart, apartReadonly] = [await running(elseTarget), await running(elseTarget, 'readonly')];
     await sql(`delete from auth.sessions s using public.devices d where d.session_id = s.id and d.id = '${far.id}'`);
     ok(await setTools(near.projectId, ['read']).eq('account_id', near.accountId));
     ok(await browser.from('project_folders').delete().eq('project_id', near.projectId).eq('device_id', macId).select());
     expect(await state(apart)).toBe('running');
-    ok(await browser.from('project_accounts').delete().eq('account_id', farAccount).select());
-    expect(await state(apart)).toBe(cancelled);
+    // 자기 계정이라도 필요한 권한이 남아 있으면 취소하지 않는다. 같은 값, 도구 추가, 폴더 둘 중 하나 제거.
+    for (const tools of [['read', 'edit'], ['read', 'edit', 'test']]) ok(await setTools(near.projectId, tools).eq('account_id', farAccount));
+    ok(await browser.from('project_folders').delete().eq('id', spare).select());
+    expect(await Promise.all([apart, apartReadonly].map(state))).toEqual(['running', 'running']);
+    ok(await setTools(near.projectId, ['read']).eq('account_id', farAccount));
+    expect(await Promise.all([apart, apartReadonly].map(state))).toEqual([cancelled, 'running']);
+    ok(await browser.from('project_folders').delete().eq('project_id', near.projectId).eq('device_id', far.id).select());
+    expect(await state(apartReadonly)).toBe(cancelled);
+    // 같은 프로젝트에 다른 계정의 권한이나 다른 기기의 폴더가 남아 있어도 취소한다. 폴더 둘을 한 번에 지워도 마찬가지다.
+    const both = await setUp();
+    for (const device_id of [macId, far.id]) await add(browser, 'project_folders', { project_id: both.projectId, device_id });
+    const second = await addAccount(browser, macId);
+    await add(browser, 'project_accounts', { project_id: both.projectId, account_id: second, tools: ['read', 'edit'] });
+    const [first, last] = [await running(both), await running({ ...both, accountId: second })];
+    ok(await browser.from('project_accounts').delete().eq('account_id', both.accountId).select());
+    expect(await Promise.all([first, last].map(state))).toEqual([cancelled, 'running']);
+    ok(await browser.from('project_folders').delete().eq('project_id', both.projectId).eq('device_id', macId).select());
+    expect(await state(last)).toBe(cancelled);
     // Mac은 권한을 거두거나 줄 수 없다.
     expect((await mac.from('project_accounts').update({ tools: [] }).eq('project_id', other.projectId)).error?.message).toBe('DEVICE_NOT_ALLOWED');
     expect(await sql(`select tools::text from public.project_accounts where project_id = '${other.projectId}'`)).toBe('{read,edit}');
@@ -568,11 +591,12 @@ const LATE = '잠금을 기다리던 접수';
 const AGAIN = '해제한 계정의 시도는';
 const LOCK = 'perform private.lock_user();';
 const MUTANTS: Mutant[] = [
-  ['고치기 전: 상관없는 계정의 실행까지 취소', REVOKE, 'cancel_revoked', `and coalesce(to_jsonb(old) ->> 'account_id', to_jsonb(old) ->> 'device_id') in (i.account_id::text, i.device_id::text)`, ''],
+  ['고치기 전: 로그아웃한 Mac의 실행까지 취소', REVOKE, 'cancel_revoked', 'and not exists (', 'and not private.run_allowed(r) and exists (select 1 union all'],
   ['고치기 전: 도메인 자리의 비밀값', PERMISSION, 'report_account', 'private.has_secret(p_login)', 'false'],
   ['접수의 계정 상태', BLOCK, 'accept_submit', 'v_block is not null', 'false'],
   ['선점의 계정 상태', BLOCK, 'accept_claim', 'v_block is not null', 'false'],
   ['호출의 계정 상태', BLOCK, 'accept_dispatch', 'v_block is not null', 'false'],
+  ['조회의 계정 상태', BLOCK, 'resolve', 'and private.account_block(i.account_id) is null', ''],
   ['큐의 계정 상태', BLOCK, 'next_steps', 'and private.account_block(i.account_id) is null', ''],
   ['정지의 판정', BLOCK, 'account_block', 'a.paused_at is not null', 'false'],
   ['연결 확인의 판정', BLOCK, 'account_block', `a.status <> 'connected'`, `a.status = 'mismatch'`],
@@ -601,8 +625,11 @@ const MUTANTS: Mutant[] = [
   ['해제의 잠금', WAITING, 'release_account', LOCK, ''],
   ['권한 변경의 잠금', WAITING, 'lock_change', LOCK, ''],
   ['권한 변경의 기기 재확인', WAITING, 'lock_change', `private.current_device_id('browser') is null`, 'false'],
-  ['호출이 먼저 확정된 철회', LATE, 'cancel_revoked', 'and not private.run_allowed(r)', 'and false'],
-  ['권한이 남은 실행', REVOKE, 'cancel_revoked', 'and not private.run_allowed(r)', ''],
+  ['호출이 먼저 확정된 철회', LATE, 'cancel_revoked', 'and not exists (', 'and false and not exists ('],
+  ['권한이 남은 실행', REVOKE, 'cancel_revoked', 'where pa.project_id = r.project_id', 'where false'],
+  ['거둔 계정의 확인', REVOKE, 'cancel_revoked', 'and pa.account_id = i.account_id', ''],
+  ['거둔 폴더의 기기', REVOKE, 'cancel_revoked', 'and f.device_id = i.device_id', ''],
+  ['거둔 도구의 확인', REVOKE, 'cancel_revoked', `and case i.mode when 'write' then 'edit' else 'read' end = any (pa.tools)`, ''],
   ['호출하지 않은 시도', REVOKE, 'cancel_revoked', 'and r.dispatched_at is not null', ''],
 ];
 

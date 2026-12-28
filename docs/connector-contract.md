@@ -371,7 +371,7 @@
 
 **긴급 중지** / 사용자 단위로 걸고 모든 작업창에 적용한다. 등록된 기기면 Mac도 걸 수 있지만 해제는 브라우저에서만 한다. 중지 중에는 새 지시와 새 버전의 `submit`, `claim`, `dispatch`를 `STOP_ACTIVE`로 거부하고, `next_steps`와 `resolve`는 단계와 입력을 주지 않는다. 호출 뒤의 시도는 `cancel_pending`과 `STOP_ACTIVE`로 바꾼다. 조회, 거절, 취소와 `cancelResult`는 계속 받는다. 비용 승인도 받지만 응답에 `STOP_ACTIVE`를 붙이고, 중지를 풀 때까지 선점할 수 없다. 해제하면 기다리던 시도는 이어지고 취소를 요청한 시도는 되살아나지 않는다. (B04)
 
-**계정 정지, 확인 실패와 해제** / 서버는 계정마다 그 Mac이 보고한 연결 상태를 둔다. 상태가 `connected`가 아니거나 일시 정지한 계정에는 새 지시와 새 버전의 `submit`, `claim`, `dispatch`를 거부하고 `next_steps`로 단계를 주지 않는다. 코드는 일시 정지 `ACCOUNT_PAUSED`, 로그인 필요 `AUTH_EXPIRED`, 나머지 `ACCOUNT_MISMATCH`다. 이 거부는 시도의 상태를 바꾸지 않으며 풀리면 같은 시도가 이어진다. 진행 중인 실행은 그대로 둔다. 해제한 계정은 권한이 없는 것으로 보고 `ACCESS_DENIED`로 거부한다. 호출 전 시도는 `failed`, 호출 뒤는 `cancel_pending`이 된다. 해제는 되돌릴 수 없고, 다시 쓰려면 새 계정으로 추가한다. 해제한 계정의 별칭은 과거 기록에 남고 기록이 모두 지워지면 계정도 지운다. 실행 중에 계정 권한이나 폴더를 거두면 그 권한이 필요한 진행 중인 시도도 `cancel_pending`과 `ACCESS_DENIED`로 바꾼다. (C01)
+**계정 정지, 확인 실패와 해제** / 서버는 계정마다 그 Mac이 보고한 연결 상태를 둔다. 상태가 `connected`가 아니거나 일시 정지한 계정에는 새 지시와 새 버전의 `submit`, `claim`, `dispatch`를 거부한다. `next_steps`로 단계를 주지 않고 `resolve`에 `input`을 넣지 않는다. 코드는 일시 정지 `ACCOUNT_PAUSED`, 로그인 필요 `AUTH_EXPIRED`, 나머지 `ACCOUNT_MISMATCH`다. 이 거부는 시도의 상태를 바꾸지 않으며 풀리면 같은 시도가 이어진다. 진행 중인 실행은 그대로 둔다. 해제한 계정은 권한이 없는 것으로 보고 `ACCESS_DENIED`로 거부한다. 호출 전 시도는 `failed`, 호출 뒤는 `cancel_pending`이 된다. 해제는 되돌릴 수 없고, 다시 쓰려면 새 계정으로 추가한다. 해제한 계정의 별칭은 과거 기록에 남고 기록이 모두 지워지면 계정도 지운다. 실행 중에 계정 권한이나 폴더를 거두면 그 권한이 필요한 진행 중인 시도도 `cancel_pending`과 `ACCESS_DENIED`로 바꾼다. (C01)
 
 | DB 함수 | 부를 수 있는 기기 | 하는 일 |
 |---|---|---|

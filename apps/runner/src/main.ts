@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { checkAccount, listAccounts, loginAccount, privateDir } from './accounts.ts';
+import { accountIds, checkAccount, listAccounts, loginAccount, privateDir } from './accounts.ts';
 import { holdRunner, poke, runDaemon } from './daemon.ts';
 import { install, uninstall } from './launchd.ts';
 import { keychain, register, STATUS_TEXT, type Config } from './server.ts';
@@ -21,6 +21,7 @@ const HELP = `사용법  pnpm --silent runner <명령>
 
 const ERRORS: Record<string, string> = {
   ALREADY_REGISTERED: '이미 등록한 Mac입니다. 다시 등록하려면 브라우저에서 이 Mac을 먼저 해제하세요.',
+  CANCELLED: '등록하지 않았습니다. 기존 계정은 그대로입니다.',
   ALREADY_RUNNING: '실행기가 이미 떠 있습니다.',
   LOGIN_FAILED: '이메일이나 비밀번호가 맞지 않습니다.',
   CODE_FAILED: '인증 앱 코드가 맞지 않습니다.',
@@ -85,10 +86,15 @@ async function main([command, ...args]: string[]): Promise<number> {
     say('이 Mac을 등록했습니다. install로 실행기를 띄우세요.');
   } else if (command === 'accounts' && args.length === 0) {
     const accounts = await listAccounts(root);
-    if (accounts.length === 0) say('이 Mac에 계정이 없습니다.');
-    for (const { id, alias, provider, released } of accounts) {
-      const { status, login } = released ? { status: 'released' as const } : await checkAccount(root, id);
-      say([alias, provider, login, STATUS_TEXT[status], id].filter(Boolean).join('  '));
+    const ids = await accountIds(root);
+    if (ids.length === 0) say('이 Mac에 계정이 없습니다.');
+    for (const id of ids) {
+      const account = accounts.find((each) => each.id === id);
+      const [status, login] = account?.released ? [STATUS_TEXT.released] : await checkAccount(root, id).then(
+        (checked) => [STATUS_TEXT[checked.status], checked.login],
+        ({ message }: Error) => [message === 'FOLDER_NOT_PRIVATE' ? ERRORS[message] : STATUS_TEXT.unconfirmed],
+      );
+      say([account?.alias, account?.provider, login, status, id].filter(Boolean).join('  '));
     }
   } else if (command === 'login' && args.length === 1) {
     const found = (await listAccounts(root)).filter(({ id, alias, released }) => !released && (id === args[0] || alias === args[0]));
