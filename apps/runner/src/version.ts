@@ -104,16 +104,24 @@ export const workspaceVersion = async (workspace: string, base: string) => (awai
 
 /**
  * 버전에 들지 않는 항목 가운데 since(밀리초) 뒤에 바뀌거나 없어진 것. 의존성을 바꿔 검사를 통과시켜도 드러나게 한다.
- * ctime은 파일을 고친 쪽이 되돌릴 수 없다. shortcut: 무시된 폴더를 모두 순회한다. 큰 저장소에서 느려지면 R03에서 검토한다.
+ * 사본 밖과 이어진 하드 링크가 있으면 ACCESS_DENIED로 던진다. ctime은 파일을 고친 쪽이 되돌릴 수 없다. shortcut: 무시된 폴더를 모두 순회한다. 큰 저장소에서 느려지면 R03에서 검토한다.
  */
 export async function touchedSince(root: string, paths: readonly string[], since: number): Promise<string[]> {
   const touched: string[] = [];
+  const linked = new Map<number, number>();
+  await visit(root, paths, since, touched, linked);
+  // 이름을 모두 찾지 못한 하드 링크는 사본 밖과 이어져 있다. 패키지가 자기 파일끼리 이은 것은 괜찮다.
+  if ([...linked.values()].some((left) => left > 0)) throw new Error('ACCESS_DENIED');
+  return touched;
+}
+
+async function visit(root: string, paths: readonly string[], since: number, touched: string[], linked: Map<number, number>): Promise<void> {
   for (const path of paths) {
     const found = await stat(join(root, path));
     if (!found || found.ctimeMs >= since) touched.push(path);
-    if (found?.isDirectory()) touched.push(...await touchedSince(root, (await readdir(join(root, path))).map((name) => join(path, name)), since));
+    if (found?.isFile() && found.nlink > 1) linked.set(found.ino, (linked.get(found.ino) ?? found.nlink) - 1);
+    if (found?.isDirectory()) await visit(root, (await readdir(join(root, path))).map((name) => join(path, name)), since, touched, linked);
   }
-  return touched;
 }
 
 export type Change = { path: string; kind: 'A' | 'M' | 'D'; mode: string; sha256: string };

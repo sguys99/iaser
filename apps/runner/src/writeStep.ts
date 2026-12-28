@@ -71,6 +71,8 @@ export async function runWriteStep(root: string, connector: Connector, step: Wri
     if (!first) return { code: 'CHECK_MISSING', logs };
     const before = await readWorkspace(run.workspace, base);
     if (before.version !== baseVersion) return { code: 'STALE_INPUT', logs };
+    // 검사가 도는 사본에 바깥과 이어진 파일이 있으면 격리 안에서도 바깥이 바뀐다.
+    await touchedSince(run.workspace, before.ignored, Infinity);
     const reproduction = await check([first]);
     if (reproduction.version !== baseVersion) return { code: 'VERSION_CHANGED', logs };
 

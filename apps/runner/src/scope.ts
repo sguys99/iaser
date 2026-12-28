@@ -48,6 +48,20 @@ export async function openScope(root: string, workspace: string, tools: readonly
 
 const SANDBOX = '/usr/bin/sandbox-exec';
 
+/** 터미널 장치(/dev/tty*)는 넣지 않는다. 읽으면 사용자가 다른 창에 입력하는 글을 가로챈다. */
+const DEVICES = ['/dev/null', '/dev/zero', '/dev/random', '/dev/urandom', '/dev/dtracehelper'];
+
+/**
+ * Node와 Git이 읽는 기기 정보. 다른 프로세스의 인수와 환경 변수(kern.procargs2)는 이 목록이 아니라 profile의 `(deny process-info*)`가 막는다.
+ * macOS 26에서는 그 줄이 없으면 `deny default`만으로 막히지 않는다.
+ */
+const SYSCTLS = [
+  '(sysctl-name-prefix "hw.")', '(sysctl-name-prefix "machdep.cpu.")',
+  ...['argmax', 'boottime', 'hostname', 'maxfilesperproc', 'maxproc', 'osproductversion', 'osrelease', 'ostype', 'osvariant_status', 'osversion', 'secure_kernel', 'usrstack64', 'version']
+    .map((name) => `(sysctl-name "kern.${name}")`),
+  '(sysctl-name "sysctl.proc_cputype")', '(sysctl-name "vm.loadavg")',
+].join(' ');
+
 function profile({ workspace, temp, gitDirs, tools }: Scope): string {
   const list = (kind: string, paths: readonly string[]) => paths.map((path) => `(${kind} ${JSON.stringify(path)})`).join(' ');
   const open = [workspace, temp, ...gitDirs, ...tools];
@@ -55,13 +69,15 @@ function profile({ workspace, temp, gitDirs, tools }: Scope): string {
   for (let path of open) while ((path = dirname(path)) !== '/') parents.add(path);
   return `(version 1)
 (deny default)
-(allow process-fork process-exec sysctl-read)
+(allow process-fork process-exec)
+(allow sysctl-read ${SYSCTLS})
+(deny process-info*)
 (allow signal process-info* (target same-sandbox))
 (allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))
-(allow file-read-metadata ${list('literal', [...parents, '/etc', '/var', '/tmp', '/private/var', '/private/tmp'])})
-(allow file-read* (literal "/") ${list('subpath', [...SYSTEM_DIRS, '/bin', '/sbin', '/private/etc', '/private/var/select', '/private/var/db/timezone', '/private/var/db/dyld', '/dev', ...open])})
+(allow file-read-metadata ${list('literal', [...parents, '/Library', '/etc', '/var', '/tmp', '/private/var', '/private/tmp'])})
+(allow file-read* (literal "/") ${list('subpath', [...SYSTEM_DIRS, '/bin', '/sbin', '/private/etc', '/private/var/select', '/private/var/db/timezone', '/private/var/db/dyld', '/dev/fd', ...open])} ${list('literal', DEVICES)})
 (allow file-write* ${list('subpath', [workspace, temp])} (literal "/dev/null"))
-(allow file-ioctl (subpath "/dev"))
+(allow file-ioctl (literal "/dev/null") (literal "/dev/dtracehelper"))
 (deny file-write* ${list('subpath', gitDirs)})
 (deny file-write-unlink ${list('literal', [workspace, temp])})`;
 }

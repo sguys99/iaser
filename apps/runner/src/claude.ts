@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Cost, ErrorCode } from '@iaser/contract';
 import type { Connector } from './connector.ts';
@@ -34,10 +36,10 @@ const settings = ({ workspace, temp, gitDirs, tools }: Scope) => ({
   },
 });
 
-const args = (scope: Scope, sessionId: string) => [
+const args = (file: string, sessionId: string) => [
   '-p', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--no-chrome',
   '--tools', TOOLS.join(','), '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
-  '--session-id', sessionId, '--settings', JSON.stringify(settings(scope)),
+  '--session-id', sessionId, '--settings', file,
 ];
 
 /** 클라이언트가 시작하며 밝힌 도구와 인증. 요청과 다르면 바로 끝낸다. */
@@ -48,8 +50,18 @@ const expected = (init: Fields, sessionId: string, { workspace }: Scope) =>
 
 async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
   const sessionId = randomUUID();
-  await record(sessionId);
-  const child = run.spawn('claude', args(scope, sessionId), scope.workspace, {
+  // 인수에는 허용 경로가 드러나지 않게 파일로 준다. 실행 범위 밖에 두어 모델이 읽거나 고치지 못한다.
+  const folder = await mkdtemp('/tmp/iaser-settings-');
+  const remove = () => rm(folder, { recursive: true, force: true });
+  const file = join(folder, 'settings.json');
+  try {
+    await writeFile(file, JSON.stringify(settings(scope)), { mode: 0o600 });
+    await record(sessionId);
+  } catch (error) {
+    await remove();
+    throw error;
+  }
+  const child = run.spawn('claude', args(file, sessionId), scope.workspace, {
     CLAUDE_CODE_TMPDIR: scope.temp, TMPDIR: scope.temp, GIT_CONFIG_GLOBAL: '/dev/null',
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1',
@@ -114,6 +126,7 @@ async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
     return { cost, output, stop: { reason: 'failed' as const, evidence, ...(code && { code }) } };
   } finally {
     await endClient(child, ['SIGKILL']);
+    await remove();
   }
 }
 

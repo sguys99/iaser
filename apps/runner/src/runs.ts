@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Provider } from '@iaser/contract';
 import { checkAccount, isReleased, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
+import { withGuide } from './guide.ts';
 import { MARKER, watchProcesses } from './processes.ts';
 import { openScope, type Scope } from './scope.ts';
 
@@ -59,6 +60,7 @@ const readRun = async <T>(root: string, runId: string, name: string): Promise<T 
 export interface Drive {
   client: Client;
   scope: Scope;
+  /** 저장소의 지침 문서를 앞에 붙인 지시문. */
   instruction: string;
   /** 취소를 요청받으면 중단된다. */
   cancelled: AbortSignal;
@@ -90,6 +92,7 @@ export function localConnector(
     let scope: Scope | undefined;
     try {
       scope = await openScope(root, workspace, tools);
+      const prompt = await withGuide(scope.workspace, provider, instruction);
       const sessionRef = randomUUID();
       const processes = await watchProcesses(sessionRef, [scope.workspace, scope.temp]);
       const client = await openAccount(root, accountId, env);
@@ -99,7 +102,7 @@ export function localConnector(
       let failure: unknown;
       try {
         result = { sessionRef, ...await drive({
-          client, scope, instruction, cancelled: cancel.signal,
+          client, scope, instruction: prompt, cancelled: cancel.signal,
           spawn: (file, args, cwd, extra) => spawn(file, args, {
             cwd, env: { ...client.env, ...extra, [MARKER]: sessionRef }, stdio: ['pipe', 'pipe', 'ignore'], detached: true,
           }),

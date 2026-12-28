@@ -91,7 +91,7 @@ function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
     },
     // 정하지 않으면 App Server가 사본을 스스로 신뢰해 저장소의 .codex/config.toml을 읽고 거기 적힌 MCP 서버를 격리 밖에서 띄운다.
     projects: Object.fromEntries([workspace, ...gitDirs.map((dir) => dirname(dir))].map((path) => [path, { trust_level: 'untrusted' }])),
-    shell_environment_policy: { set: { HOME: temp, TMPDIR: temp, TMPPREFIX: join(temp, 'zsh'), GIT_CONFIG_GLOBAL: '/dev/null' } },
+    shell_environment_policy: { exclude: ['GIT_DIR'], set: { HOME: temp, TMPDIR: temp, TMPPREFIX: join(temp, 'zsh'), GIT_CONFIG_GLOBAL: '/dev/null' } },
     allow_login_shell: false,
     web_search: 'disabled',
     features: { apps: false, plugins: false, hooks: false, multi_agent: false, goals: false, shell_snapshot: false, image_generation: false },
@@ -113,7 +113,9 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
   let output = '';
   let finish!: (turn: Fields) => void;
   const completed = new Promise<Fields>((resolve) => { finish = resolve; });
-  const child = run.spawn('codex', ['app-server'], client.home);
+  // App Server는 격리 밖에서 git status를 불러 저장소 설정의 필터를 실행한다. 필터가 사본의 스크립트면 모델이 고친 코드가 격리 밖에서
+  // 돈다. App Server의 git만 저장소를 찾지 못하게 하고, 격리된 명령에는 GIT_DIR을 넘기지 않는다.
+  const child = run.spawn('codex', ['app-server'], client.home, { GIT_DIR: '/dev/null' });
   const server = connect(child, (method, params) => {
     const item = (params.item ?? {}) as Fields;
     if (method === 'item/completed' && item.type === 'agentMessage') output = String(item.text);
