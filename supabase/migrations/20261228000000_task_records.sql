@@ -9,14 +9,19 @@
 
 create extension if not exists pgmq;
 
+-- 형식이 틀린 요청의 DB 오류에는 받은 글이 실린다(깨진 JSON, UUID가 아닌 값, check 오류의 행 전체). 함수 안에서는 붙잡지만
+-- 함수에 닿기 전의 오류와 다른 테이블의 오류는 막을 수 없으므로, API 연결의 오류를 서버 로그에 적지 않는다. 오류는 요청한 쪽에
+-- 그대로 응답된다.
+alter role authenticator set log_min_messages = 'log';
+
 -- 비밀값과 값의 형식 --------------------------------------------------------
 
 -- 흔한 비밀값 형식이 들어 있는지 답한다. packages/contract/src/secrets.ts와 같은 형식을 본다. 한쪽을 고치면 함께 고친다.
 -- shortcut: 정규식이라 형식이 알려지지 않은 비밀값과 문장 속 비밀번호는 잡지 못한다. 새는 형식이 확인되면 더한다.
 create function private.has_secret(p_text text) returns boolean
 language sql immutable set search_path = '' as $$
-  select p_text ~ '-----BEGIN [A-Z0-9 ]*PRIVATE KEY'
-    or p_text ~ ('(^|[^0-9A-Za-z_])('
+  select t ~ '-----BEGIN [A-Z0-9 ]*PRIVATE KEY'
+    or t ~ ('(^|[^0-9A-Za-z_])('
       || 'sk-(?=[0-9A-Za-z_-]*[0-9])[0-9A-Za-z_-]{20,}'
       || '|[sr]k_(live|test)_[0-9A-Za-z]{16,}'
       || '|whsec_[0-9A-Za-z+/=]{20,}'
@@ -33,12 +38,14 @@ language sql immutable set search_path = '' as $$
       || '|npm_[0-9A-Za-z]{36}'
       || '|hf_[0-9A-Za-z]{30,}'
       || '|eyJ[0-9A-Za-z_-]{8,}\.eyJ[0-9A-Za-z_-]{8,})')
-    or p_text ~* '://[^\s/:@]*:[^\s/@]+@'
-    or p_text ~* '(^|[^0-9a-z_])(bearer|basic)\s+(?=[0-9a-z_.~+/-]*[0-9])[0-9a-z_.~+/-]{20,}'
-    or p_text ~* ('(password|passwd|pwd|passphrase|비밀번호)["'']?\s*[:=]\s*["'']?(?![0-9a-z_.]*\()(?![$<{[])'
+    or t ~* '://[^\s/:@]*:[^\s/@]+@'
+    or t ~* '(^|[^0-9a-z_])(bearer|basic)\s+(?=[0-9a-z_.~+/-]*[0-9])[0-9a-z_.~+/-]{20,}'
+    or t ~* ('(password|passwd|pwd|passphrase|비밀번호)["'']?\s*[:=]\s*["'']?(?![0-9a-z_.]*\()(?![$<{[])'
       || '(?=[!#-&(-_a-~]*[a-z])(?=[!#-&(-_a-~]*[0-9])[!#-&(-_a-~]{8,}')
-    or p_text ~* ('(api[_-]?key|access[_-]?key|secret|token|토큰)["'']?\s*[:=]\s*["'']?(?![0-9a-z_.]*\()(?![$<{[])'
+    or t ~* ('(api[_-]?key|access[_-]?key|secret|token|토큰)["'']?\s*[:=]\s*["'']?(?![0-9a-z_.]*\()(?![$<{[])'
       || '(?=[!#-&(-_a-~]*[a-z])(?=[!#-&(-_a-~]*[0-9][!#-&(-_a-~]*[0-9])[!#-&(-_a-~]{16,}')
+  -- PostgreSQL의 \s는 줄바꿈하지 않는 공백 등을 공백으로 보지 않는다. JavaScript의 \s와 같아지게 먼저 바꾼다.
+  from regexp_replace(p_text, '[\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]', ' ', 'g') t
 $$;
 
 -- 도메인 오류에는 값이 실리지 않는다. 테이블의 check 오류는 행 전체가 로그와 응답에 실리므로, 글의 내용은 도메인으로만
@@ -374,10 +381,11 @@ begin
     return private.run_status(p.id, v_run);
   end if;
 
-  -- 이미 있는 ID가 다른 프로젝트나 창, 작업의 것이면 연결하지 않는다.
+  -- 이미 있는 ID가 다른 프로젝트나 창, 작업의 것이거나 계정의 공급자가 다르면 연결하지 않는다.
   if exists (select 1 from public.windows w where w.id = p."windowId" and w.project_id <> p."projectId")
     or exists (select 1 from public.tasks t where t.id = p."taskId" and (t.project_id, t.window_id) <> (p."projectId", p."windowId"))
     or exists (select 1 from public.steps s where s.id = p."stepId" and (s.project_id, s.task_id) <> (p."projectId", p."taskId"))
+    or not exists (select 1 from public.accounts a where a.id = p."accountId" and a.provider = p.provider)
   then
     return private.rejection(p.id, 'ACCESS_DENIED');
   end if;

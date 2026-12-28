@@ -5,7 +5,7 @@ const TOKENS = new RegExp(
   `\\b(?:${[
     'sk-(?=[\\w-]*\\d)[\\w-]{20,}',
     '[sr]k_(?:live|test)_[0-9A-Za-z]{16,}',
-    'whsec_[\\w+/=]{20,}',
+    'whsec_[0-9A-Za-z+/=]{20,}',
     'gh[pousr]_(?=\\w*\\d)\\w{20,}(?:\\.[\\w-]+)*',
     'github_pat_(?=\\w*\\d)\\w{20,}',
     'glpat-(?=[\\w-]*\\d)[\\w-]{20,}',
@@ -31,7 +31,8 @@ const LITERAL = '(?![\\w.]*\\()(?![$<{[])';
 const RULES: [RegExp, string][] = [
   [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|$)/g, MARK],
   [TOKENS, MARK],
-  [/(:\/\/)[^\s/:@]*:[^\s/@]+@/g, `$1${MARK}@`],
+  // 비밀번호에 @가 있어도 뒷부분이 남지 않게 마지막 @까지 지운다.
+  [/(:\/\/)[^\s/:@]*:[^\s/@][^\s/]*@/g, `$1${MARK}@`],
   [/\b((?:bearer|basic)\s+)(?=[\w.~+/-]*\d)[\w.~+/-]{20,}=*/gi, `$1${MARK}`],
   [
     new RegExp(
