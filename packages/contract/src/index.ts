@@ -1,5 +1,7 @@
 // docs/connector-contract.md(메시지 규격 v=1)의 형식. 상태 전이와 승인 소비는 서버가 맡는다.
 
+export { removeSecrets } from './secrets.ts';
+
 export type Guard<T> = (value: unknown) => value is T;
 type Infer<G> = G extends Guard<infer T> ? T : never;
 type Shape = Record<string, Guard<unknown>>;
@@ -8,6 +10,8 @@ type Simplify<T> = { [K in keyof T]: T[K] };
 
 const text = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const bool = (v: unknown): v is boolean => typeof v === 'boolean';
+/** DB의 public.instruction과 같은 상한. */
+const instruction = (v: unknown): v is string => text(v) && v.length <= 20_000;
 const integer = (v: unknown): v is number => Number.isSafeInteger(v);
 /** 개수와 afterSeq. 0 이상. */
 const count = (v: unknown): v is number => integer(v) && v >= 0;
@@ -128,7 +132,7 @@ const input = {
   baseVersion: text,
   checkSetRef: text,
   deadline: utc,
-  instruction: text,
+  instruction,
 };
 
 const writeSummary = object({
@@ -153,6 +157,10 @@ const head = <const Op extends string>(op: Op) => ({ v: oneOf(1), op: oneOf(op),
 /** 실행기가 고정된 시도와 선점 번호로 보내는 보고. */
 const report = { runId: text, epoch: ordinal, eventId: text };
 
+/**
+ * 서버로 보낼 수 있는 필드의 전부(동기화 허용 목록). 여기 없는 필드가 있으면 parseRequest가 거부한다.
+ * 서버는 supabase/migrations의 `private.<연산>_request` 타입으로 한 번 더 거부하므로 함께 고친다.
+ */
 const REQUESTS = {
   submit: object({ ...head('submit'), ...input }),
   resolve: object({ ...head('resolve'), stepId: text, deviceId: text }),

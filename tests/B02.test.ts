@@ -1,27 +1,16 @@
-import { execFile } from 'node:child_process';
-import { createHmac, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import {
+  add, admin, api, approve, as, claim, closeClients, createUser, enroll, exec, key, login, ok, ready, registerBrowser, secret, signIn, signInMfa,
+  skipped, sql, startPairing, totp, verify, type Factor, type Pairing, type Session, type User,
+} from './supabase.ts';
 
-const exec = promisify(execFile);
 const repo = fileURLToPath(new URL('../', import.meta.url));
-
-const { B02_API_URL: api = '', B02_DB_URL: db = '', B02_KEY: key = '', B02_SECRET: secret = '' } = process.env;
-const ready = Boolean(api && db && key && secret);
-const skipped = 'B02_* 환경 변수가 없어 건너뜀. DB 시험은 GitHub Actions의 db 작업에서 돈다';
-if (!ready) {
-  if (process.env.CI) throw new Error('CI에서는 DB 권한 시험을 건너뛸 수 없다. B02_* 환경 변수를 확인한다.');
-  console.warn(skipped);
-}
-// 사용자와 기기를 만들고 지우므로 실제 프로젝트에는 절대 연결하지 않는다.
-for (const url of [api, db].filter(Boolean)) {
-  if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('임시 Supabase에서만 돌린다.');
-}
 
 /** 새 형식의 비밀 키, 키 이름, 예전 형식(role이 service_role인 JWT)을 찾는다. */
 const hasAdminKey = (text: string) =>
@@ -38,19 +27,6 @@ test('클라이언트 코드에 서버 관리자 키가 없다', async () => {
     expect(hasAdminKey(await readFile(join(repo, path), 'utf8')), path).toBe(false);
   }
 });
-
-/** 인증 앱이 만드는 6자리 코드(RFC 6238). */
-function totp(base32: string, now = Date.now()): string {
-  const bits = [...base32.replace(/=+$/, '')]
-    .map((char) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(char).toString(2).padStart(5, '0'))
-    .join('');
-  const secretBytes = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(now / 30_000)));
-  const hash = createHmac('sha1', secretBytes).update(counter).digest();
-  const value = hash.readUInt32BE(hash[19]! & 15) & 0x7fffffff;
-  return String(value % 1_000_000).padStart(6, '0');
-}
 
 test('인증 앱 코드 계산이 RFC 6238 시험값과 같다', () => {
   expect(totp('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', 59_000)).toBe('287082');
@@ -69,72 +45,7 @@ test('README에 로그인을 되찾는 SQL이 있다', async () => {
 
 describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, () => {
   const TABLES = ['devices', 'projects', 'accounts', 'project_folders', 'project_accounts'] as const;
-  const clients: SupabaseClient[] = [];
 
-  /** 이미 발급된 토큰 하나로만 요청하는 클라이언트. 토큰을 갱신하지 않는다. */
-  const as = (token: string | null) => {
-    const client = createClient(api, key, { accessToken: async () => token });
-    clients.push(client);
-    return client;
-  };
-  const admin = ready ? createClient(api, secret, { auth: { persistSession: false, autoRefreshToken: false } }) : (null as never);
-
-  /** 관리자 DB 연결. 준비, 시간 이동과 결과 확인에만 쓴다. */
-  const sql = async (query: string) =>
-    (await exec('psql', [db, '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query])).stdout.trim();
-
-  interface User { id: string; email: string; password: string; factorId: string; totpSecret: string }
-  interface Session { access_token: string; refresh_token: string }
-
-  const signIn = async (user: User) => {
-    const auth = createClient(api, key, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data, error } = await auth.auth.signInWithPassword(user);
-    if (error) throw error;
-    return { auth: auth.auth, session: data.session as Session };
-  };
-
-  const verify = async (auth: SupabaseClient['auth'], factorId: string, totpSecret: string): Promise<Session> => {
-    const { data, error } = await auth.mfa.challengeAndVerify({ factorId, code: totp(totpSecret) });
-    if (error) throw error;
-    return data;
-  };
-
-  type Factor = Pick<User, 'factorId' | 'totpSecret'>;
-
-  /** 비밀번호와 인증 앱으로 새로 로그인한다. 따로 주지 않으면 첫 인증 앱을 쓴다. */
-  const login = async (user: User, { factorId, totpSecret }: Factor = user) => {
-    const { auth } = await signIn(user);
-    return { auth, session: await verify(auth, factorId, totpSecret) };
-  };
-  const signInMfa = async (user: User): Promise<Session> => (await login(user)).session;
-
-  /** 인증 앱을 새로 등록하고 확인까지 마친다. */
-  const enroll = async (auth: SupabaseClient['auth']): Promise<Factor & { session: Session }> => {
-    const { data, error } = await auth.mfa.enroll({ factorType: 'totp', friendlyName: randomUUID() });
-    if (error) throw error;
-    return { factorId: data.id, totpSecret: data.totp.secret, session: await verify(auth, data.id, data.totp.secret) };
-  };
-
-  const createUser = async () => {
-    const user: User = { id: '', email: `b02-${randomUUID()}@example.com`, password: randomUUID(), factorId: '', totpSecret: '' };
-    const { data, error } = await admin.auth.admin.createUser({ email: user.email, password: user.password, email_confirm: true });
-    if (error) throw error;
-    user.id = data.user.id;
-    const { auth } = await signIn(user);
-    const { session, ...factor } = await enroll(auth);
-    return { user: Object.assign(user, factor), auth, session };
-  };
-
-  const ok = <T>({ data, error }: { data: T; error: unknown }) => {
-    expect(error).toBeNull();
-    return data as NonNullable<T>;
-  };
-  const registerBrowser = async (client: SupabaseClient, name: string): Promise<string> =>
-    ok(await client.rpc('register_browser', { p_name: name }));
-
-  interface Pairing { request_id: string; code: string; secret: string; expires_at: string }
-  const startPairing = async (): Promise<Pairing> =>
-    ok(await admin.rpc('start_pairing', { p_runner_version: '0.1.0' }).single()) as Pairing;
   /** 로그인하지 않은 Mac의 요청. cf-connecting-ip는 실제 서비스에서 Cloudflare가 넣는 값이라 여기서는 시험이 대신 넣는다. */
   const requestPairing = (ip: string, init: RequestInit = {}) =>
     fetch(`${api}/functions/v1/start-pairing`, {
@@ -143,10 +54,6 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
       ...init,
       headers: { 'Content-Type': 'application/json', 'cf-connecting-ip': ip, ...(init.headers as Record<string, string>) },
     });
-  const approve = (client: SupabaseClient, code: string) =>
-    client.rpc('approve_pairing', { p_code: code, p_name: '작업용 Mac' });
-  const claim = (client: SupabaseClient, pairing: Pairing, value = pairing.secret) =>
-    client.rpc('claim_mac', { p_request_id: pairing.request_id, p_secret: value });
 
   let owner: User;
   let stranger: User;
@@ -162,10 +69,6 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
   let unregistered: SupabaseClient;
   let aal1: SupabaseClient;
   const ids = { project: '', other: '', account: '', folder: '', otherFolder: '' };
-
-  /** 클라이언트가 만드는 행은 user_id를 보내지 않는다. */
-  const add = async (client: SupabaseClient, table: string, row: Record<string, unknown>): Promise<string> =>
-    (ok(await client.from(table).insert(row).select('*').single()) as { id: string }).id;
 
   const expectOldPasswordRejected = async ({ email, password }: User) => {
     const { error } = await createClient(api, key, { auth: { persistSession: false } }).auth.signInWithPassword({ email, password });
@@ -210,9 +113,7 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
     aal1 = as((await signIn(owner)).session.access_token);
   }, 120_000);
 
-  afterAll(async () => {
-    await Promise.all(clients.map((client) => client.removeAllChannels()));
-  });
+  afterAll(closeClients);
 
   describe('DB 구조', () => {
     const unprotected = `select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace
@@ -239,8 +140,8 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
           and has_function_privilege('${role}', p.oid, 'execute') order by 1`);
       expect(await executable('anon')).toBe('');
       expect((await executable('authenticated')).split('\n')).toEqual([
-        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'is_live', 'live', 'project_allows', 'register_browser', 'revoke_device',
-        'trust_factor', 'trusted_factors',
+        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'delete_project_records', 'is_live', 'live', 'lookup', 'next_steps',
+        'project_allows', 'register_browser', 'resolve', 'revoke_device', 'submit', 'trust_factor', 'trusted_factors',
       ]);
       expect(await executable('service_role')).toBe('limit_pairing\nstart_pairing');
       expect(await sql(`select c.relname from pg_class c where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
