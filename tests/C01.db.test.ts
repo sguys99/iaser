@@ -211,7 +211,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     ok(await setTools(target.projectId, ['read']));
     expect(await Promise.all([write, readonly, queued, elsewhere].map(state))).toEqual([cancelled, 'running', 'queued', 'running']);
     // 호출 전인 시도는 선점할 때 끝난다.
-    expect(await call('claim', { runId: queued, deviceId: macId })).toMatchObject({ state: 'failed', code: 'ACCESS_DENIED' });
+    expect(await refuse('claim', { runId: queued, deviceId: macId })).toMatchObject({ state: 'failed', code: 'ACCESS_DENIED' });
     ok(await browser.from('project_accounts').delete().eq('project_id', target.projectId).select());
     expect(await state(readonly)).toBe(cancelled);
     ok(await browser.from('project_folders').delete().eq('project_id', other.projectId).select());
@@ -259,7 +259,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
       say: (line) => {
         said.push(line);
         const code = line.match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0];
-        if (code) setTimeout(() => void approve(browser, code), 1_000);
+        if (code) setTimeout(() => void approve(browser, code).then(ok), 1_000);
       },
     });
     expect(ok(await browser.from('devices').select('kind, live').eq('id', config.deviceId).single())).toEqual({ kind: 'mac', live: true });

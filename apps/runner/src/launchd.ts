@@ -13,6 +13,11 @@ const launchctl = (...args: string[]) => promisify(execFile)('/bin/launchctl', a
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
+/** 띄워 둔 실행기를 내린다. 코드 3은 띄운 것이 없다는 뜻이라 넘어가고, 나머지는 아직 돌고 있을 수 있어 던진다. */
+const stop = () => launchctl('bootout', `${domain()}/${LABEL}`).catch((error: { code?: number }) => {
+  if (error.code !== 3) throw error;
+});
+
 /** 등록이 끝나 스스로 멈춘 것(종료 코드 0)은 다시 띄우지 않고, 비정상 종료만 다시 띄운다. */
 export const plist = ({ node, main, root, path }: { node: string; main: string; root: string; path: string }) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -37,13 +42,12 @@ export const plist = ({ node, main, root, path }: { node: string; main: string; 
 export async function install(root: string, main: string): Promise<void> {
   const file = agentPath();
   await mkdir(dirname(file), { recursive: true });
-  // 다시 설치하면 먼저 내린다. 올라가 있지 않으면 실패하는데 그대로 진행한다.
-  await launchctl('bootout', `${domain()}/${LABEL}`).catch(() => undefined);
+  await stop();
   await writeFile(file, plist({ node: process.execPath, main, root, path: process.env.PATH ?? '' }), { mode: 0o600 });
   await launchctl('bootstrap', domain(), file);
 }
 
 export async function uninstall(): Promise<void> {
-  await launchctl('bootout', `${domain()}/${LABEL}`).catch(() => undefined);
+  await stop();
   await rm(agentPath(), { force: true });
 }
