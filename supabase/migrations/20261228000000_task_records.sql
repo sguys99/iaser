@@ -307,7 +307,8 @@ $$;
 create function private.request_id(p_body json) returns uuid
 language plpgsql immutable set search_path = '' as $$
 begin
-  return (p_body::jsonb ->> 'id')::uuid;
+  -- 다른 필드에 변환할 수 없는 글자가 있어도 ID는 돌려주도록 id만 꺼낸 뒤 글로 바꾼다.
+  return ((p_body -> 'id') #>> '{}')::uuid;
 exception when data_exception then
   return null;
 end
