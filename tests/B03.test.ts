@@ -680,7 +680,8 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       await submit(again);
       const [, erased] = await Promise.all([browser.rpc('submit', again), browser.rpc('delete_project_records', { p_project_id: id })]);
       expect(erased.error).toBeNull();
-      expect(await left(again)).toBe('0');
+      // 삭제가 먼저면 거부한 감사 기록은 남는다.
+      expect(await sql(`select count(*) from public.windows where id = '${again.windowId}'`)).toBe('0');
     }
     expect(await broken()).toBe('');
   });
