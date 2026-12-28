@@ -24,7 +24,7 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       # DB가 필요한 시험은 아래 db 작업에서 돌린다.
-      - run: pnpm test --exclude tests/B02.test.ts --exclude tests/B03.test.ts --exclude tests/B04.test.ts --exclude tests/C01.db.test.ts
+      - run: pnpm test --exclude tests/B02.test.ts --exclude tests/B03.test.ts --exclude tests/B04.test.ts --exclude tests/C01.db.test.ts --exclude tests/upgrade.test.ts
       - run: pnpm run build
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm exec playwright test
@@ -56,3 +56,25 @@ jobs:
           pnpm exec vitest run --no-file-parallelism tests/B02.test.ts tests/B03.test.ts tests/B04.test.ts tests/C01.db.test.ts
       - if: failure()
         run: for name in db auth realtime storage rest edge_runtime; do docker logs --tail 80 "supabase_${name}_iaser" || true; done
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE: npx --yes supabase@3.7.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm install --frozen-lockfile
+      - run: $SUPABASE start
+      - run: $SUPABASE db reset --version 20261228010000
+      - run: |
+          vars=$($SUPABASE status -o env --override-name api.url=B02_API_URL,db.url=B02_DB_URL,auth.publishable_key=B02_KEY,auth.secret_key=B02_SECRET)
+          set -a
+          eval "$vars"
+          set +a
+          pnpm exec vitest run tests/upgrade.test.ts
