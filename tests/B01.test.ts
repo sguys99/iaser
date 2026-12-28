@@ -113,6 +113,10 @@ describe('커넥터 계약 형식', async () => {
     expect(isRejection({ id: 'q1', code: 'ID_CONFLICT' })).toBe(true);
     expect(isRejection({ id: 'q1', code: 'ID_CONFLICT', seq: 1, state: 'queued' })).toBe(true);
     expect(isRejection({ id: 'q1', code: 'ID_CONFLICT', message: '원시 오류' })).toBe(false);
+    // 요청 ID를 알 수 없을 때만 null이다. 빠뜨리거나 비울 수는 없다.
+    expect(isRejection({ id: null, code: 'INVALID_REQUEST' })).toBe(true);
+    for (const id of [undefined, '', 1]) expect(isRejection({ id, code: 'INVALID_REQUEST' })).toBe(false);
+    expect(isRejection({ code: 'INVALID_REQUEST' })).toBe(false);
   });
 
   test('고정 시계로 만료 시각에 도달한 순간을 판정한다', () => {

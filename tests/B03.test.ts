@@ -82,6 +82,13 @@ test('비밀값은 지우고 나머지 글과 정상 지시문은 그대로 둔�
   for (const text of PLAIN) expect(removeSecrets(text)).toBe(text);
 });
 
+/** PostgREST 역할의 설정을 바꾼다. 새 연결부터 적용되므로 연결을 모두 끊고 다시 붙을 때까지 기다린다. */
+const setApiRole = async (change: string) => {
+  await sql(`alter role authenticator ${change}`);
+  await exec('docker', ['restart', 'supabase_rest_iaser']);
+  await expect.poll(async () => (await fetch(`${api}/rest/v1/devices?select=id`, { headers: { apikey: key } })).status, { timeout: 30_000 }).toBe(401);
+};
+
 describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`, () => {
   type Owner = Awaited<ReturnType<typeof setUp>>;
   let owner: Owner;
@@ -227,14 +234,31 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
   test('자유롭게 쓸 수 있는 글 열은 지시문뿐이고 큐는 API에서 닿지 않는다', async () => {
     const columns = await sql(`select c.relname || '.' || a.attname from pg_attribute a join pg_class c on c.oid = a.attrelid
       where c.relkind = 'r' and a.attnum > 0 and not a.attisdropped
-        and c.relname in ('windows', 'tasks', 'steps', 'step_inputs', 'runs', 'run_events', 'approvals', 'result_summaries', 'requests', 'audit_log')
+        and c.relname in ('windows', 'tasks', 'steps', 'step_inputs', 'runs', 'run_events', 'approvals', 'result_summaries', 'requests', 'audit_log', 'deleted_steps')
         and c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
         and a.atttypid in ('text'::regtype, 'varchar'::regtype, 'json'::regtype, 'jsonb'::regtype, 'public.instruction'::regtype) order by 1`);
     // instruction 말고는 모두 정한 낱말만 받는 열이다. 새 글 열을 더하면 여기서 걸린다.
     expect(columns.split('\n')).toEqual([
       'approvals.action', 'approvals.cost', 'audit_log.action', 'audit_log.result', 'requests.op', 'result_summaries.merge', 'run_events.code',
-      'run_events.state', 'runs.code', 'runs.state', 'step_inputs.instruction', 'step_inputs.location', 'step_inputs.mode', 'step_inputs.provider',
+      'runs.code', 'step_inputs.instruction', 'step_inputs.location', 'step_inputs.mode', 'step_inputs.provider',
     ]);
+    // 앞으로 만드는 테이블까지, 글이나 JSON이 드는 열은 모두 check나 check가 있는 도메인으로 받을 글을 정해 둔다.
+    const unchecked = `select c.relname || '.' || a.attname from pg_attribute a
+      join pg_class c on c.oid = a.attrelid join pg_type t on t.oid = a.atttypid left join pg_type e on e.oid = t.typelem and t.typcategory = 'A'
+      where c.relkind = 'r' and c.relnamespace in ('public'::regnamespace, 'private'::regnamespace) and a.attnum > 0 and not a.attisdropped
+        and (t.typcategory = 'S' or e.typcategory = 'S' or coalesce(nullif(t.typbasetype, 0), t.oid) in ('json'::regtype, 'jsonb'::regtype, 'xml'::regtype))
+        and not exists (select 1 from pg_constraint k where k.contype = 'c' and (k.contypid = t.oid or k.conrelid = c.oid and a.attnum = any (k.conkey)))
+      order by 1`;
+    expect(await sql(unchecked)).toBe('');
+    expect(await sql(`begin; create domain private.b03_open as text; create table private.b03_new (a text, b text check (b = 'x'), c jsonb, d text[], e private.b03_open, f uuid);
+      ${unchecked}; rollback;`)).toBe('b03_new.a\nb03_new.c\nb03_new.d\nb03_new.e');
+    // 지울 때 훑는 외래 키에는 색인이 있다. 사용자와 기기는 관리자가 사용자를 지울 때만 지워지므로 뺀다.
+    expect(await sql(`select k.conrelid::regclass || ' ' || pg_get_constraintdef(k.oid) from pg_constraint k
+      where k.contype = 'f' and k.conrelid in ('public.windows'::regclass, 'public.tasks'::regclass, 'public.steps'::regclass, 'public.step_inputs'::regclass,
+          'public.runs'::regclass, 'public.run_events'::regclass, 'public.approvals'::regclass, 'public.result_summaries'::regclass,
+          'private.requests'::regclass, 'private.audit_log'::regclass, 'private.deleted_steps'::regclass)
+        and k.confrelid not in ('auth.users'::regclass, 'public.devices'::regclass)
+        and not exists (select 1 from pg_index i where i.indrelid = k.conrelid and i.indpred is null and i.indkey[0] = any (k.conkey))`)).toBe('');
     expect(await sql(`select role from unnest(array['anon', 'authenticated']) role
       where has_schema_privilege(role, 'pgmq', 'usage') or has_table_privilege(role, 'pgmq.q_steps', 'select,insert,update,delete')`)).toBe('');
   });
@@ -359,7 +383,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
         where a.attrelid = 'private.${op}_request'::regclass and a.attnum > 0 and not a.attisdropped`);
       expect(columns.split('\n').sort(), op).toEqual(Object.entries(sample).map(([field, value]) => `${field} ${typeof value === 'number'}`).sort());
     }
-    const states = await sql(`select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.runs'::regclass and conname = 'runs_state_check'`);
+    const states = await sql(`select pg_get_constraintdef(oid) from pg_constraint where contypid = 'public.run_state'::regtype`);
     expect([...states.matchAll(/'([a-z_]+)'/g)].map(([, state]) => state).sort()).toEqual([...STATES].sort());
 
     // 공급자가 계정과 다르면 원시 DB 오류가 아니라 코드로 거부한다.
@@ -550,7 +574,9 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
         }
         for (const [n, body] of bodies.entries()) {
           const { status, text } = await call(op, body, token);
-          expect([status, (JSON.parse(text) as { code: string }).code], `${op} ${n}`).toEqual([200, 'INVALID_REQUEST']);
+          const response = JSON.parse(text) as { code: string };
+          expect([status, response.code], `${op} ${n}`).toEqual([200, 'INVALID_REQUEST']);
+          expect(isRejection(response), `${op} ${n} 형식`).toBe(true);
           expect(text.includes(marks[index]!), `${op} ${n} 응답`).toBe(false);
         }
       }
@@ -601,6 +627,17 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     expect(await logsWith([...marks, normal])).toEqual([]);
   }, 180_000);
 
+  test('느린 문장의 실행 계획이 로그에 남아도 요청 본문은 실리지 않는다', async () => {
+    onTestFinished(() => setApiRole('reset auto_explain.log_min_duration'));
+    await setApiRole('set auto_explain.log_min_duration = 0');
+    const text = `normal${randomUUID().replaceAll('-', '')}`;
+    await submit(request({ instruction: text }));
+    expect(await logsWith([text])).toEqual([]);
+    // 이 접수의 계획이 실제로 남았는지 본다.
+    const logs = (await containerLogs()).find(({ name }) => name === 'supabase_db_iaser')!.text;
+    expect(/Query Text:[^]*"submit"/.test(logs)).toBe(true);
+  }, 90_000);
+
   test('비밀값은 응답, DB, 서비스 로그 어디에도 남지 않는다', async () => {
     for (const [index, value] of [...SECRETS, EDGES[0]!].entries()) {
       const response = ok(await browser.rpc('submit', request({ instruction: `이 값을 써 줘 ${value}` })));
@@ -645,6 +682,41 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       expect(erased.error).toBeNull();
       expect(await left(again)).toBe('0');
     }
+    expect(await broken()).toBe('');
+  });
+
+  test('큐 받기와 기록 삭제가 겹쳐도 교착하지 않는다', async () => {
+    const id = await addProject(browser, macId, account);
+    const fillQueue = async () => {
+      const bodies = Array.from({ length: 20 }, () => request({ projectId: id }));
+      for (const body of bodies) await submit(body);
+      return bodies;
+    };
+    const race = async () => {
+      const results = await Promise.all([
+        browser.rpc('delete_project_records', { p_project_id: id }), ...Array.from({ length: 3 }, () => mac.rpc('next_steps')),
+      ]);
+      expect(results.map(({ error }) => error?.code ?? 'OK')).toEqual(['OK', 'OK', 'OK', 'OK']);
+    };
+    // 삭제는 접수한 순서로 잠근다. 행의 물리적 순서를 뒤집고 가운데 행을 잠시 붙잡아, 두 함수가 양쪽에서 잠그며 만나게 한다.
+    const bodies = await fillQueue();
+    const list = bodies.map(({ stepId }) => `'${stepId}'`).join();
+    await sql(`do $$ declare v record; begin
+      for v in select q.msg_id, q.message ->> 'stepId' as step_id from pgmq.q_steps q where q.message ->> 'stepId' in (${list}) order by q.msg_id desc loop
+        update pgmq.q_steps set vt = vt where msg_id = v.msg_id;
+        update public.runs set seq = seq where step_id = v.step_id::uuid;
+        update public.step_inputs set mode = mode where step_id = v.step_id::uuid;
+      end loop; end $$`);
+    const middle = bodies[10]!.stepId;
+    const holding = sql(`begin; select 1 from pgmq.q_steps where message ->> 'stepId' = '${middle}' for update; select pg_sleep(1.5), '${middle}'; commit;`);
+    await expect.poll(() => sql(`select count(*) from pg_stat_activity where wait_event = 'PgSleep' and query like '%${middle}%'`), { timeout: 1_200, interval: 50 }).toBe('1');
+    await race();
+    await holding;
+    for (let round = 0; round < 8; round += 1) {
+      await fillQueue();
+      await race();
+    }
+    expect(await sql(`select count(*) from public.windows where project_id = '${id}'`)).toBe('0');
     expect(await broken()).toBe('');
   });
 
@@ -860,7 +932,7 @@ const MUTANTS: [string, string, string, string, string][] = [
   ['지정된 Mac의 입력 조회', '등록이 끝났거나', 'resolve', 'or i.device_id is distinct from v_device_id', ''],
   ['지정된 Mac의 상태 조회', '등록이 끝났거나', 'lookup', `and (i.device_id = v_device_id or private.current_device_id('browser') is not null)`, ''],
   ['사용자별 상태 조회', '등록이 끝났거나', 'lookup', 'and r.user_id = auth.uid()', ''],
-  ['지정된 Mac의 큐', '등록이 끝났거나', 'next_steps', `and i.device_id = (select private.current_device_id('mac'))`, ''],
+  ['지정된 Mac의 큐', '등록이 끝났거나', 'next_steps', `i.device_id = (select private.current_device_id('mac')) and`, ''],
   ['삭제할 프로젝트의 소유자', '등록이 끝났거나', 'delete_project_records', 'and p.user_id = auth.uid()', ''],
   ['접수의 계정·폴더 권한', '계정 권한이나 폴더를', 'accept_submit', `not private.can_run(p."projectId", p."accountId", p."deviceId", p.mode)`, 'false'],
   ['입력 조회의 계정·폴더 권한', '계정 권한이나 폴더를', 'resolve', 'or not private.can_run(v_run.project_id, i.account_id, i.device_id, i.mode)', ''],
@@ -885,6 +957,12 @@ const MUTANTS: [string, string, string, string, string][] = [
   ['지난 기한의 정리', '삭제한 기록은', 'expire_records', 'd.deadline <= p_now', 'false'],
   ['삭제 중인 계정·프로젝트 기다리기', '접수와 겹친', 'accept_submit', 'for key share', ''],
   ['잠금 뒤의 기한 확인', '접수와 겹친', 'accept_submit', '<= clock_timestamp()', '<= now()'],
+  // 고치기 전의 문장을 먼저 실행한다.
+  ['큐 받기의 잠금 순서', '큐 받기와 기록 삭제', 'next_steps', 'AS $function$', `AS $function$
+    update pgmq.q_steps q set vt = q.vt
+      from public.runs r join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
+      where r.step_id = (q.message ->> 'stepId')::uuid and r.state = 'queued' and i.device_id = (select private.current_device_id('mac'))
+        and q.vt <= clock_timestamp();`],
   ['afterSeq', '요청 필드와 상태가', 'lookup', `and e.seq > p."afterSeq"`, ''],
 ];
 
@@ -918,13 +996,16 @@ describe.skipIf(!ready || process.env.B03_MUTANT)('방어를 깨면 시험이 �
     await expectCaught(name, title, () => sql(original.replaceAll(from, () => to)), () => sql(original));
   }, 120_000);
 
-  test('API 오류를 DB 로그에 적지 않기', async () => {
-    /** 역할 설정은 새 연결부터 적용되므로 PostgREST의 연결을 모두 끊고 다시 붙을 때까지 기다린다. */
-    const set = async (change: string) => {
-      await sql(`alter role authenticator ${change}`);
-      await exec('docker', ['restart', 'supabase_rest_iaser']);
-      await expect.poll(async () => (await fetch(`${api}/rest/v1/devices?select=id`, { headers: { apikey: key } })).status, { timeout: 30_000 }).toBe(401);
-    };
-    await expectCaught('API 오류를 DB 로그에 적지 않기', '대화·변경분·첨부·로그', () => set('reset log_min_messages'), () => set(`set log_min_messages = 'log'`));
+  test.each([
+    ['API 오류를 DB 로그에 적지 않기', '대화·변경분·첨부·로그', 'log_min_messages', `'log'`],
+    ['실행 계획에 매개변수 싣지 않기', '느린 문장의 실행 계획', 'auto_explain.log_parameter_max_length', '0'],
+  ])('%s', async (name, title, setting, value) => {
+    await expectCaught(name, title, () => setApiRole(`reset ${setting}`), () => setApiRole(`set ${setting} = ${value}`));
   }, 180_000);
+
+  test('요청 연산의 제약', async () => {
+    const definition = await sql(`select pg_get_constraintdef(oid) from pg_constraint where conname = 'requests_op_check'`);
+    await expectCaught('요청 연산의 제약', '자유롭게 쓸 수 있는', () => sql('alter table private.requests drop constraint requests_op_check'),
+      () => sql(`alter table private.requests add constraint requests_op_check ${definition}`));
+  }, 120_000);
 });

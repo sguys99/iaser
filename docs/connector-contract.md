@@ -78,7 +78,7 @@
 | 등록한 실행기 | `resolve`, `claim`, `dispatch`, `progress`, `result`, `cancelResult`, `error` |
 | 양쪽 모두 | 권한이 있는 작업의 `lookup` |
 
-정의하지 않은 필드·형식·연산은 `INVALID_REQUEST`, 지원하지 않는 규격은 `UNSUPPORTED_VERSION`으로 거부한다. 거부 응답은 `id`와 `code`만 반환한다. 읽기 권한이 있는 기존 시도에 한해 `state`, `seq`를 함께 돌려줄 수 있다. 원시 오류 문구를 전송하지 않는다.
+정의하지 않은 필드·형식·연산은 `INVALID_REQUEST`, 지원하지 않는 규격은 `UNSUPPORTED_VERSION`으로 거부한다. 거부 응답은 `id`와 `code`만 반환한다. 요청 ID가 UUID가 아니면 받은 글을 되돌려 주지 않고 `id`를 `null`로 둔다. 읽기 권한이 있는 기존 시도에 한해 `state`, `seq`를 함께 돌려줄 수 있다. 원시 오류 문구를 전송하지 않는다.
 
 ### 3.1 지시 접수
 

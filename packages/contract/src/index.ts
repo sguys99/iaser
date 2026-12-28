@@ -257,7 +257,9 @@ export type ResponseOf<Op extends Operation> = Infer<(typeof RESPONSES)[Op]>;
 export type Request = { [Op in Operation]: RequestOf<Op> }[Operation];
 export type StepInput = ResponseOf<'resolve'>['input'] & {};
 
-const rejection = object({ id: text, code }, { state, seq: ordinal });
+/** 요청 ID가 UUID가 아니면 받은 글을 돌려주지 않고 null로 둔다. */
+const rejectedId = (v: unknown): v is string | null => v === null || text(v);
+const rejection = object({ id: rejectedId, code }, { state, seq: ordinal });
 export type Rejection = Infer<typeof rejection>;
 export const isRejection: Guard<Rejection> = rejection;
 

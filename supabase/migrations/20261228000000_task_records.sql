@@ -13,6 +13,8 @@ create extension if not exists pgmq;
 -- 함수에 닿기 전의 오류와 다른 테이블의 오류는 막을 수 없으므로, API 연결의 오류를 서버 로그에 적지 않는다. 오류는 요청한 쪽에
 -- 그대로 응답된다.
 alter role authenticator set log_min_messages = 'log';
+-- Supabase는 10초 넘게 걸린 문장의 실행 계획을 로그에 적는다. 요청 본문이 매개변수로 함께 실리지 않게 한다.
+alter role authenticator set auto_explain.log_parameter_max_length = 0;
 
 -- 비밀값과 값의 형식 --------------------------------------------------------
 
@@ -56,6 +58,11 @@ create domain public.instruction as text
 create domain public.opaque_ref as text
   check (value ~ '^[0-9A-Za-z:_-]{1,80}$' and not private.has_secret(value));
 
+-- 시도의 상태. packages/contract의 STATES와 같아야 한다.
+create domain public.run_state as text
+  check (value in ('queued', 'waiting', 'claimed', 'dispatching', 'running', 'reconciling', 'cancel_pending', 'succeeded', 'failed',
+    'cancelled', 'superseded', 'closed_unknown'));
+
 -- 테이블 --------------------------------------------------------------------
 
 alter table public.projects
@@ -76,6 +83,7 @@ create table public.windows (
   unique (id, project_id, user_id),
   foreign key (project_id, user_id) references public.projects (id, user_id)
 );
+create index on public.windows (project_id);
 
 create table public.tasks (
   id uuid primary key,
@@ -87,6 +95,7 @@ create table public.tasks (
   unique (id, project_id, user_id),
   foreign key (window_id, project_id, user_id) references public.windows (id, project_id, user_id) on delete cascade
 );
+create index on public.tasks (window_id);
 
 create table public.steps (
   id uuid primary key,
@@ -97,6 +106,7 @@ create table public.steps (
   unique (id, task_id, project_id, user_id),
   foreign key (task_id, project_id, user_id) references public.tasks (id, project_id, user_id) on delete cascade
 );
+create index on public.steps (task_id);
 
 -- 단계의 입력 버전. 넣은 뒤에는 바꾸지 않는다.
 create table public.step_inputs (
@@ -117,6 +127,7 @@ create table public.step_inputs (
   primary key (step_id, input_version),
   foreign key (account_id, user_id, device_id, provider) references public.accounts (id, user_id, device_id, provider)
 );
+create index on public.step_inputs (account_id);
 
 -- 시도. 단계가 작업과 소유자를 정하므로 (단계, 버전, 시도)가 규격 2장의 실행 키다.
 -- session_ref는 Mac이 새로 만든 임의 값이다. 공급자의 실제 세션 ID는 받지 않는다.
@@ -128,8 +139,7 @@ create table public.runs (
   step_id uuid not null,
   input_version integer not null,
   attempt integer not null default 1 check (attempt >= 1),
-  state text not null default 'queued' check (state in ('queued', 'waiting', 'claimed', 'dispatching', 'running', 'reconciling',
-    'cancel_pending', 'succeeded', 'failed', 'cancelled', 'superseded', 'closed_unknown')),
+  state public.run_state not null default 'queued',
   code text check (code ~ '^[A-Z_]{1,32}$'),
   seq integer not null default 0,
   session_ref uuid unique,
@@ -150,7 +160,7 @@ create table public.run_events (
   seq integer not null,
   run_id uuid not null,
   event_id uuid,
-  state text not null,
+  state public.run_state not null,
   code text check (code ~ '^[A-Z_]{1,32}$'),
   created_at timestamptz not null default now(),
   primary key (task_id, seq),
@@ -194,7 +204,9 @@ create table public.result_summaries (
 create table private.requests (
   user_id uuid not null references auth.users on delete cascade,
   id uuid not null,
-  op text not null,
+  -- 규격의 연산 가운데 상태를 바꾸는 것.
+  op text not null check (op in ('submit', 'claim', 'dispatch', 'progress', 'result', 'cancelResult', 'error', 'decide', 'cancel',
+    'confirmStopped', 'retry')),
   run_id uuid not null references public.runs on delete cascade,
   primary key (user_id, id)
 );
@@ -214,6 +226,7 @@ create table private.audit_log (
   foreign key (project_id, user_id) references public.projects (id, user_id) on delete cascade
 );
 create index on private.audit_log (task_id);
+create index on private.audit_log (project_id);
 
 -- 기록을 지운 단계. 뒤늦게 다시 온 요청이 지운 작업을 되살려 두 번 실행하지 않게 막는다. 기한은 그 단계의 입력 버전 가운데
 -- 가장 늦은 것이고, 지나면 expire_records가 행을 지운다. 그 뒤의 원래 요청은 기한 검사가 막는다.
@@ -564,16 +577,22 @@ $$;
 grant execute on function public.lookup(json) to authenticated;
 
 -- 요청한 Mac에 지정된 대기 단계의 ID를 큐에서 받는다. 받은 단계는 30초 동안 다시 주지 않고, 그 안에 선점하지 않으면 또 준다.
+-- 기록 삭제도 큐의 행을 여러 개 잠근다. 순서가 어긋나 교착하지 않게, 다른 요청이 잠근 행은 기다리지 않고 건너뛴다.
 create function public.next_steps() returns setof uuid
 language sql security definer set search_path = '' as $$
+  with picked as materialized (
+    select q.msg_id, r.step_id
+      from pgmq.q_steps q
+      join public.runs r on r.step_id = (q.message ->> 'stepId')::uuid and r.state = 'queued'
+      join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
+      where i.device_id = (select private.current_device_id('mac')) and q.vt <= clock_timestamp()
+      order by q.msg_id
+      for update of q skip locked
+  )
   update pgmq.q_steps q
     set vt = clock_timestamp() + interval '30 seconds', read_ct = q.read_ct + 1
-    from public.runs r
-    join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
-    where r.step_id = (q.message ->> 'stepId')::uuid and r.state = 'queued'
-      and i.device_id = (select private.current_device_id('mac'))
-      and q.vt <= clock_timestamp()
-    returning r.step_id
+    from picked where q.msg_id = picked.msg_id
+    returning picked.step_id
 $$;
 grant execute on function public.next_steps() to authenticated;
 

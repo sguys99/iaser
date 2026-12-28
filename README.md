@@ -41,6 +41,8 @@ DB 시험(B02, B03)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄�
 
 `apps/web/.env.example`을 `apps/web/.env.local`로 복사해 `VITE_SUPABASE_URL`(프로젝트 주소)과 `VITE_SUPABASE_PUBLISHABLE_KEY`(`sb_publishable_`로 시작하는 공개 키)를 채운다. `.env.local`은 Git에 올라가지 않는다. 두 값은 빌드 결과에 그대로 들어가므로 서버 관리자 키를 넣지 않는다. 회원가입은 막혀 있어 사용자는 Supabase 대시보드에서 만든다.
 
+API 요청에서 난 DB 오류는 받은 글이 섞일 수 있어 Postgres 로그에 남기지 않는다. 조사할 때는 요청한 쪽이 받은 응답 본문(브라우저 개발자 도구의 네트워크 탭)에서 오류 코드를, 대시보드 Logs의 API Gateway 로그에서 요청 시각과 상태 코드를 본다.
+
 ## 로그인을 되찾을 때
 
 웹에는 비밀번호 재설정 화면이 없고 대시보드의 복구 메일도 쓸 수 없다. 프로젝트 소유자가 Supabase 대시보드의 SQL Editor에서 직접 푼다. `사용자 ID`에는 Authentication > Users의 UID를 넣고, 블록마다 전체를 한 번에 실행한다.
