@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { isRejection, isResponse, parseRequest, removeSecrets, STATES, type RequestOf, type ResponseOf } from '@iaser/contract';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import {
   add, admin, api, approve, as, claim, closeClients, createUser, db, exec, key, login, ok, ready, registerBrowser, secret, signIn, signInMfa, skipped,
   sql, startPairing, type User,
@@ -44,6 +44,7 @@ const SECRETS = [
   `authorization: basic ${fill(32)}==`,
   `"api_key": "${fill(32)}"`,
   `passphrase: ${fill(10)}`,
+  `토큰 = '${fill(20)}'`,
 ];
 /** 몸통이 다른 형식이라 fill로 찾을 수 없는 것. 서버와 판정이 같은지만 본다. */
 const EDGES = [
@@ -64,6 +65,7 @@ const PLAIN = [
   'task-0123456789-abcdefghij 브랜치와 a41c9e2f0b7d4c1e8a6f5d3b2c1a09f8e7d6c5b4 커밋을 비교해.',
   'Bearer 토큰 검증을 추가하고 sk-로 시작하는 키는 로그에서 가려 줘.',
   'hf_load_model_from_pretrained_checkpoint 함수 이름을 바꿔 줘. secret: ${{ secrets.DEPLOY_TOKEN_2026 }}은 그대로.',
+  'secret = loadSecretFromVault2026(name) 호출은 그대로 둬.',
   // 웹에서 복사한 글에는 줄바꿈하지 않는 공백이 섞인다.
   'http://localhost:5173\u00a0메모는 kim@example.com 에게 보내 줘.',
 ];
@@ -76,6 +78,7 @@ test('비밀값은 지우고 나머지 글과 정상 지시문은 그대로 둔�
     expect(cleaned).toMatch(/^앞 문장 .* 뒤 문장$/s);
     expect(removeSecrets(cleaned)).toBe(cleaned);
   }
+  expect(removeSecrets(EDGES[0]!)).toBe('[비밀값 제거]');
   for (const text of PLAIN) expect(removeSecrets(text)).toBe(text);
 });
 
@@ -185,7 +188,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
    * 시스템 카탈로그는 클라이언트의 글을 담지 않아 뺀다. 실행한 SQL을 모으는 pg_stat_statements는 뷰지만 본다.
    */
   const find = (text: string) => `select coalesce(string_agg(place, ' ' order by place), '') from (
-    select c.oid::regclass || '.' || a.attname as place, (xpath('/row/n/text()', query_to_xml(format(
+    select c.relnamespace::regnamespace || '.' || c.relname || '.' || a.attname as place, (xpath('/row/n/text()', query_to_xml(format(
         'select count(*) as n from %s where %I::text ~ %L', c.oid::regclass, a.attname, '${text}|${Buffer.from(text).toString('hex')}'
       ), false, true, '')))[1]::text::int as n
       from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -486,7 +489,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       `사용자: 고쳐 줘 ${chat}\n도우미: 고쳤습니다.`,
       `diff --git a/src/window.ts b/src/window.ts\n+const ${diff} = 1;`,
       `data:text/plain;base64,${Buffer.from('첨부').toString('base64')} ${file}`,
-      `Error: ${log}\n    at open (/Users/someone/iaser/src/window.ts:12:3)`,
+      `Error: ${log}\n    at open (${'/Users'}/someone/iaser/src/window.ts:12:3)`,
     ];
 
     // 브라우저와 Mac이 실제로 받는 알림을 모은다. 첫 구독은 실패하거나 중계가 늦을 수 있어 받을 때까지 다시 한다.
@@ -514,6 +517,11 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
 
     const bucket = `b03-${randomUUID()}`;
     ok(await admin.storage.createBucket(bucket, { public: false }));
+    // B02는 버킷이 하나도 없는 상태에서 시작한다.
+    onTestFinished(async () => {
+      await admin.storage.from(bucket).remove(['control.txt']);
+      ok(await admin.storage.deleteBucket(bucket));
+    });
     const stored = `control${randomUUID()}`;
     ok(await admin.storage.from(bucket).upload('control.txt', stored));
 
@@ -818,13 +826,11 @@ const MUTANTS: [string, string, string, string, string][] = [
 ];
 
 describe.skipIf(!ready || process.env.B03_MUTANT)('방어를 깨면 시험이 실패한다', () => {
-  test.each(MUTANTS)('%s', async (name, title, target, from, to) => {
-    const original = await sql(`select pg_get_functiondef(p.oid) from pg_proc p
-      where p.proname = '${target}' and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`);
-    expect(original.includes(from), `${target}에 깰 곳이 있다`).toBe(true);
+  /** 깨진 DB에서 시험을 따로 돌리고, 맡은 시험만 실패했는지 본 뒤 되돌린다. */
+  const expectCaught = async (name: string, title: string, damage: () => Promise<unknown>, restore: () => Promise<unknown>) => {
     const report = join(tmpdir(), `b03-${randomUUID()}.json`);
     try {
-      await sql(original.replaceAll(from, () => to));
+      await damage();
       await exec('pnpm', ['exec', 'vitest', 'run', 'tests/B03.test.ts', '-t', title, '--reporter=json', `--outputFile=${report}`], {
         cwd: fileURLToPath(new URL('../', import.meta.url)), env: { ...process.env, B03_MUTANT: '1' },
       }).catch(() => undefined);
@@ -833,11 +839,29 @@ describe.skipIf(!ready || process.env.B03_MUTANT)('방어를 깨면 시험이 �
       };
       const failed = testResults.flatMap(({ assertionResults }) => assertionResults).filter(({ status }) => status === 'failed');
       expect(failed.map((result) => result.title), name).toEqual([expect.stringContaining(title)]);
-      // 준비가 아니라 맡은 확인에서 실패했는지 CI 기록에서 볼 수 있게 첫 줄만 남긴다.
-      console.info(`${name}: ${failed[0]!.failureMessages[0]!.split('\n')[0]!.slice(0, 200)}`);
+      // 맡은 확인에서 실패했는지 CI 기록에서 볼 수 있게 첫 줄과 위치를 남긴다.
+      const lines = failed[0]!.failureMessages[0]!.split('\n');
+      console.info(`${name}: ${lines[0]!.slice(0, 200)} ${lines.findLast((line) => line.includes('B03.test.ts'))?.match(/:\d+:\d+/)?.[0]}`);
     } finally {
-      await sql(original);
+      await restore();
       await rm(report, { force: true });
     }
+  };
+
+  test.each(MUTANTS)('%s', async (name, title, target, from, to) => {
+    const original = await sql(`select pg_get_functiondef(p.oid) from pg_proc p
+      where p.proname = '${target}' and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`);
+    expect(original.includes(from), `${target}에 깰 곳이 있다`).toBe(true);
+    await expectCaught(name, title, () => sql(original.replaceAll(from, () => to)), () => sql(original));
   }, 120_000);
+
+  test('API 오류를 DB 로그에 적지 않기', async () => {
+    /** 역할 설정은 새 연결부터 적용되므로 PostgREST의 연결을 모두 끊고 다시 붙을 때까지 기다린다. */
+    const set = async (change: string) => {
+      await sql(`alter role authenticator ${change}`);
+      await exec('docker', ['restart', 'supabase_rest_iaser']);
+      await expect.poll(async () => (await fetch(`${api}/rest/v1/devices?select=id`, { headers: { apikey: key } })).status, { timeout: 30_000 }).toBe(401);
+    };
+    await expectCaught('API 오류를 DB 로그에 적지 않기', '대화·변경분·첨부·로그', () => set('reset log_min_messages'), () => set(`set log_min_messages = 'log'`));
+  }, 180_000);
 });
