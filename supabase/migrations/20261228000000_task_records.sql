@@ -307,8 +307,8 @@ $$;
 create function private.request_id(p_body json) returns uuid
 language plpgsql immutable set search_path = '' as $$
 begin
-  -- 다른 필드에 변환할 수 없는 글자가 있어도 ID는 돌려주도록 id만 꺼낸 뒤 글로 바꾼다.
-  return ((p_body -> 'id') #>> '{}')::uuid;
+  -- 변환할 수 없는 글자(\u0000)가 한 곳이라도 있으면 json 연산자가 모두 실패하므로 글에서 바로 찾는다.
+  return substring(p_body::text from '"id"\s*:\s*"([0-9A-Fa-f-]{36})"')::uuid;
 exception when data_exception then
   return null;
 end
