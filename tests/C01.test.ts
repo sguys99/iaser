@@ -273,7 +273,10 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
     expect(await readdir(fake.home(id))).not.toContain('login.json');
 
     await fake.choose(id, make('dev'));
+    const before = (await fake.calls(id)).length;
     expect(await login(id)).toBe('released');
+    // 공식 로그인 화면을 띄우지 않는다.
+    expect(await fake.calls(id)).toHaveLength(before);
     // 서버 목록이 늦게 와도 되살아나지 않는다.
     await saveAccount(fake.root, { id, provider, alias: 'dev' });
     await fake.set(id, make('dev'));
@@ -289,6 +292,20 @@ test('서버에 보내는 로그인 식별자는 첫 글자와 도메인만 남�
     .toEqual(['d•••@example.com', 'a•••@b.co', '김•••@example.com', '"•••@example.com']);
   expect(['@example.com', 'dev', 'dev@exa mple.com', '/x@example.com', ''].map(maskLogin)).toEqual(Array(5).fill(undefined));
   expect(Object.keys(STATUS_TEXT).sort()).toEqual([...ACCOUNT_STATUSES.filter((status) => status !== 'unchecked'), 'released'].sort());
+});
+
+test('Codex의 사용자 ID가 다르거나, 고정할 때 없던 ID가 생기면 열지 않는다', async () => {
+  const id = await connected('codex', 'dev');
+  for (const [userId, status] of [['user-other', 'mismatch'], [null, 'unconfirmed']] as const) {
+    await fake.set(id, codexLogin('dev', { userId }));
+    expect(await check(id)).toBe(status);
+    await expect(open(id)).rejects.toThrow('ACCOUNT_MISMATCH');
+  }
+  const unnamed = await addAccount('codex');
+  await fake.choose(unnamed, codexLogin('review', { userId: null }));
+  expect(await login(unnamed)).toBe('connected');
+  await fake.set(unnamed, codexLogin('review'));
+  expect(await check(unnamed)).toBe('unconfirmed');
 });
 
 test('비정상 종료한 Claude Code의 답은 믿지 않는다', async () => {

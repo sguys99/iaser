@@ -179,6 +179,7 @@ describe('서버와 맞추기', () => {
   test.each([
     ['연결 끊김', undefined], ['서버 오류', { status: 500, body: '{}' }], ['요청 제한', { status: 429, body: '{"code":"over_request_rate_limit","message":"x"}' }],
     ['사용량 제한', { status: 402, body: '{"message":"exceed_usage"}' }], ['일시 중지한 프로젝트', { status: 540, body: 'paused', type: 'text/plain' }],
+    ['코드가 낯선 서버 오류', { status: 540, body: '{"message":"paused"}' }],
     ['중간 서버의 차단 화면', { status: 403, body: '<html></html>', type: 'text/html' }],
   ])('로그인을 갱신하지 못해도(%s) 저장한 토큰을 지우거나 끝내지 않고, 풀리면 이어진다', async (_, refuse) => {
     hurry();
@@ -328,6 +329,9 @@ describe('LaunchAgent', () => {
     await expect(uninstall()).rejects.toThrow('STILL_RUNNING');
     await expect(install(fake.root, '/app/main.ts')).rejects.toThrow('STILL_RUNNING');
     expect((await stat(agent())).isFile()).toBe(true);
+    // 상태를 묻지 못한 것을 내려간 것으로 보지 않는다.
+    await writeFile(commands.launchctl, '#!/bin/sh\nexit 1\n');
+    await expect(uninstall()).rejects.toThrow('STILL_RUNNING');
   });
 });
 
