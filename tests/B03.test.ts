@@ -239,7 +239,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
         and a.atttypid in ('text'::regtype, 'varchar'::regtype, 'json'::regtype, 'jsonb'::regtype, 'public.instruction'::regtype) order by 1`);
     // instruction 말고는 모두 정한 낱말만 받는 열이다. 새 글 열을 더하면 여기서 걸린다.
     expect(columns.split('\n')).toEqual([
-      'approvals.action', 'approvals.cost', 'audit_log.action', 'audit_log.result', 'requests.op', 'result_summaries.merge', 'run_events.code',
+      'approvals.action', 'approvals.cost', 'approvals.state', 'audit_log.action', 'audit_log.result', 'requests.op', 'result_summaries.merge', 'run_events.code',
       'runs.code', 'step_inputs.instruction', 'step_inputs.location', 'step_inputs.mode', 'step_inputs.provider',
     ]);
     // 앞으로 만드는 테이블까지, 글이나 JSON이 드는 열은 모두 check나 check가 있는 도메인으로 받을 글을 정해 둔다.
@@ -342,7 +342,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     const { runId } = await submit(done);
     await submit(open);
     await move(runId, 'succeeded');
-    await sql(`insert into public.approvals (run_id, action, cost, expires_at) values ('${runId}', 'extra_cost', 'unknown', now())`);
+    await sql(`select private.request_approval('${runId}', 'extra_cost', 'unknown')`);
     const expire = (days: number) => sql(`select private.expire_records(now() + interval '${days} days')`);
 
     expect(ok(await browser.from('projects').update({ retention_days: 30 }).eq('id', project).select('retention_days'))).toEqual([{ retention_days: 30 }]);

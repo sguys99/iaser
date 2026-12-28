@@ -1,6 +1,6 @@
 # iaser(이어서)
 
-여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01)만 있고 실제 계정에는 연결하지 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
+여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04)만 있고 실제 계정에는 연결하지 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
 
 ## 설치
 
@@ -32,10 +32,11 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/B01.test.ts` | 작업 ID 하나의 시험 |
 | `pnpm exec vitest run tests/B02.test.ts` | DB 권한과 Edge Function 시험. 이 기기에서는 이유를 표시하고 건너뛴다 |
 | `pnpm exec vitest run tests/B03.test.ts` | 비밀값 제거와 작업 기록 시험. DB가 필요한 부분은 이 기기에서 건너뛴다 |
+| `pnpm exec vitest run tests/B04.test.ts` | 승인, 비용 판정, 취소와 긴급 중지 시험. 이 기기에서는 건너뛴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
-DB 시험(B02, B03)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
+DB 시험(B02~B04)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
 ## 웹을 Supabase에 연결하기
 
@@ -132,7 +133,7 @@ commit;
 | `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
 | `apps/web` | React 웹과 PWA. 색·글자 토큰, 로고, 아이콘은 `design/`의 원본을 그대로 쓴다. 글꼴은 npm 패키지에서 빌드에 넣어 외부 요청이 없다 | `contract`, `design/system/tokens.css`, `design/assets/logo` |
 | `apps/desktop` | Tauri 2 macOS 앱. `apps/web`의 빌드 결과를 화면으로 쓴다. 실행기와 별도 프로세스이고 Tauri 권한은 비어 있다 | `apps/web/dist` |
-| `supabase` | DB 구조와 접근 정책, 작업 기록과 보관, Mac 등록을 시작하는 Edge Function, 시험용 Supabase 설정. 로컬 경로는 저장하지 않는다 | 없음 |
+| `supabase` | DB 구조와 접근 정책, 작업 기록과 보관, 승인과 긴급 중지, Mac 등록을 시작하는 Edge Function, 시험용 Supabase 설정. 로컬 경로는 저장하지 않는다 | 없음 |
 | `packages/testkit` | 가짜 공급자, 고정 시계, 예제 복사, 네트워크 차단. 시험 전용 | `contract`, `runner` |
 | `examples/duplicate-message` | 오류를 심어 둔 예제 저장소. 워크스페이스에 넣지 않는다 | 없음 |
 

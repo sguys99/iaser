@@ -23,8 +23,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
       - run: pnpm run typecheck
-      # DB가 필요한 B02와 B03은 아래 db 작업에서 돌린다.
-      - run: pnpm test --exclude tests/B02.test.ts --exclude tests/B03.test.ts
+      # DB가 필요한 B02~B04는 아래 db 작업에서 돌린다.
+      - run: pnpm test --exclude tests/B02.test.ts --exclude tests/B03.test.ts --exclude tests/B04.test.ts
       - run: pnpm run build
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       - run: pnpm exec playwright test
@@ -53,6 +53,6 @@ jobs:
           eval "$vars"
           set +a
           # B02가 테이블 전체를 앞뒤로 비교하므로 파일을 하나씩 돌린다.
-          pnpm exec vitest run --no-file-parallelism tests/B02.test.ts tests/B03.test.ts
+          pnpm exec vitest run --no-file-parallelism tests/B02.test.ts tests/B03.test.ts tests/B04.test.ts
       - if: failure()
         run: for name in db auth realtime storage rest edge_runtime; do docker logs --tail 80 "supabase_${name}_iaser" || true; done

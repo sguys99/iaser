@@ -69,6 +69,19 @@ export type Mode = (typeof MODES)[number];
 export const COSTS = ['included', 'extra', 'unknown'] as const;
 export type Cost = (typeof COSTS)[number];
 
+/** 건별 승인이 필요한 행위(4.1절). 비용 말고는 그 Mac에서 원문을 본 세션만 승인할 수 있다. */
+export const APPROVAL_ACTIONS = [
+  'extra_cost',
+  'send',
+  'publish',
+  'pay',
+  'delete_source',
+  'merge',
+  'deploy',
+  'expand_permission',
+] as const;
+export type ApprovalAction = (typeof APPROVAL_ACTIONS)[number];
+
 export const STATES = [
   'queued',
   'waiting',
@@ -108,6 +121,7 @@ const RUN_ERRORS = [
 export const ERROR_CODES = [
   ...RUN_ERRORS,
   'RESULT_UNKNOWN',
+  'STOP_ACTIVE',
   'INVALID_REQUEST',
   'UNSUPPORTED_VERSION',
 ] as const;
@@ -214,6 +228,7 @@ const REQUESTS = {
   }),
   retry: object({ ...head('retry'), runId: text, inputVersion: ordinal }),
 };
+export const OPERATIONS = Object.keys(REQUESTS) as Operation[];
 
 const status = { id: text, seq: ordinal, state };
 const reason = { code };
@@ -233,16 +248,20 @@ const RESPONSES = {
     {
       ...reason,
       lookupSeq: ordinal,
-      pendingApproval: object({
-        approvalId: text,
-        bindingRef: text,
-        accountId: text,
-        stepId: text,
-        inputVersion: ordinal,
-        scopeRef: text,
-        cost: oneOf(...COSTS),
-        expiresAt: utc,
-      }),
+      pendingApproval: object(
+        {
+          approvalId: text,
+          bindingRef: text,
+          action: oneOf(...APPROVAL_ACTIONS),
+          accountId: text,
+          stepId: text,
+          inputVersion: ordinal,
+          scopeRef: text,
+          cost: oneOf(...COSTS),
+          expiresAt: utc,
+        },
+        { targetRef: text },
+      ),
     },
   ),
   decide: object({ ...status, approval: oneOf('granted', 'denied') }, reason),

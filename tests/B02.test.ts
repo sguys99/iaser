@@ -140,8 +140,9 @@ describe.skipIf(!ready)(`DB 권한 (${ready ? '임시 Supabase' : skipped})`, ()
           and has_function_privilege('${role}', p.oid, 'execute') order by 1`);
       expect(await executable('anon')).toBe('');
       expect((await executable('authenticated')).split('\n')).toEqual([
-        'approve_pairing', 'check_pairing', 'claim_mac', 'current_device_id', 'delete_project_records', 'is_live', 'live', 'lookup', 'next_steps',
-        'project_allows', 'register_browser', 'resolve', 'revoke_device', 'submit', 'trust_factor', 'trusted_factors',
+        'approve_pairing', 'cancel', 'cancelResult', 'check_pairing', 'claim', 'claim_mac', 'current_device_id', 'decide', 'delete_project_records',
+        'dispatch', 'emergency_stop', 'is_live', 'live', 'lookup', 'next_steps', 'project_allows', 'register_browser', 'release_stop', 'resolve',
+        'revoke_device', 'set_billing', 'stop_status', 'submit', 'trust_factor', 'trusted_factors',
       ]);
       expect(await executable('service_role')).toBe('limit_pairing\nstart_pairing');
       expect(await sql(`select c.relname from pg_class c where c.relnamespace in ('public'::regnamespace, 'private'::regnamespace)
