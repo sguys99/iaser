@@ -34,6 +34,9 @@
 | 항목 | Codex | Claude Code |
 |---|---|---|
 | 계정 분리 | 계정별 `CODEX_HOME`과 프로세스 | 계정별 `CLAUDE_CONFIG_DIR`과 프로세스 |
+| 로그인 저장 | 기본값은 `CODEX_HOME`의 `auth.json`([공식 문서](https://learn.chatgpt.com/docs/auth)) | macOS 키체인. 항목은 `CLAUDE_CONFIG_DIR`마다 나뉨([공식 문서](https://code.claude.com/docs/en/authentication)) |
+| 로그인 주체 조회 | App Server의 `account/read`. 이메일, `userId`, 작업 공간 ID | `claude auth status --json`. 이메일, `orgId` |
+| 구독 로그인 | `type`이 `chatgpt`이고 `requiresOpenaiAuth`가 참 | `authMethod`가 `claude.ai`이고 `apiProvider`가 `firstParty` |
 | 호출 경로 | App Server | 원본 CLI의 `claude -p` |
 | Mac에서만 쓰는 실제 세션 ID | App Server가 돌려준 세션 식별값 | CLI 결과에 담긴 세션 식별값 |
 | `write` | 작업 사본 쓰기만 허용하는 실행 설정 | 작업 사본 편집만 허용하는 도구 목록과 권한 설정 |
@@ -41,6 +44,8 @@
 | 취소 확인 | App Server의 중단 결과 | 프로세스 종료와 마지막 출력 |
 
 - 두 공급자는 같은 요청·이벤트·결과·오류 코드를 쓴다. Mac은 실제 세션 ID와 무관하게 임의의 `sessionRef`를 만들고, 선택 계정·공급자·시도와 실제 세션의 대응을 로컬에만 저장한다. 서버에는 이 참조만 보낸다. 참조로 다른 계정이나 단계의 세션을 열 수 없다.
+- 로그인 주체는 첫 공식 로그인 뒤 사용자가 확인하면 Mac에 고정하고 바꾸지 않는다. 실행기는 호출 직전에 공식 클라이언트에 다시 물어 고정한 값과 대조한다. 다르거나, 확인할 수 없거나, 구독 로그인이 아니면 호출하지 않는다. iaser는 자격 증명 파일과 공식 클라이언트의 키체인 항목을 읽지 않는다. (C01)
+- 공식 클라이언트에는 허용 목록의 환경 변수와 그 계정의 설정 경로만 넘긴다. API 키나 다른 계정의 설정 경로를 물려주지 않는다. Claude Code에는 `ANTHROPIC_CONFIG_DIR`도 빈 경로로 지정한다. 구독 로그인이 만료됐을 때 Mac에 있는 [Anthropic 프로필](https://platform.claude.com/docs/en/manage-claude/wif-reference)로 과금되는 것을 막기 위해서다. (C01)
 - 세부 옵션 이름은 C02·C03에서 공식 문서로 확정해 이 표에 적는다. 확인하지 못한 공급자·모드 조합은 `미검증`으로 두고 자동 실행하지 않는다.
 - `readonly`는 호출 전에 공급자 도구 제한과 읽기 전용 파일 권한을 모두 확인한다. 쓰기나 범위 밖 읽기를 차단할 수 없으면 호출하지 않는다. 전후 해시 대조는 변경을 탐지하는 추가 검사다.
 
@@ -366,12 +371,17 @@
 
 **긴급 중지** / 사용자 단위로 걸고 모든 작업창에 적용한다. 등록된 기기면 Mac도 걸 수 있지만 해제는 브라우저에서만 한다. 중지 중에는 새 지시와 새 버전의 `submit`, `claim`, `dispatch`를 `STOP_ACTIVE`로 거부하고, `next_steps`와 `resolve`는 단계와 입력을 주지 않는다. 호출 뒤의 시도는 `cancel_pending`과 `STOP_ACTIVE`로 바꾼다. 조회, 거절, 취소와 `cancelResult`는 계속 받는다. 비용 승인도 받지만 응답에 `STOP_ACTIVE`를 붙이고, 중지를 풀 때까지 선점할 수 없다. 해제하면 기다리던 시도는 이어지고 취소를 요청한 시도는 되살아나지 않는다. (B04)
 
+**계정 정지, 확인 실패와 해제** / 서버는 계정마다 그 Mac이 보고한 연결 상태를 둔다. 상태가 `connected`가 아니거나 일시 정지한 계정에는 새 지시와 새 버전의 `submit`, `claim`, `dispatch`를 거부하고 `next_steps`로 단계를 주지 않는다. 코드는 일시 정지 `ACCOUNT_PAUSED`, 로그인 필요 `AUTH_EXPIRED`, 나머지 `ACCOUNT_MISMATCH`다. 이 거부는 시도의 상태를 바꾸지 않으며 풀리면 같은 시도가 이어진다. 진행 중인 실행은 그대로 둔다. 해제한 계정은 권한이 없는 것으로 보고 `ACCESS_DENIED`로 거부한다. 호출 전 시도는 `failed`, 호출 뒤는 `cancel_pending`이 된다. 해제는 되돌릴 수 없고, 다시 쓰려면 새 계정으로 추가한다. 해제한 계정의 별칭은 과거 기록에 남고 기록이 모두 지워지면 계정도 지운다. 실행 중에 계정 권한이나 폴더를 거두면 그 권한이 필요한 진행 중인 시도도 `cancel_pending`과 `ACCESS_DENIED`로 바꾼다. (C01)
+
 | DB 함수 | 부를 수 있는 기기 | 하는 일 |
 |---|---|---|
 | `emergency_stop()` | 등록된 모든 기기 | 중지를 걸고 `stop_status()`의 결과를 돌려준다 |
 | `release_stop()` | 브라우저 | 중지를 푼다 |
 | `stop_status()` | 등록된 모든 기기 | 중지 시각 `stoppedAt`. 브라우저에는 `blocked`(호출 전 시도와 쓰지 않은 승인), `cancelRequested`(취소 미확인, 취소를 요청했지만 이미 끝났다고 해 결과를 조회하는 시도), `applied`(중지 전 24시간 안에 승인을 써서 실행한 외부 변경)도 준다. `applied`의 시도가 `succeeded`가 아니면 반영 여부를 모르는 것이다 |
 | `set_billing(계정, 과금)` | 브라우저 | 계정의 과금 설정을 바꾼다 |
+| `report_account(계정, 상태, 가린 식별자)` | 그 계정의 Mac | 연결 상태와 확인 시각을 적는다. 상태는 `connected`, `signed_out`, `mismatch`, `not_subscription`, `unconfirmed`이고 보고 전에는 `unchecked`다 |
+| `pause_account(계정, 정지 여부)` | 브라우저 | 계정을 일시 정지하거나 다시 쓴다 |
+| `release_account(계정)` | 브라우저 | 계정 연결을 해제한다 |
 
 **새 시도** / 서버는 4.3절의 조건을 다시 확인하고 중지가 풀리지 않았거나 취소 요청이 기록된 단계에서 `retry`와 새 버전 접수를 거부한다. 입력이 달라졌으면 `retry`를 거부하고 새 버전을 요구한다. 종결 기록은 해당 버전에만 유효하다. 완료 후 파일이 달라지면 현재 사본에서 이전 통과 표시를 지운다. `succeeded`는 병합 권한을 부여하지 않는다.
 

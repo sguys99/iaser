@@ -55,6 +55,9 @@ importers:
       '@iaser/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@supabase/supabase-js':
+        specifier: 2.120.1
+        version: 2.120.1
 
   apps/web:
     dependencies:

@@ -1,0 +1,201 @@
+import { execFile } from 'node:child_process';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { removeSecrets, type Provider } from '@iaser/contract';
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
+import manifest from '../package.json' with { type: 'json' };
+import { checkAccount, listAccounts, privateDir, releaseAccount, saveAccount, writeJson, type LocalStatus } from './accounts.ts';
+
+// iaser 서버와의 연결. 실행기가 먼저 접속하고, 밖에서 이 Mac으로 들어오는 연결은 받지 않는다.
+
+/** config.json. 공개 키(publishable)만 두고 로그인 토큰은 키체인에 둔다. */
+export interface Config { url: string; key: string; deviceId: string }
+
+/** 갱신 토큰을 두는 곳. 접근 토큰은 메모리에만 있다. */
+export interface TokenStore { read(): Promise<string | undefined>; write(token: string): Promise<void>; clear(): Promise<void> }
+
+/**
+ * macOS 키체인. 토큰이 다른 프로세스에 보이는 명령 인수에 남지 않게 표준 입력으로 넘긴다.
+ * shortcut: /usr/bin/security로 만든 항목이라 같은 사용자의 다른 프로그램도 security로 읽을 수 있다. 서명한 앱(K02)이 생기면 접근을 좁힌다.
+ */
+export function keychain(file?: string): TokenStore {
+  const item = ['-a', 'iaser', '-s', 'app.iaser.runner'];
+  const run = (args: string[], input = '') => {
+    const running = promisify(execFile)('/usr/bin/security', args);
+    running.child.stdin!.end(input);
+    return running.then(({ stdout }) => stdout.trim(), (error: { code?: number }) => {
+      if (error.code === 44) return undefined;
+      // 원래 오류에는 명령이 실린다.
+      throw new Error('KEYCHAIN_FAILED');
+    });
+  };
+  const at = file ? [file] : [];
+  return {
+    read: () => run(['find-generic-password', ...item, '-w', ...at]),
+    async write(token) {
+      if (!/^[\w.-]+$/.test(token)) throw new Error('KEYCHAIN_FAILED');
+      await run(['-i'], `add-generic-password -U ${item.join(' ')} -w ${token}${file ? ` "${file}"` : ''}\n`);
+    },
+    clear: async () => void (await run(['delete-generic-password', ...item, ...at])),
+  };
+}
+
+interface Saved { access_token: string; refresh_token: string; expires_in?: number; expires_at: number }
+
+/** 저장한 갱신 토큰으로 여는 클라이언트. 토큰이 바뀔 때마다 store에 다시 적는다. */
+export async function connect({ url, key }: Pick<Config, 'url' | 'key'>, store: TokenStore, autoRefreshToken = true): Promise<SupabaseClient> {
+  const token = await store.read();
+  // 만료된 세션으로 넣어 첫 요청에서 갱신하게 한다.
+  let saved: Saved | undefined = token ? { access_token: '', refresh_token: token, expires_at: 1 } : undefined;
+  const name = 'iaser';
+  return createClient(url, key, {
+    auth: {
+      storageKey: name,
+      autoRefreshToken,
+      detectSessionInUrl: false,
+      storage: {
+        getItem: (item) => (item === name && saved ? JSON.stringify(saved) : null),
+        async setItem(item, value) {
+          if (item !== name) return;
+          const next = JSON.parse(value) as Saved;
+          const changed = next.refresh_token !== saved?.refresh_token;
+          // 서버의 만료 시각을 그대로 쓰면 이 Mac의 시계가 틀릴 때 만료된 토큰을 계속 쓴다.
+          if (changed && next.expires_in) next.expires_at = Math.floor(Date.now() / 1000) + next.expires_in;
+          saved = next;
+          if (changed) await store.write(next.refresh_token);
+        },
+        async removeItem(item) {
+          if (item !== name) return;
+          saved = undefined;
+          await store.clear();
+        },
+      },
+    },
+    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(15_000) }) },
+  });
+}
+
+/** 서버의 오류를 코드만 남겨 던진다. 원문에는 보낸 값이 섞일 수 있다. */
+function unwrap<T>({ data, error }: { data: T; error: { message: string } | null }): NonNullable<T> {
+  if (error) throw new Error(/^[A-Z_]+$/.test(error.message) ? error.message : 'SERVER_FAILED');
+  return data as NonNullable<T>;
+}
+
+/** 등록을 마친 뒤 서버의 상태를 바꾸는 호출은 모두 여기를 거친다. 글에서 비밀값 형식을 지우고 보낸다. */
+async function send(client: SupabaseClient, name: string, args: Record<string, string | undefined>): Promise<void> {
+  const clean = Object.entries(args).map(([field, value]) => [field, value && removeSecrets(value)]);
+  unwrap(await client.rpc(name, Object.fromEntries(clean) as Record<string, string>));
+}
+
+interface ServerAccount { id: string; provider: Provider; alias: string; status: string; released_at: string | null }
+
+/** 서버가 이 기기를 등록된 것으로 보는지와 이 기기의 계정. 해제됐거나 로그인이 끝났으면 undefined다. 서버에 닿지 못하면 던진다. */
+async function fetchAccounts(client: SupabaseClient, deviceId: string): Promise<ServerAccount[] | undefined> {
+  const { data: { session }, error } = await client.auth.getSession();
+  if (error && isAuthRetryableFetchError(error)) throw new Error('OFFLINE');
+  if (!session) return undefined;
+  // 기기와 계정을 한 번에 읽는다. 따로 읽으면 그사이 기기가 해제됐을 때 빈 계정 목록을 모두 해제된 것으로 오해한다.
+  const found = await client.from('devices').select('id, accounts(id, provider, alias, status, released_at)').eq('id', deviceId).limit(1);
+  return (unwrap(found) as { accounts: ServerAccount[] }[])[0]?.accounts;
+}
+
+export interface Prompt { ask(question: string): Promise<string>; askSecret(question: string): Promise<string>; say(line: string): void }
+
+/** 코드를 띄우고, 브라우저에서 승인하는 동안 이 Mac에서 로그인해 등록을 마친다. */
+export async function register(
+  root: string, { url, key }: Pick<Config, 'url' | 'key'>, store: TokenStore, { ask, askSecret, say }: Prompt, previous?: Config,
+): Promise<Config> {
+  await privateDir(root);
+  // 등록이 살아 있을 때 다시 등록하면 기존 계정이 모두 해제된다.
+  if (previous && (await fetchAccounts(await connect(previous, store, false), previous.deviceId))) throw new Error('ALREADY_REGISTERED');
+
+  const response = await fetch(new URL('/functions/v1/start-pairing', url), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ runner_version: manifest.version }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(response.status === 429 ? 'TOO_MANY_ATTEMPTS' : 'SERVER_FAILED');
+  const pairing = (await response.json()) as { request_id: string; code: string; secret: string; expires_at: string };
+  say(`등록 코드  ${pairing.code}  (10분 동안 유효)`);
+  say('등록된 브라우저에서 이 코드를 승인한 뒤, 같은 iaser 계정으로 로그인하세요.');
+
+  await store.clear();
+  const client = await connect({ url, key }, store, false);
+  try {
+    const signedIn = await client.auth.signInWithPassword({ email: await ask('이메일: '), password: await askSecret('비밀번호: ') });
+    if (signedIn.error) throw new Error(isAuthRetryableFetchError(signedIn.error) ? 'OFFLINE' : 'LOGIN_FAILED');
+    const { data: factors } = await client.auth.mfa.listFactors();
+    const code = await askSecret('인증 앱 코드: ');
+    let verified = false;
+    // 인증 앱이 여럿이면 어느 앱의 코드인지 모르므로 차례로 확인한다.
+    for (const { id } of factors?.totp ?? []) {
+      verified = !(await client.auth.mfa.challengeAndVerify({ factorId: id, code })).error;
+      if (verified) break;
+    }
+    if (!verified) throw new Error('CODE_FAILED');
+    say('브라우저의 승인을 기다립니다.');
+    for (;;) {
+      const claimed = await client.rpc('claim_mac', { p_request_id: pairing.request_id, p_secret: pairing.secret });
+      if (claimed.error?.message !== 'PAIRING_PENDING') {
+        const config = { url, key, deviceId: unwrap(claimed) as string };
+        await writeJson(join(root, 'config.json'), config);
+        return config;
+      }
+      await sleep(3_000);
+    }
+  } catch (error) {
+    await client.auth.signOut({ scope: 'local' });
+    throw error;
+  }
+}
+
+const RECHECK_MS = 10 * 60_000;
+export type Checks = Map<string, { status: LocalStatus; at: number }>;
+
+/**
+ * 서버의 계정 목록을 이 Mac에 맞추고 연결 상태를 보고한다. 등록이 끝났으면 false다.
+ * 서버에서 해제했거나 목록에 없는 계정은 이 Mac에서도 해제한다. 계정 하나의 실패가 다른 계정을 막지 않는다.
+ */
+export async function sync(
+  client: SupabaseClient, root: string, deviceId: string, checks: Checks, log: (line: string) => void, parent = process.env,
+): Promise<boolean> {
+  const accounts = await fetchAccounts(client, deviceId);
+  if (!accounts) return false;
+  const live = accounts.filter((account) => !account.released_at);
+  const each = async (alias: string, work: () => Promise<void>) => work().catch((error: Error) => {
+    log(`${alias}: 처리하지 못했습니다(${/^[A-Z_]+$/.test(error.message) ? error.message : 'LOCAL_FAILED'}).`);
+  });
+
+  for (const local of await listAccounts(root)) {
+    if (live.some(({ id }) => id === local.id)) continue;
+    await each(local.alias, async () => {
+      const first = !local.released;
+      if (!(await releaseAccount(root, local.id, parent))) log(`${local.alias}: 해제했지만 로그아웃을 확인하지 못했습니다. 다시 시도합니다.`);
+      else if (first) log(`${local.alias}: 해제하고 로그아웃했습니다.`);
+    });
+  }
+  for (const account of live) {
+    await each(account.alias, async () => {
+      await saveAccount(root, account);
+      const last = checks.get(account.id);
+      if (last && last.status !== 'unconfirmed' && last.status === account.status && Date.now() - last.at < RECHECK_MS) return;
+      const { status, login } = await checkAccount(root, account.id, parent);
+      if (status === 'released') return;
+      await send(client, 'report_account', { p_account_id: account.id, p_status: status, p_login: login });
+      checks.set(account.id, { status, at: Date.now() });
+      if (last?.status !== status) log(`${account.alias}: ${STATUS_TEXT[status]}`);
+    });
+  }
+  return true;
+}
+
+export const STATUS_TEXT: Record<LocalStatus, string> = {
+  connected: '연결됨',
+  signed_out: '로그인 필요',
+  mismatch: '처음 연결한 계정과 다른 계정으로 로그인됨. 실행하지 않음',
+  not_subscription: '구독 로그인이 아님(API 키 등). 실행하지 않음',
+  unconfirmed: '로그인한 계정을 확인하지 못함. 실행하지 않음',
+  released: '해제함',
+};

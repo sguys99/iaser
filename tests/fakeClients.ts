@@ -1,0 +1,71 @@
+import { chmod, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+
+// 공식 클라이언트(codex, claude)를 흉내 내는 스크립트. 설정 폴더의 login.json이 지금 로그인이고, 로그인 명령은 next.json을 옮긴다.
+// 실제 계정과 네트워크를 쓰지 않는다. 답의 형식은 codex-cli 0.179.0의 JSON 스키마와 Claude Code 2.1.358의 출력에서 옮겼다.
+
+const SCRIPT = `#!/usr/bin/env node
+const { appendFileSync, existsSync, readFileSync, renameSync, rmSync } = require('node:fs');
+const { basename, join } = require('node:path');
+const codex = basename(process.argv[1]) === 'codex';
+const home = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
+const args = process.argv.slice(2).join(' ');
+const file = (name) => join(home, name);
+appendFileSync(file('calls.jsonl'), JSON.stringify({ args, env: process.env }) + '\\n');
+const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
+if (args === 'login' || args === 'auth login --claudeai') {
+  if (!existsSync(file('next.json'))) process.exit(1);
+  renameSync(file('next.json'), file('login.json'));
+} else if (args === 'logout' || args === 'auth logout') {
+  if (existsSync(file('stuck'))) process.exit(1);
+  rmSync(file('login.json'), { force: true });
+} else if (args === 'auth status --json') {
+  const login = read();
+  if (login && login.raw !== undefined) process.stdout.write(login.raw);
+  else console.log(JSON.stringify({ loggedIn: false, authMethod: 'none', apiProvider: 'firstParty', configDirectory: home, ...login }, null, 2));
+  process.exit(login ? 0 : 1);
+} else if (args === 'app-server') {
+  require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+    const { id, method } = JSON.parse(line);
+    const login = read();
+    if (login && login.raw !== undefined) return void process.stdout.write(login.raw + '\\n', () => process.exit(1));
+    if (method === 'initialize') console.log(JSON.stringify({ id, result: { codexHome: (login && login.codexHome) || home } }));
+    if (method === 'account/read') {
+      console.log(JSON.stringify({ method: 'remoteControl/status/changed', params: {} }));
+      console.log(JSON.stringify({ id, result: { account: null, userId: null, requiresOpenaiAuth: true, workspaceRouting: null, ...login } }));
+    }
+  });
+} else process.exit(64);
+`;
+
+/** 공식 클라이언트가 답하는 구독 로그인. */
+export const codexLogin = (name: string, change: object = {}) => ({
+  account: { type: 'chatgpt', email: `${name}@example.com`, planType: 'plus' }, userId: `user-${name}`, workspaceRouting: { chatgptAccountId: `ws-${name}` }, ...change,
+});
+export const claudeLogin = (name: string, change: object = {}) => ({
+  loggedIn: true, authMethod: 'claude.ai', email: `${name}@example.com`, orgId: `org-${name}`, subscriptionType: 'max', ...change,
+});
+
+/** 임시 등록부와, 가짜 클라이언트를 먼저 찾는 환경. */
+export async function fakeClients() {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'c01-')));
+  const bin = join(root, 'bin');
+  await mkdir(bin);
+  for (const name of ['codex', 'claude']) {
+    await writeFile(join(bin, name), SCRIPT);
+    await chmod(join(bin, name), 0o755);
+  }
+  const home = (id: string) => join(root, 'accounts', id, 'home');
+  return {
+    root,
+    env: { HOME: root, USER: 'tester', PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter) } as NodeJS.ProcessEnv,
+    home,
+    /** 다음 공식 로그인에서 사용자가 고를 계정. */
+    choose: (id: string, login: object) => writeFile(join(home(id), 'next.json'), JSON.stringify(login)),
+    /** 로그인을 거치지 않고 지금 상태를 바꾼다. */
+    set: (id: string, login: object) => writeFile(join(home(id), 'login.json'), JSON.stringify(login)),
+    calls: async (id: string) => (await readFile(join(home(id), 'calls.jsonl'), 'utf8')).trim().split('\n')
+      .map((line) => JSON.parse(line) as { args: string; env: Record<string, string> }),
+  };
+}

@@ -71,8 +71,6 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
         <div className="stack c-say">
           <h1 className="t-display">Mac에 표시된 코드 입력</h1>
           <p className="lead">지금 내 Mac 화면에 보이는 8자리 코드를 입력하세요. 코드는 10분 동안 쓸 수 있습니다.</p>
-          {/* C01에서 실행기가 코드를 띄우면 이 문장을 지운다. */}
-          <p className="fine">Mac에서 코드를 띄우는 기능은 아직 지원하지 않습니다. 지금은 건너뛰고 연결 상태를 볼 수 있습니다.</p>
         </div>
         <form className="stack c-act" onSubmit={onSubmit(check)}>
           <div className="field">

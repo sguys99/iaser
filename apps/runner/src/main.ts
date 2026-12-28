@@ -1,0 +1,127 @@
+#!/usr/bin/env node
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
+import { checkAccount, listAccounts, loginAccount, privateDir } from './accounts.ts';
+import { holdRunner, poke, runDaemon } from './daemon.ts';
+import { install, uninstall } from './launchd.ts';
+import { keychain, register, STATUS_TEXT, type Config } from './server.ts';
+
+const HELP = `사용법  pnpm --silent runner <명령>
+
+  register <서버 주소> <공개 키>  등록 코드를 띄우고 이 Mac을 등록합니다
+  accounts                        계정마다 로그인 주체를 확인합니다
+  login <별칭 또는 계정 ID>       공식 클라이언트로 로그인하거나 다시 로그인합니다
+  run                             실행기를 이 터미널에서 띄웁니다
+  install, uninstall              로그인할 때 실행기를 자동으로 띄우거나 그만둡니다
+`;
+
+const ERRORS: Record<string, string> = {
+  ALREADY_REGISTERED: '이미 등록한 Mac입니다. 다시 등록하려면 브라우저에서 이 Mac을 먼저 해제하세요.',
+  ALREADY_RUNNING: '실행기가 이미 떠 있습니다.',
+  LOGIN_FAILED: '이메일이나 비밀번호가 맞지 않습니다.',
+  CODE_FAILED: '인증 앱 코드가 맞지 않습니다.',
+  FACTOR_NOT_TRUSTED: '이 인증 앱으로는 기기를 등록할 수 없습니다. 브라우저에서 등록한 인증 앱의 코드를 쓰세요.',
+  PAIRING_INVALID: '등록 코드의 유효 시간이 지났거나 다른 iaser 계정이 승인했습니다. 다시 실행하세요.',
+  TOO_MANY_ATTEMPTS: '요청이 많습니다. 10분 뒤에 다시 하세요.',
+  OFFLINE: '서버에 연결하지 못했습니다.',
+  SERVER_FAILED: '서버가 요청을 처리하지 못했습니다.',
+  KEYCHAIN_FAILED: '키체인에 접근하지 못했습니다. 키체인 잠금을 풀고 다시 하세요.',
+  FOLDER_NOT_PRIVATE: '~/.iaser 폴더를 다른 사용자가 만들었거나 링크입니다. 확인한 뒤 다시 하세요.',
+  NOT_REGISTERED: '등록하지 않은 Mac입니다. register를 먼저 실행하세요.',
+  ACCOUNT_NOT_FOUND: '이 Mac에 그 계정이 없습니다. 브라우저에서 추가했다면 실행기를 띄운 뒤 다시 하세요.',
+  ALIAS_NOT_UNIQUE: '별칭이 같은 계정이 여럿입니다. accounts에 나온 계정 ID를 쓰세요.',
+  USAGE: HELP,
+};
+
+/** 비밀번호와 코드는 화면에 되비치지 않는다. */
+async function ask(question: string, hidden = false): Promise<string> {
+  if (!process.stdin.isTTY) throw new Error('USAGE');
+  process.stdout.write(question);
+  const output = new Writable({
+    write(chunk, _encoding, done) {
+      if (!hidden) process.stdout.write(chunk as Buffer);
+      done();
+    },
+  });
+  const line = createInterface({ input: process.stdin, output, terminal: true });
+  line.on('SIGINT', () => process.exit(130));
+  try {
+    return (await line.question('')).trim();
+  } finally {
+    line.close();
+    if (hidden) process.stdout.write('\n');
+  }
+}
+
+const say = (line: string) => console.log(line);
+const root = join(homedir(), '.iaser');
+
+async function readConfig(): Promise<Config | undefined> {
+  try {
+    return JSON.parse(await readFile(join(root, 'config.json'), 'utf8')) as Config;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+/** 공개 키만 받는다. 관리자 키를 잘못 넣으면 거부한다. */
+const validServer = (url = '', key = '') =>
+  URL.canParse(url) && (new URL(url).protocol === 'https:' || new URL(url).hostname === '127.0.0.1') && key.startsWith('sb_publishable_');
+
+async function main([command, ...args]: string[]): Promise<number> {
+  if (command === 'register' && args.length === 2 && validServer(...args)) {
+    const held = await holdRunner(root);
+    try {
+      await register(root, { url: args[0]!, key: args[1]! }, keychain(), { ask, askSecret: (question) => ask(question, true), say }, await readConfig());
+    } finally {
+      held.close();
+    }
+    say('이 Mac을 등록했습니다. install로 실행기를 띄우세요.');
+  } else if (command === 'accounts' && args.length === 0) {
+    const accounts = await listAccounts(root);
+    if (accounts.length === 0) say('이 Mac에 계정이 없습니다.');
+    for (const { id, alias, provider, released } of accounts) {
+      const { status, login } = released ? { status: 'released' as const } : await checkAccount(root, id);
+      say([alias, provider, login, STATUS_TEXT[status], id].filter(Boolean).join('  '));
+    }
+  } else if (command === 'login' && args.length === 1) {
+    const found = (await listAccounts(root)).filter(({ id, alias, released }) => !released && (id === args[0] || alias === args[0]));
+    if (found.length !== 1) throw new Error(found.length ? 'ALIAS_NOT_UNIQUE' : 'ACCOUNT_NOT_FOUND');
+    const { id, alias } = found[0]!;
+    const result = await loginAccount(root, id, async (email) =>
+      /^y(es)?$/i.test(await ask(`${alias} 계정을 ${email}로 고정할까요? 나중에 바꿀 수 없습니다. [y/N] `)));
+    await poke(root);
+    if (result === 'cancelled') say('로그인을 마치지 않았습니다.');
+    else if (result === 'duplicate') say('다른 계정에 이미 연결한 로그인입니다. 다른 계정으로 로그인하세요.');
+    else say(`${alias}: ${STATUS_TEXT[result]}`);
+    return result === 'connected' ? 0 : 1;
+  } else if (command === 'run' && args.length === 0) {
+    const config = await readConfig();
+    if (!config) throw new Error('NOT_REGISTERED');
+    await runDaemon({ root, config, store: keychain(), log: (line) => say(`${new Date().toISOString()} ${line}`) });
+  } else if (command === 'install' && args.length === 0) {
+    if (!(await readConfig())) throw new Error('NOT_REGISTERED');
+    await install(await privateDir(root), fileURLToPath(import.meta.url));
+    say('실행기를 띄웠습니다. 기록은 ~/.iaser/runner.log에 있습니다.');
+  } else if (command === 'uninstall' && args.length === 0) {
+    await uninstall();
+    say('실행기를 멈추고 자동 실행을 껐습니다.');
+  } else {
+    throw new Error('USAGE');
+  }
+  return 0;
+}
+
+try {
+  process.exit(await main(process.argv.slice(2)));
+} catch (error) {
+  // 정한 코드가 아닌 오류에는 경로나 토큰이 섞일 수 있어 종류만 알린다.
+  const { message, code } = error as NodeJS.ErrnoException;
+  console.error(ERRORS[message] ?? `처리하지 못했습니다(${code ?? 'UNKNOWN'}).`);
+  process.exit(message === 'USAGE' ? 2 : 1);
+}

@@ -98,6 +98,10 @@ export const STATES = [
 ] as const;
 export type State = (typeof STATES)[number];
 
+/** 계정의 연결 상태. DB의 public.account_status와 같다. 뒤의 다섯은 Mac 실행기가 확인해 보고한다. */
+export const ACCOUNT_STATUSES = ['unchecked', 'connected', 'signed_out', 'mismatch', 'not_subscription', 'unconfirmed'] as const;
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+
 /** 6절 시험표의 오류 코드. 실행기는 원시 오류를 이 가운데 하나로 바꿔 보고한다. */
 const RUN_ERRORS = [
   'ACCESS_DENIED',
@@ -122,6 +126,7 @@ export const ERROR_CODES = [
   ...RUN_ERRORS,
   'RESULT_UNKNOWN',
   'STOP_ACTIVE',
+  'ACCOUNT_PAUSED',
   'INVALID_REQUEST',
   'UNSUPPORTED_VERSION',
 ] as const;

@@ -1,10 +1,10 @@
 # iaser(이어서)
 
-여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04)만 있고 실제 계정에는 연결하지 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
+여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04)과 계정 등록(C01)까지 있고 작업을 실행하지는 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
 
 ## 설치
 
-Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키는 쓰지 않는다.
+Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키는 쓰지 않는다. 계정을 연결할 Mac에는 공식 `codex`와 `claude`가 `PATH`에 있어야 한다.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -23,6 +23,7 @@ pnpm exec playwright install chromium
 | 명령 | 하는 일 |
 |---|---|
 | `pnpm --silent iaser --help` | CLI 실행. 지금은 `--help`와 `--version`만 있다 |
+| `pnpm --silent runner <명령>` | Mac 실행기. 명령은 [Mac 실행기](#mac-실행기)에 있다 |
 | `pnpm --filter @iaser/web run dev` | 웹 개발 서버(`http://localhost:5173`). 서비스 워커는 빌드한 웹에만 있다 |
 | `pnpm --filter @iaser/desktop run dev` | 데스크톱 앱 개발 실행. 웹 개발 서버를 함께 띄우므로 위 명령은 먼저 끈다 |
 | `pnpm --filter @iaser/desktop run bundle:debug` | 웹을 빌드해 서명하지 않은 디버그 앱을 만든다. 결과는 `apps/desktop/src-tauri/target/debug/bundle/macos/iaser.app` |
@@ -33,10 +34,31 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/B02.test.ts` | DB 권한과 Edge Function 시험. 이 기기에서는 이유를 표시하고 건너뛴다 |
 | `pnpm exec vitest run tests/B03.test.ts` | 비밀값 제거와 작업 기록 시험. DB가 필요한 부분은 이 기기에서 건너뛴다 |
 | `pnpm exec vitest run tests/B04.test.ts` | 승인, 비용 판정, 취소와 긴급 중지 시험. 이 기기에서는 건너뛴다 |
+| `pnpm exec vitest run tests/C01.test.ts` | 계정 분리와 로그인 주체 대조 시험. 가짜 공식 클라이언트를 쓴다 |
+| `pnpm exec vitest run tests/C01.db.test.ts` | 계정 상태·정지·해제와 상주 실행기 시험. 이 기기에서는 건너뛴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
-DB 시험(B02~B04)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
+DB 시험(B02~B04, C01.db)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
+
+## Mac 실행기
+
+실행기는 Mac에서 iaser 서버로 먼저 접속하고 밖에서 들어오는 포트를 열지 않는다. 앱이나 브라우저를 닫아도 계속 돈다.
+
+```sh
+pnpm --silent runner register https://프로젝트.supabase.co sb_publishable_…  # 등록 코드를 브라우저에서 승인하고 여기서 로그인
+pnpm --silent runner install                                                  # 로그인할 때마다 실행기를 자동으로 띄움
+pnpm --silent runner login 코덱스-개발                                          # 공식 클라이언트로 로그인하거나 다시 로그인
+pnpm --silent runner accounts                                                 # 계정마다 지금 로그인한 주체를 확인
+pnpm --silent runner uninstall                                                # 실행기를 멈추고 자동 실행을 끔
+```
+
+- 계정은 등록된 브라우저가 추가하고 정지·해제한다. 화면은 W03에서 만든다. 추가한 계정은 실행기가 1분 안에 받는다.
+- 계정마다 `~/.iaser/accounts/<계정 ID>/home`을 `CODEX_HOME`이나 `CLAUDE_CONFIG_DIR`로 쓴다. 기존 `~/.codex`와 `~/.claude`는 읽거나 바꾸지 않는다.
+- 처음 로그인할 때 확인한 주체를 고정한다. 다른 계정으로 다시 로그인하면 그 계정은 실행하지 않는다. 다른 계정을 쓰려면 해제하고 새로 추가한다.
+- iaser 갱신 토큰은 로그인 키체인의 `app.iaser.runner` 항목에 둔다. 서버에는 `d•••@example.com`처럼 가린 식별자와 연결 상태만 보낸다.
+- 해제하면 공식 클라이언트로 로그아웃한다. 대화 기록이 든 `home` 폴더는 지우지 않으므로 필요 없으면 직접 지운다.
+- `install`은 그때의 Node 경로와 `PATH`를 적는다. Node를 바꾸거나 저장소를 옮기면 다시 실행한다. 기록은 `~/.iaser/runner.log`에 있다.
 
 ## 웹을 Supabase에 연결하기
 
@@ -129,11 +151,11 @@ commit;
 | 폴더 | 내용 | 가져올 수 있는 것 |
 |---|---|---|
 | `packages/contract` | [커넥터 계약](docs/connector-contract.md)의 형식과 요청 검사, 보내기 전 비밀값 제거. 웹·Node·Deno 공용 | 없음 |
-| `apps/runner` | Mac 실행기. 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
+| `apps/runner` | Mac 실행기. 계정 등록부와 로그인 주체 대조, 서버 연결과 상주, 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
 | `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
 | `apps/web` | React 웹과 PWA. 색·글자 토큰, 로고, 아이콘은 `design/`의 원본을 그대로 쓴다. 글꼴은 npm 패키지에서 빌드에 넣어 외부 요청이 없다 | `contract`, `design/system/tokens.css`, `design/assets/logo` |
 | `apps/desktop` | Tauri 2 macOS 앱. `apps/web`의 빌드 결과를 화면으로 쓴다. 실행기와 별도 프로세스이고 Tauri 권한은 비어 있다 | `apps/web/dist` |
-| `supabase` | DB 구조와 접근 정책, 작업 기록과 보관, 승인과 긴급 중지, Mac 등록을 시작하는 Edge Function, 시험용 Supabase 설정. 로컬 경로는 저장하지 않는다 | 없음 |
+| `supabase` | DB 구조와 접근 정책, 작업 기록과 보관, 승인과 긴급 중지, 계정 연결 상태와 해제, Mac 등록을 시작하는 Edge Function, 시험용 Supabase 설정. 로컬 경로는 저장하지 않는다 | 없음 |
 | `packages/testkit` | 가짜 공급자, 고정 시계, 예제 복사, 네트워크 차단. 시험 전용 | `contract`, `runner` |
 | `examples/duplicate-message` | 오류를 심어 둔 예제 저장소. 워크스페이스에 넣지 않는다 | 없음 |
 

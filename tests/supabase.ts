@@ -122,6 +122,13 @@ export const claim = (client: SupabaseClient, pairing: Pairing, value = pairing.
 export const add = async (client: SupabaseClient, table: string, row: Record<string, unknown>): Promise<string> =>
   (ok(await client.from(table).insert(row).select('*').single()) as { id: string }).id;
 
+/** 연결 확인까지 마친 계정. 실제로는 그 Mac의 실행기가 report_account로 보고한다. */
+export const addAccount = async (client: SupabaseClient, deviceId: string, alias = '코덱스-개발') => {
+  const id = await add(client, 'accounts', { device_id: deviceId, provider: 'codex', alias });
+  await sql(`update public.accounts set status = 'connected', checked_at = now() where id = '${id}'`);
+  return id;
+};
+
 export const closeClients = async () => {
   await Promise.all(clients.map((client) => client.removeAllChannels()));
 };

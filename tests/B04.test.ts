@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, onTestFinished, test } from 'vitest';
 import { expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, admin, approve, as, claim as claimMac, closeClients, createUser, holdLock, login, ok, ready, registerBrowser, root, signIn, signInMfa, skipped, sql,
+  add, addAccount, admin, approve, as, claim as claimMac, closeClients, createUser, holdLock, login, ok, ready, registerBrowser, root, signIn, signInMfa, skipped, sql,
   startPairing, type User,
 } from './supabase.ts';
 
@@ -28,7 +28,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
     return { client, id: ok(await claimMac(client, pairing)) as string };
   };
   const allow = async (deviceId: string, client = browser) => {
-    const accountId = await add(client, 'accounts', { device_id: deviceId, provider: 'codex', alias: '코덱스-개발' });
+    const accountId = await addAccount(client, deviceId);
     const projectId = await add(client, 'projects', { name: 'iaser' });
     await add(client, 'project_folders', { project_id: projectId, device_id: deviceId });
     await add(client, 'project_accounts', { project_id: projectId, account_id: accountId, tools: ['read', 'edit'] });
@@ -388,7 +388,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
   });
 
   test('바뀐 내용, 만료 시각, 다른 시도와 사용자의 승인은 결정과 호출 양쪽에서 쓸 수 없다', async () => {
-    const spare = await add(browser, 'accounts', { device_id: macId, provider: 'codex', alias: '코덱스-예비' });
+    const spare = await addAccount(browser, macId, '코덱스-예비');
     await add(browser, 'project_accounts', { project_id: project, account_id: spare, tools: ['read', 'edit'] });
     const change = (set: string) => (runId: string) => `update public.step_inputs i set ${set} from public.runs r
       where r.id = '${runId}' and (i.step_id, i.input_version) = (r.step_id, r.input_version)`;
@@ -582,7 +582,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
 
     // 같은 프로젝트에서 구독 포함으로 확인한 다른 계정이 있어도 옮기지 않는다.
     const other = await addMac();
-    const otherAccount = await add(browser, 'accounts', { device_id: other.id, provider: 'codex', alias: '코덱스-다른 Mac' });
+    const otherAccount = await addAccount(browser, other.id, '코덱스-다른 Mac');
     await add(browser, 'project_folders', { project_id: project, device_id: other.id });
     await add(browser, 'project_accounts', { project_id: project, account_id: otherAccount, tools: ['read', 'edit'] });
     expect((await browser.rpc('set_billing', { p_account_id: otherAccount, p_billing: 'included' })).error).toBeNull();

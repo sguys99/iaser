@@ -6,6 +6,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "@iaser/contract": "workspace:*"
+    "@iaser/contract": "workspace:*",
+    "@supabase/supabase-js": "2.120.1"
   }
 }

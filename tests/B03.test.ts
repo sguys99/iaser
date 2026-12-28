@@ -5,8 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { expectCaught, expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, admin, api, approve, as, claim, closeClients, createUser, exec, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn, signInMfa,
-  skipped, sql, startPairing, type User,
+  add, addAccount, admin, api, approve, as, claim, closeClients, createUser, exec, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn,
+  signInMfa, skipped, sql, startPairing, type User,
 } from './supabase.ts';
 
 // 가짜 비밀값. 저장소의 비밀값 검사에 걸리지 않게 앞머리를 나눠 적는다. 몸통은 실행마다 달라 로그와 DB에서 이번 것만 찾을 수 있다.
@@ -107,8 +107,6 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     ok(await approve(approver, pairing.code));
     return { client, id: ok(await claim(client, pairing)) as string, credentials: [token, pairing.secret] };
   };
-  const addAccount = (client: SupabaseClient, deviceId: string) =>
-    add(client, 'accounts', { device_id: deviceId, provider: 'codex', alias: '코덱스-개발' });
   /** 계정과 그 Mac의 폴더를 쓸 수 있는 프로젝트. */
   const addProject = async (client: SupabaseClient, deviceId: string, accountId: string, tools = ['read', 'edit']) => {
     const id = await add(client, 'projects', { name: 'iaser' });
@@ -897,7 +895,8 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     await move(runId, 'running');
     expect((await remove(browser)).error?.message).toBe('TASK_RUNNING');
     expect((await browser.from('projects').delete().eq('id', project)).error?.code).toBe('23503');
-    expect((await browser.from('accounts').delete().eq('id', account)).error?.code).toBe('23503');
+    // 계정은 직접 지울 수 없고 해제만 한다(C01).
+    expect((await browser.from('accounts').delete().eq('id', account)).error?.code).toBe('42501');
     await move(runId, 'failed');
     expect((await remove(browser)).error).toBeNull();
     expect(await left(body)).toBe('0');
