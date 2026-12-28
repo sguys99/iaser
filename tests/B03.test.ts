@@ -158,6 +158,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     + (select count(*) from pgmq.q_steps where message ->> 'stepId' = '${stepId}')`);
 
   const denied = { id: expect.any(String), code: 'ACCESS_DENIED' };
+  const finished = { id: expect.any(String), code: 'ALREADY_FINISHED' };
   /** 프로젝트를 고른 접수. 다른 사용자나 다른 프로젝트의 기록을 만들 때 쓴다. */
   const requestOf = ({ projectId, accountId, mac: { id } }: Owner, change: Partial<Submit> = {}) => request({ projectId, accountId, deviceId: id, ...change });
   /** 사용자의 기록에서 순번의 빈틈, 단계마다 둘 이상인 활성 시도, 마지막 기록과 다른 상태, 상태와 다른 큐를 찾는다. 없으면 빈 글이다. */
@@ -637,6 +638,12 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       expect(removed.error).toBeNull();
       // 통째로 남거나 통째로 지워진다. 남으면 작업, 입력, 시도, 기록, 감사, 큐가 하나씩이다.
       expect(['0', '6']).toContain(await left(next));
+      // 이미 접수된 요청의 재전송이 삭제와 겹치면 어느 쪽이 먼저든 되살아나지 않는다.
+      const again = request({ projectId: id });
+      await submit(again);
+      const [, erased] = await Promise.all([browser.rpc('submit', again), browser.rpc('delete_project_records', { p_project_id: id })]);
+      expect(erased.error).toBeNull();
+      expect(await left(again)).toBe('0');
     }
     expect(await broken()).toBe('');
   });
@@ -667,10 +674,28 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     await busy.done;
     for (const [index, result] of results.filter((value) => typeof value !== 'string').entries()) {
       const { code } = ok(result) as { code?: string };
-      expect([undefined, 'STALE_INPUT']).toContain(code);
+      expect([undefined, 'ALREADY_FINISHED']).toContain(code);
       expect(await sql(`select count(*) from public.tasks where id = '${failed[index]!.taskId}'`)).toBe(code ? '0' : '1');
     }
     expect(await broken()).toBe('');
+  });
+
+  test('접수와 겹친 계정·프로젝트 삭제, 기다리다 지난 기한도 규격 코드로 거부한다', async () => {
+    for (const table of ['accounts', 'projects']) {
+      const accountId = await addAccount(browser, macId);
+      const body = request({ accountId, projectId: await addProject(browser, macId, accountId) });
+      const target = table === 'accounts' ? body.accountId : body.projectId;
+      // 삭제하고 아직 커밋하지 않은 동안 접수를 보낸다.
+      const removing = sql(`begin; delete from public.${table} where id = '${target}'; select pg_sleep(1.5), '${target}'; commit;`);
+      await expect.poll(() => sql(`select count(*) from pg_stat_activity where wait_event = 'PgSleep' and query like '%${target}%'`), { timeout: 1_200, interval: 50 }).toBe('1');
+      expect(await refuse('submit', body), table).toEqual(denied);
+      await removing;
+      expect(await left(body)).toBe('0');
+    }
+    const busy = await holdLock('select 1');
+    const expiring = request({ deadline: new Date(Date.now() + 700).toISOString() });
+    expect((await refuse('submit', expiring)).code).toBe('INVALID_REQUEST');
+    await busy.done;
   });
 
   test('보관 기간은 마지막 시도가 끝난 시각부터 세고, 도달한 순간 그 프로젝트의 기록만 지운다', async () => {
@@ -728,6 +753,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     }
     await sql(await sql(`select command from cron.job where jobname = 'records-expiry'`));
     expect(await Promise.all([before, after].map(kept))).toEqual([true, false]);
+    expect(await refuse('submit', { ...after, projectId: normal.projectId })).toEqual(finished);
     expect(await broken()).toBe('');
   });
 
@@ -735,9 +761,15 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     const [target, neighbor] = [await addProject(browser, macId, account), await addProject(browser, macId, account)];
     const soon = new Date(Date.now() + 5_000);
     const [body, lasting] = [request({ projectId: target, deadline: soon.toISOString() }), request({ projectId: target })];
+    const [edited, past] = [request({ projectId: target }), request({ projectId: target })];
     const [beside, strangers] = [request({ projectId: neighbor }), requestOf(other)];
     const { runId } = await submit(body);
-    const first = await submit(lasting);
+    await submit(lasting);
+    // 새 버전의 기한이 더 이르면 이전 버전의 기한까지 남긴다.
+    await submit(edited);
+    await submit({ ...edited, id: randomUUID(), inputVersion: 2, deadline: soon.toISOString() });
+    await submit(past);
+    await sql(`update public.step_inputs set deadline = now() - interval '1 second' where step_id = '${past.stepId}'`);
     await submit(beside);
     await submit(strangers, stranger);
     const remove = () => browser.rpc('delete_project_records', { p_project_id: target });
@@ -759,12 +791,34 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     expect(steps).not.toContain(lasting.stepId);
     expect([await left(beside), await left(strangers)]).toEqual(['6', '6']);
 
-    // 기한이 지난 옛 요청은 되살아나지 않는다.
+    // 기한이 남은 단계의 ID와 가장 늦은 기한만 남는다.
+    const remembered = () => sql(`select string_agg(step_id::text, ' ' order by step_id) from private.deleted_steps
+      where step_id in ('${[body, lasting, edited, past, beside].map(({ stepId }) => stepId).join("', '")}')`);
+    const ids = (...bodies: Submit[]) => bodies.map(({ stepId }) => stepId).sort().join(' ');
+    expect(await sql(`select string_agg(attname, ' ' order by attnum) from pg_attribute
+      where attrelid = 'private.deleted_steps'::regclass and attnum > 0 and not attisdropped`)).toBe('user_id step_id deadline');
+    expect(await remembered()).toBe(ids(body, lasting, edited));
+    expect(await sql(`select deadline = '${edited.deadline}' from private.deleted_steps where step_id = '${edited.stepId}'`)).toBe('t');
+
+    // 같은 요청이든, 요청 ID·기한·버전·프로젝트를 바꾸든 지운 작업을 되살리지 못한다.
+    const later = new Date(Date.now() + 7_200_000).toISOString();
+    for (const change of [{}, { id: randomUUID() }, { id: randomUUID(), deadline: later }, { inputVersion: 2 }, { projectId: neighbor }, { taskId: randomUUID(), windowId: randomUUID() }]) {
+      expect(await refuse('submit', { ...lasting, ...change }), Object.keys(change).join()).toEqual(finished);
+    }
+    expect(await left({ ...lasting, stepId: randomUUID() })).toBe('0');
+    // 새 단계는 지운 작업과 같은 창·작업 ID로도 받는다.
+    expect((await submit({ ...lasting, id: randomUUID(), stepId: randomUUID() })).seq).toBe(1);
+    // 다른 사용자에게는 지운 단계의 ID가 처음 쓰는 ID와 같다.
+    expect(await submit(requestOf(other, { stepId: lasting.stepId }), stranger)).toMatchObject({ attempt: 1, seq: 1, state: 'queued' });
+    expect(await refuse('submit', lasting)).toEqual(finished);
+
+    // 기한이 지나면 예약 작업이 지우고, 원래 요청은 기한 검사가 막는다.
     await sleep(Math.max(0, soon.getTime() - Date.now()) + 200);
+    expect((await refuse('submit', body)).code).toBe('ALREADY_FINISHED');
+    await sql('select private.expire_records()');
+    expect(await remembered()).toBe(ids(lasting, edited));
     expect((await refuse('submit', body)).code).toBe('INVALID_REQUEST');
     expect(await sql(`select count(*) from public.tasks where id = '${body.taskId}'`)).toBe('0');
-    // 알려진 한계: 지운 ID를 기억하지 않으므로 기한이 남은 옛 요청은 새 작업으로 접수된다. 규칙을 정하면 이 기대를 바꾼다.
-    expect((await submit(lasting)).runId).not.toBe(first.runId);
   });
 
   test('프로젝트 기록 삭제는 브라우저만 하고, 실행 중이면 거부하며, 행 삭제로 우회할 수 없다', async () => {
@@ -784,9 +838,10 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     expect(ok(await browser.from('projects').delete().eq('id', project).select('id'))).toEqual([{ id: project }]);
 
     await submit(request({ projectId: otherProject }));
+    expect(await sql(`select count(*) > 0 from private.deleted_steps where user_id = '${userId}'`)).toBe('t');
     // 기록이 남아 있어도 사용자 삭제는 막히지 않고 큐까지 비운다.
     expect((await admin.auth.admin.deleteUser(userId)).error).toBeNull();
-    expect(await sql(`select (select count(*) from public.windows where user_id = '${userId}')
+    expect(await sql(`select (select count(*) from public.windows where user_id = '${userId}') + (select count(*) from private.deleted_steps where user_id = '${userId}')
       + (select count(*) from pgmq.q_steps q where not exists (select 1 from public.steps s where s.id::text = q.message ->> 'stepId'))`)).toBe('0');
   });
 });
@@ -822,6 +877,13 @@ const MUTANTS: [string, string, string, string, string][] = [
   ['실행 중 삭제 거부', '삭제한 기록은', 'delete_project_records', `r.state in (`, `r.state in ('none') and r.state in (`],
   ['삭제 범위', '삭제한 기록은', 'delete_project_records', 'where w.project_id = p_project_id', 'where w.user_id = auth.uid()'],
   ['지운 단계의 큐 비우기', '삭제한 기록은', 'forget_step', `q.message ->> 'stepId' = old.id::text`, 'false'],
+  ['지운 단계 적기', '삭제한 기록은', 'forget_step', '> clock_timestamp()', 'is null'],
+  ['지운 단계의 가장 늦은 기한', '삭제한 기록은', 'forget_step', 'select old.user_id, old.id, max(i.deadline)', 'select old.user_id, old.id, min(i.deadline)'],
+  ['지운 단계의 접수 거부', '삭제한 기록은', 'accept_submit', 'd.user_id = auth.uid() and d.step_id', 'false and d.step_id'],
+  ['다른 사용자의 지운 단계 숨기기', '삭제한 기록은', 'accept_submit', 'd.user_id = auth.uid() and d.step_id', 'd.step_id'],
+  ['지난 기한의 정리', '삭제한 기록은', 'expire_records', 'd.deadline <= p_now', 'false'],
+  ['삭제 중인 계정·프로젝트 기다리기', '접수와 겹친', 'accept_submit', 'for key share', ''],
+  ['잠금 뒤의 기한 확인', '접수와 겹친', 'accept_submit', '<= clock_timestamp()', '<= now()'],
   ['afterSeq', '요청 필드와 상태가', 'lookup', `and e.seq > p."afterSeq"`, ''],
 ];
 

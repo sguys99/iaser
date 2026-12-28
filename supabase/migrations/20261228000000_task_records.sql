@@ -215,6 +215,16 @@ create table private.audit_log (
 );
 create index on private.audit_log (task_id);
 
+-- 기록을 지운 단계. 뒤늦게 다시 온 요청이 지운 작업을 되살려 두 번 실행하지 않게 막는다. 기한은 그 단계의 입력 버전 가운데
+-- 가장 늦은 것이고, 지나면 expire_records가 행을 지운다. 그 뒤의 원래 요청은 기한 검사가 막는다.
+-- shortcut: 기한에 상한이 없어 먼 미래의 기한을 보내면 행도 그만큼 남는다. 행이 쌓이는 것이 확인되면 기한에 상한을 둔다.
+create table private.deleted_steps (
+  user_id uuid not null references auth.users on delete cascade,
+  step_id uuid not null,
+  deadline timestamptz not null,
+  primary key (user_id, step_id)
+);
+
 alter table public.windows enable row level security;
 alter table public.tasks enable row level security;
 alter table public.steps enable row level security;
@@ -225,6 +235,7 @@ alter table public.approvals enable row level security;
 alter table public.result_summaries enable row level security;
 alter table private.requests enable row level security;
 alter table private.audit_log enable row level security;
+alter table private.deleted_steps enable row level security;
 
 -- 큐 ------------------------------------------------------------------------
 
@@ -233,15 +244,20 @@ select pgmq.create('steps');
 alter table pgmq.q_steps enable row level security;
 alter table pgmq.a_steps enable row level security;
 
--- 단계가 어떤 경로로 지워지든 메시지도 지운다. 큐에는 외래 키가 없다.
+-- 단계가 어떤 경로로 지워지든 지운 단계로 적고 메시지도 지운다. 큐에는 외래 키가 없다. 입력이 함께 지워지기 전에 기한을 읽어야
+-- 하므로 before다. 사용자를 지울 때는 적지 않는다.
 create function private.forget_step() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  insert into private.deleted_steps (user_id, step_id, deadline)
+    select old.user_id, old.id, max(i.deadline) from public.step_inputs i
+    where i.step_id = old.id and exists (select 1 from auth.users u where u.id = old.user_id)
+    having max(i.deadline) > clock_timestamp();
   delete from pgmq.q_steps q where q.message ->> 'stepId' = old.id::text;
-  return null;
+  return old;
 end
 $$;
-create trigger forget_step after delete on public.steps for each row execute function private.forget_step();
+create trigger forget_step before delete on public.steps for each row execute function private.forget_step();
 
 -- 상태 전이를 기록하는 유일한 곳. 작업의 순번을 올리고 큐를 상태에 맞춘다. 큐에는 queued인 단계만 단계마다 하나 남는다.
 create function private.record_event(p_run_id uuid, p_state text, p_code text default null, p_event_id uuid default null)
@@ -354,6 +370,9 @@ declare
   v_request private.requests;
   v_run public.runs;
 begin
+  -- 프로젝트와 계정의 행 삭제는 사용자 잠금을 거치지 않는다. 먼저 붙잡아, 겹친 삭제가 끝난 뒤의 상태로 권한을 본다.
+  perform 1 from public.projects j where j.id = p."projectId" and j.user_id = auth.uid() for key share;
+  perform 1 from public.accounts a where a.id = p."accountId" and a.user_id = auth.uid() for key share;
   -- 재전송에도 지금 권한을 다시 본다.
   if not private.can_run(p."projectId", p."accountId", p."deviceId", p.mode) then
     return private.rejection(p.id, 'ACCESS_DENIED');
@@ -381,6 +400,9 @@ begin
     return private.run_status(p.id, v_run);
   end if;
 
+  if exists (select 1 from private.deleted_steps d where d.user_id = auth.uid() and d.step_id = p."stepId") then
+    return private.rejection(p.id, 'ALREADY_FINISHED');
+  end if;
   -- 이미 있는 ID가 다른 프로젝트나 창, 작업의 것이거나 계정의 공급자가 다르면 연결하지 않는다.
   if exists (select 1 from public.windows w where w.id = p."windowId" and w.project_id <> p."projectId")
     or exists (select 1 from public.tasks t where t.id = p."taskId" and (t.project_id, t.window_id) <> (p."projectId", p."windowId"))
@@ -389,7 +411,8 @@ begin
   then
     return private.rejection(p.id, 'ACCESS_DENIED');
   end if;
-  if p.deadline::timestamptz <= now() then
+  -- now()는 잠금을 기다리기 전의 시각이다. 그사이 기한이 지나 deleted_steps에 남지 않은 요청이 통과하지 않게 지금 시각을 본다.
+  if p.deadline::timestamptz <= clock_timestamp() then
     return private.rejection(p.id, 'INVALID_REQUEST');
   end if;
 
@@ -556,7 +579,8 @@ grant execute on function public.next_steps() to authenticated;
 
 -- 보관과 삭제 ---------------------------------------------------------------
 
--- 프로젝트의 서버 기록을 감사 기록까지 모두 지운다. 끝나지 않은 작업과 승인 요청도 함께 없앤다. 호출했을 수 있는 시도가
+-- 프로젝트의 서버 기록을 감사 기록까지 지운다. 끝나지 않은 작업과 승인 요청도 함께 없애고, 기한이 남은 단계의 ID와 기한만
+-- deleted_steps에 남긴다. 호출했을 수 있는 시도가
 -- 있으면 결과를 잃으므로 거부한다. 프로젝트, 계정, 폴더 설정은 남는다.
 create function public.delete_project_records(p_project_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -602,6 +626,7 @@ begin
       where p.id = a.project_id and p.user_id = v_user_id and a.task_id is null
         and a.created_at <= p_now - make_interval(days => p.retention_days);
   end loop;
+  delete from private.deleted_steps d where d.deadline <= p_now;
 end
 $$;
 
