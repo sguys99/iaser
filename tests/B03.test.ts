@@ -690,7 +690,8 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       await expect.poll(() => sql(`select count(*) from pg_stat_activity where wait_event = 'PgSleep' and query like '%${target}%'`), { timeout: 1_200, interval: 50 }).toBe('1');
       expect(await refuse('submit', body), table).toEqual(denied);
       await removing;
-      expect(await left(body)).toBe('0');
+      // 거부한 감사 기록 말고는 만들지 않는다.
+      expect(await sql(`select count(*) from public.windows where id = '${body.windowId}'`)).toBe('0');
     }
     const busy = await holdLock('select 1');
     const expiring = request({ deadline: new Date(Date.now() + 700).toISOString() });
