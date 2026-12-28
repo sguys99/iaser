@@ -1,15 +1,12 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { isRejection, isResponse, parseRequest, removeSecrets, STATES, type RequestOf, type ResponseOf } from '@iaser/contract';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
+import { expectCaught, expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, admin, api, approve, as, claim, closeClients, createUser, db, exec, key, login, ok, ready, registerBrowser, secret, signIn, signInMfa, skipped,
-  sql, startPairing, type User,
+  add, admin, api, approve, as, claim, closeClients, createUser, exec, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn, signInMfa,
+  skipped, sql, startPairing, type User,
 } from './supabase.ts';
 
 // 가짜 비밀값. 저장소의 비밀값 검사에 걸리지 않게 앞머리를 나눠 적는다. 몸통은 실행마다 달라 로그와 DB에서 이번 것만 찾을 수 있다.
@@ -179,18 +176,6 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       and (select count(*) from pgmq.q_steps q where q.message ->> 'stepId' = s.id::text)
         <> (select count(*) from public.runs r where r.step_id = s.id and r.state = 'queued')
     union all select '남은 큐 ' || q.msg_id from pgmq.q_steps q where not exists (select 1 from public.steps s where s.id::text = q.message ->> 'stepId')`);
-  /** 사용자 잠금을 쥔 채 query를 실행하고 잠시 뒤 커밋한다. 그동안 보낸 요청은 잠금에서 기다린다. */
-  const holdLock = async (query: string) => {
-    const lock = `hashtextextended('${userId}', 0)`;
-    const done = sql(`begin; select pg_advisory_xact_lock(${lock}); ${query}; select pg_sleep(1.5); commit;`);
-    await expect.poll(() => sql(`select count(*) from pg_locks where locktype = 'advisory' and granted
-      and ((classid::bigint << 32) | objid::bigint) = ${lock}`), { timeout: 1_200, interval: 50 }).toBe('1');
-    return { done };
-  };
-
-  /** 관리자만 읽을 수 있는 테이블까지 본다. */
-  const root = async (query: string) =>
-    (await exec('psql', [db.replace('//postgres:', '//supabase_admin:'), '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query])).stdout.trim();
   /**
    * 이 글이 든 열의 목록을 찾는 SQL. 열은 형식과 상관없이 카탈로그에서 찾으므로 새 테이블도 저절로 본다. bytea는 16진수로 찾는다.
    * 시스템 카탈로그는 클라이언트의 글을 담지 않아 뺀다. 실행한 SQL을 모으는 pg_stat_statements는 뷰지만 본다.
@@ -561,6 +546,12 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     for (const [index, original] of originals.entries()) {
       const samples: [Record<string, unknown>, string][] = [
         [request(), owner.session.access_token], [resolve(randomUUID()), macToken], [lookupRequest(runId), owner.session.access_token],
+        ...([
+          [{ op: 'claim', runId, deviceId: macId }, macToken], [{ op: 'dispatch', runId, epoch: 1, cost: 'extra', approvalId: runId }, macToken],
+          [{ op: 'decide', runId, approvalId: runId, bindingRef: runId, decision: 'approve' }, owner.session.access_token],
+          [{ op: 'cancel', runId, inputVersion: 1 }, owner.session.access_token],
+          [{ op: 'cancelResult', runId, epoch: 1, eventId: runId, outcome: 'stopped', sessionRef: runId }, macToken],
+        ] as const).map(([body, token]): [Record<string, unknown>, string] => [{ v: 1, id: randomUUID(), ...body }, token]),
       ];
       for (const [sample, token] of samples) {
         const { op } = sample as { op: string };
@@ -599,6 +590,8 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
         post('/rest/v1/project_accounts', JSON.stringify({ project_id: project, account_id: account, tools: [original] })),
         post('/rest/v1/rpc/revoke_device', JSON.stringify({ p_device_id: original })),
         post('/rest/v1/rpc/delete_project_records', JSON.stringify({ p_project_id: original })),
+        post('/rest/v1/rpc/set_billing', JSON.stringify({ p_account_id: account, p_billing: original })),
+        ...['emergency_stop', 'release_stop', 'stop_status'].map((name) => post(`/rest/v1/rpc/${name}`, JSON.stringify({ p_note: original }))),
         post('/functions/v1/start-pairing', JSON.stringify({ runner_version: original })),
         post(`/storage/v1/object/${bucket}/attachment.txt`, original, 'text/plain'),
       ]);
@@ -727,7 +720,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     const id = await addProject(browser, macId, account);
     const kept = request({ projectId: id });
     await submit(kept);
-    const revoking = await holdLock(`update public.devices set revoked_at = now() where id = '${phoneId}'`);
+    const revoking = await holdLock(userId, `update public.devices set revoked_at = now() where id = '${phoneId}'`);
     const [late, removal] = await Promise.all([refuse('submit', request(), phone), phone.rpc('delete_project_records', { p_project_id: id })]);
     await revoking.done;
     expect(late).toEqual(denied);
@@ -738,7 +731,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     const failed = Array.from({ length: 4 }, () => request({ projectId: id }));
     for (const body of failed) await move((await submit(body)).runId, 'failed');
     await sql(`update public.runs set ended_at = now() - interval '91 days' where project_id = '${id}' and state = 'failed'`);
-    const busy = await holdLock('select 1');
+    const busy = await holdLock(userId, 'select 1');
     const results = await Promise.all([
       ...failed.slice(0, 2).map((body) => browser.rpc('submit', { ...body, id: randomUUID(), inputVersion: 2 })),
       sql('select private.expire_records()'),
@@ -766,7 +759,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
       // 거부한 감사 기록 말고는 만들지 않는다.
       expect(await sql(`select count(*) from public.windows where id = '${body.windowId}'`)).toBe('0');
     }
-    const busy = await holdLock('select 1');
+    const busy = await holdLock(userId, 'select 1');
     const expiring = request({ deadline: new Date(Date.now() + 700).toISOString() });
     expect((await refuse('submit', expiring)).code).toBe('INVALID_REQUEST');
     await busy.done;
@@ -924,7 +917,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
  * 시험의 검출력. 임시 DB의 핵심 방어를 하나씩 깬 뒤 이 파일의 시험을 따로 돌려, 그 방어를 맡은 시험이 실패하는지 본다.
  * 정의는 매번 되돌린다. [깬 방어, 실패해야 하는 시험, 함수, 지울 글, 대신 넣을 글]
  */
-const MUTANTS: [string, string, string, string, string][] = [
+const MUTANTS: Mutant[] = [
   ['지시는 브라우저만', '권한이 없는 요청과', 'submit', `current_device_id('browser')`, 'current_device_id()'],
   ['접수의 잠금', '같은 접수, 수정과 수정', 'submit', 'perform private.lock_user();', ''],
   ['잠금 뒤의 권한 확인', '잠금을 기다리는 동안', 'submit', 'perform private.lock_user();', ''],
@@ -967,46 +960,19 @@ const MUTANTS: [string, string, string, string, string][] = [
   ['afterSeq', '요청 필드와 상태가', 'lookup', `and e.seq > p."afterSeq"`, ''],
 ];
 
-describe.skipIf(!ready || process.env.B03_MUTANT)('방어를 깨면 시험이 실패한다', () => {
-  /** 깨진 DB에서 시험을 따로 돌리고, 맡은 시험만 실패했는지 본 뒤 되돌린다. */
-  const expectCaught = async (name: string, title: string, damage: () => Promise<unknown>, restore: () => Promise<unknown>) => {
-    const report = join(tmpdir(), `b03-${randomUUID()}.json`);
-    try {
-      await damage();
-      await exec('pnpm', ['exec', 'vitest', 'run', 'tests/B03.test.ts', '-t', title, '--reporter=json', `--outputFile=${report}`], {
-        cwd: fileURLToPath(new URL('../', import.meta.url)), env: { ...process.env, B03_MUTANT: '1' },
-      }).catch(() => undefined);
-      const { testResults } = JSON.parse(await readFile(report, 'utf8')) as {
-        testResults: { assertionResults: { title: string; status: string; failureMessages: string[] }[] }[];
-      };
-      const failed = testResults.flatMap(({ assertionResults }) => assertionResults).filter(({ status }) => status === 'failed');
-      expect(failed.map((result) => result.title), name).toEqual([expect.stringContaining(title)]);
-      // 맡은 확인에서 실패했는지 CI 기록에서 볼 수 있게 첫 줄과 위치를 남긴다.
-      const lines = failed[0]!.failureMessages[0]!.split('\n');
-      console.info(`${name}: ${lines[0]!.slice(0, 200)} ${lines.findLast((line) => line.includes('B03.test.ts'))?.match(/:\d+:\d+/)?.[0]}`);
-    } finally {
-      await restore();
-      await rm(report, { force: true });
-    }
-  };
-
-  test.each(MUTANTS)('%s', async (name, title, target, from, to) => {
-    const original = await sql(`select pg_get_functiondef(p.oid) from pg_proc p
-      where p.proname = '${target}' and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)`);
-    expect(original.includes(from), `${target}에 깰 곳이 있다`).toBe(true);
-    await expectCaught(name, title, () => sql(original.replaceAll(from, () => to)), () => sql(original));
-  }, 120_000);
+describe.skipIf(!ready || process.env.MUTANT)('방어를 깨면 시험이 실패한다', () => {
+  test.each(MUTANTS)('%s', (...mutant) => expectFunctionCaught('B03', ...mutant), 120_000);
 
   test.each([
     ['API 오류를 DB 로그에 적지 않기', '대화·변경분·첨부·로그', 'log_min_messages', `'log'`],
     ['실행 계획에 매개변수 싣지 않기', '느린 문장의 실행 계획', 'auto_explain.log_parameter_max_length', '0'],
   ])('%s', async (name, title, setting, value) => {
-    await expectCaught(name, title, () => setApiRole(`reset ${setting}`), () => setApiRole(`set ${setting} = ${value}`));
+    await expectCaught('B03', name, title, () => setApiRole(`reset ${setting}`), () => setApiRole(`set ${setting} = ${value}`));
   }, 180_000);
 
   test('요청 연산의 제약', async () => {
     const definition = await sql(`select pg_get_constraintdef(oid) from pg_constraint where conname = 'requests_op_check'`);
-    await expectCaught('요청 연산의 제약', '자유롭게 쓸 수 있는', () => sql('alter table private.requests drop constraint requests_op_check'),
+    await expectCaught('B03', '요청 연산의 제약', '자유롭게 쓸 수 있는', () => sql('alter table private.requests drop constraint requests_op_check'),
       () => sql(`alter table private.requests add constraint requests_op_check ${definition}`));
   }, 120_000);
 });

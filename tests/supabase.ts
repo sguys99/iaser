@@ -47,6 +47,19 @@ export const admin = ready ? createClient(api, secret, { auth: { persistSession:
 export const sql = async (query: string) =>
   (await exec('psql', [db, '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query])).stdout.trim();
 
+/** 관리자만 읽을 수 있는 테이블까지 본다. */
+export const root = async (query: string) =>
+  (await exec('psql', [db.replace('//postgres:', '//supabase_admin:'), '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', query])).stdout.trim();
+
+/** 사용자 잠금을 쥔 채 query를 실행하고 잠시 뒤 커밋한다. 그동안 보낸 요청은 잠금에서 기다린다. */
+export const holdLock = async (userId: string, query: string) => {
+  const lock = `hashtextextended('${userId}', 0)`;
+  const done = sql(`begin; select pg_advisory_xact_lock(${lock}); ${query}; select pg_sleep(1.5); commit;`);
+  await expect.poll(() => sql(`select count(*) from pg_locks where locktype = 'advisory' and granted
+    and ((classid::bigint << 32) | objid::bigint) = ${lock}`), { timeout: 1_200, interval: 50 }).toBe('1');
+  return { done };
+};
+
 export interface User { id: string; email: string; password: string; factorId: string; totpSecret: string }
 export interface Session { access_token: string; refresh_token: string }
 

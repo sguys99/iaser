@@ -701,6 +701,9 @@ begin
   end if;
   v_body := p_body::jsonb;
   v_id := (v_body ->> 'id')::uuid;
+  if coalesce(v_body ->> 'epoch', v_body ->> 'inputVersion', '1')::integer < 1 then
+    return private.rejection(v_id, 'INVALID_REQUEST');
+  end if;
 
   perform private.settle(auth.uid(), clock_timestamp());
   select r.* into v_run
@@ -712,7 +715,10 @@ begin
   select q.* into v_request from private.requests q where q.user_id = auth.uid() and q.id = v_id;
   if found and (v_request.op, v_request.run_id) <> (p_op, v_run.id) then
     return private.rejection(v_id, 'ID_CONFLICT', v_run);
-  elsif found and p_op in ('dispatch', 'cancel', 'cancelResult') then
+  elsif found and (p_op in ('cancel', 'cancelResult')
+    -- 지난 선점의 재전송에 새 선점이 받은 호출 허용을 알리지 않는다.
+    or p_op = 'dispatch' and (v_body ->> 'epoch')::integer = v_run.epoch)
+  then
     return private.run_response(v_id, v_run.id);
   end if;
 
@@ -731,7 +737,12 @@ begin
     insert into private.audit_log (user_id, project_id, task_id, device_id, action, target_id, result)
       values (auth.uid(), v_run.project_id, v_run.task_id, v_device_id, p_op,
         case p_op when 'decide' then (v_body ->> 'approvalId')::uuid else v_run.id end,
-        upper(coalesce(v_response ->> 'approval', v_response ->> 'code', v_response ->> 'state')));
+        case when v_response ? 'approval' and exists (
+          -- 늦은 결정을 그 기기가 승인하거나 거절한 것으로 적지 않는다.
+          select 1 from private.audit_log a
+          where a.task_id = v_run.task_id and a.target_id = (v_body ->> 'approvalId')::uuid and a.result in ('GRANTED', 'DENIED')
+        ) then 'ALREADY_DECIDED'
+        else upper(coalesce(v_response ->> 'approval', v_response ->> 'code', v_response ->> 'state')) end);
   end if;
   return v_response;
 end
@@ -775,8 +786,9 @@ end
 $$;
 grant execute on function public.set_billing(uuid, text) to authenticated;
 
--- 중지 여부와 세 묶음(S05). 막음: 호출 전 시도와 아직 쓰지 않은 승인. 취소 요청: 중단을 확인하지 못한 시도. 이미 반영: 승인을 써서
--- 실행한 외부 변경이며 중지로 되돌리지 않는다. 반영됐는지는 시도의 state로 구분한다(succeeded가 아니면 결과 미확인).
+-- 중지 여부와 세 묶음(S05). 막음: 호출 전 시도와 아직 쓰지 않은 승인. 취소 요청: 중단을 확인하지 못했거나, 이미 끝났다는데 결과를
+-- 모르는 시도. 이미 반영: 승인을 써서 실행한 외부 변경이며 중지로 되돌리지 않는다. 반영됐는지는 시도의 state로 구분한다(succeeded가
+-- 아니면 결과 미확인).
 -- 목록은 결정할 수 있는 브라우저에만 주고 Mac에는 중지 시각만 알린다.
 -- shortcut: 이미 반영된 변경은 중지하기 전 24시간 안의 것만 보인다. 더 오래된 것이 필요하면 화면에서 기간을 고르게 한다.
 create function public.stop_status() returns jsonb
@@ -800,7 +812,8 @@ begin
     ),
     'cancelRequested', (
       select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('runId', r.id, 'state', r.state, 'code', r.code)) order by r.created_at), '[]')
-      from public.runs r where r.user_id = auth.uid() and r.state = 'cancel_pending'
+      from public.runs r where r.user_id = auth.uid() and (r.state = 'cancel_pending' or r.state = 'reconciling'
+        and exists (select 1 from public.run_events e where e.run_id = r.id and e.state = 'cancel_pending'))
     ),
     'applied', (
       select coalesce(jsonb_agg(jsonb_build_object('runId', r.id, 'state', r.state, 'approvalId', a.id, 'action', a.action,

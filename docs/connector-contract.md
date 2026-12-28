@@ -78,7 +78,7 @@
 | 등록한 실행기 | `resolve`, `claim`, `dispatch`, `progress`, `result`, `cancelResult`, `error` |
 | 양쪽 모두 | 권한이 있는 작업의 `lookup` |
 
-인증한 사용자의 요청은 지금 브라우저로 등록한 기기에서만 받는다. 실행기로 등록한 Mac은 승인·거절·취소를 할 수 없다. 이미 선점한 시도의 `claim`, 선점 번호가 지난 `dispatch`·`cancelResult`는 `STALE_INPUT`, 호출을 허용한 뒤의 `claim`·`dispatch`는 `RESULT_UNKNOWN`, 끝난 시도의 요청은 `ALREADY_FINISHED`로 거부한다. (B04)
+인증한 사용자의 요청은 지금 브라우저로 등록한 기기에서만 받는다. 실행기로 등록한 Mac은 승인·거절·취소를 할 수 없다. 이미 선점한 시도의 `claim`, 선점 번호가 지난 `dispatch`·`cancelResult`는 `STALE_INPUT`, 호출을 허용한 뒤의 `claim`·`dispatch`는 `RESULT_UNKNOWN`, 끝난 시도의 요청은 `ALREADY_FINISHED`로 거부한다. 선점 번호가 지난 `dispatch`는 같은 요청 ID로 다시 보내도 거부한다. (B04)
 
 정의하지 않은 필드·형식·연산은 `INVALID_REQUEST`, 지원하지 않는 규격은 `UNSUPPORTED_VERSION`으로 거부한다. 거부 응답은 `id`와 `code`만 반환한다. 요청 ID가 UUID가 아니면 받은 글을 되돌려 주지 않고 `id`를 `null`로 둔다. 읽기 권한이 있는 기존 시도에 한해 `state`, `seq`를 함께 돌려줄 수 있다. 원시 오류 문구를 전송하지 않는다.
 
@@ -364,7 +364,7 @@
 |---|---|---|
 | `emergency_stop()` | 등록된 모든 기기 | 중지를 걸고 `stop_status()`의 결과를 돌려준다 |
 | `release_stop()` | 브라우저 | 중지를 푼다 |
-| `stop_status()` | 등록된 모든 기기 | 중지 시각 `stoppedAt`. 브라우저에는 `blocked`(호출 전 시도와 쓰지 않은 승인), `cancelRequested`(취소 미확인), `applied`(중지 전 24시간 안에 승인을 써서 실행한 외부 변경)도 준다. `applied`의 시도가 `succeeded`가 아니면 반영 여부를 모르는 것이다 |
+| `stop_status()` | 등록된 모든 기기 | 중지 시각 `stoppedAt`. 브라우저에는 `blocked`(호출 전 시도와 쓰지 않은 승인), `cancelRequested`(취소 미확인, 취소를 요청했지만 이미 끝났다고 해 결과를 조회하는 시도), `applied`(중지 전 24시간 안에 승인을 써서 실행한 외부 변경)도 준다. `applied`의 시도가 `succeeded`가 아니면 반영 여부를 모르는 것이다 |
 | `set_billing(계정, 과금)` | 브라우저 | 계정의 과금 설정을 바꾼다 |
 
 **새 시도** / 서버는 4.3절의 조건을 다시 확인하고 중지가 풀리지 않았거나 취소 요청이 기록된 단계에서 `retry`와 새 버전 접수를 거부한다. 입력이 달라졌으면 `retry`를 거부하고 새 버전을 요구한다. 종결 기록은 해당 버전에만 유효하다. 완료 후 파일이 달라지면 현재 사본에서 이전 통과 표시를 지운다. `succeeded`는 병합 권한을 부여하지 않는다.
