@@ -40,6 +40,8 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/C02.test.ts` | 쓰기 단계의 전송 한 번, 취소, 완료 판정과 격리 시험. `PATH`에 있는 실제 `codex`·`claude`를 임시 설정 폴더와 모의 API로 돌리며 구독을 쓰지 않는다. macOS가 아니거나 `apps/runner/clients.json`에 적은 버전이 아니면 격리 시험은 건너뛴다. CI의 `macos` 작업이 해시로 고정한 공식 배포본으로 돌린다 |
 | `pnpm exec vitest run tests/C02.clients.test.ts` | 전용 클라이언트의 내려받기와 설치 시험. 이 컴퓨터의 서버와 임시 폴더만 쓴다 |
 | `pnpm exec vitest run tests/C03.test.ts` | 읽기 전용 검토의 자료, 의견 형식, 완료 판정과 두 겹의 격리 시험. 실제 클라이언트를 돌리는 조건은 C02와 같다 |
+| `pnpm exec vitest run tests/C04.test.ts` | 네 계정의 동시 실행, 재인증, 재시작과 한도·비용 신호 뒤의 중단 시험. 가짜 클라이언트를 쓰며 macOS가 아니면 대부분 건너뛴다 |
+| `pnpm --silent measure --practice` | C04 실측 도구의 연습. 가짜 계정으로 돈다. `--practice`를 빼면 **실제 구독 사용량을 쓴다**. 순서는 [C04 안내](docs/c04-accounts.md)에 있다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
@@ -57,7 +59,7 @@ pnpm --silent runner accounts                                                 # 
 pnpm --silent runner uninstall                                                # 실행기를 멈추고 자동 실행을 끔
 ```
 
-- 계정은 등록된 브라우저가 추가하고 정지·해제한다. 화면은 W03에서 만든다. 추가한 계정은 실행기가 1분 안에 받는다.
+- 계정은 등록된 브라우저가 추가하고 정지·해제한다. 화면은 W03에서 만들고, 그 전에는 [C04 안내](docs/c04-accounts.md)의 SQL로 추가한다. 추가한 계정은 실행기가 1분 안에 받는다.
 - 계정마다 `~/.iaser/accounts/<계정 ID>/home`을 `CODEX_HOME`이나 `CLAUDE_CONFIG_DIR`로 쓴다. 기존 `~/.codex`와 `~/.claude`는 읽거나 바꾸지 않는다.
 - `~/.iaser/accounts` 안의 폴더가 링크이거나 다른 사용자가 바꿀 수 있으면 그 계정은 실행하지 않는다.
 - 처음 로그인할 때 확인한 주체를 고정한다. 다른 계정으로 다시 로그인하면 그 계정은 실행하지 않는다. 다른 계정을 쓰려면 해제하고 새로 추가한다.

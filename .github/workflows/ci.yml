@@ -51,7 +51,7 @@ jobs:
           for (const name of ['codex', 'claude']) console.log(dirname((await installClient(`${process.env.RUNNER_TEMP}/iaser`, name)).file));
           JS
       - run: codex --version && claude --version
-      - run: pnpm exec vitest run tests/B01.test.ts tests/C01.test.ts tests/C01.runner.test.ts tests/C02.test.ts tests/C02.clients.test.ts tests/C03.test.ts
+      - run: pnpm exec vitest run tests/B01.test.ts tests/C01.test.ts tests/C01.runner.test.ts tests/C02.test.ts tests/C02.clients.test.ts tests/C03.test.ts tests/C04.test.ts
 
   db:
     runs-on: ubuntu-latest

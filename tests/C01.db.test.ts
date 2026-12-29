@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { rm, stat } from 'node:fs/promises';
+import { readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ACCOUNT_STATUSES, isRejection, isResponse, type Operation, type RequestOf, type ResponseOf } from '@iaser/contract';
 import { loginAccount, openAccount } from '@iaser/runner';
@@ -83,6 +83,17 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     ({ client: mac, id: macId } = await addMac());
   }, 120_000);
   afterAll(closeClients);
+
+  test('C04 안내문의 SQL은 등록된 Mac이 하나일 때만 세 계정을 한 번 추가한다', async () => {
+    const guide = await readFile(new URL('../docs/c04-accounts.md', import.meta.url), 'utf8');
+    const block = /```sql\n([\s\S]*?)```/.exec(guide)![1]!;
+    // 같은 DB의 다른 시험이 등록한 Mac은 이 트랜잭션에서만 해제한다.
+    const alone = `begin; update public.devices set revoked_at = now() where kind = 'mac' and revoked_at is null and id <> '${macId}';`;
+    const made = 'codex|codex-a\nclaude|claude-a\nclaude|claude-b';
+    expect(await sql(`${alone} ${block} ${block} select count(*) from public.accounts where device_id = '${macId}' and user_id = '${user.id}' and status = 'unchecked'; rollback;`)).toBe(`${made}\n3`);
+    await addMac();
+    expect(await sql(`begin; ${block} rollback;`)).toBe('');
+  });
 
   test('연결 상태는 그 Mac만 보고하고, 정지·재개·해제는 브라우저만 하며, 직접 바꾸거나 지울 수 없다', async () => {
     const { accountId } = await setUp();

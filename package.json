@@ -10,6 +10,7 @@
   "scripts": {
     "iaser": "node apps/cli/src/main.ts",
     "runner": "node apps/runner/src/main.ts",
+    "measure": "node tests/C04.measure.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p packages/contract && tsc -p . && tsc -p apps/web && tsc -p e2e",
     "test": "vitest run",
