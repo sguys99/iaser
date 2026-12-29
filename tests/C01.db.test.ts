@@ -528,7 +528,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     // Edge Function이 돌려준 코드를 사람이 브라우저에 옮기는 일을 대신한다.
     const config = await register(fake.root, { url: api, key }, store, {
       ask: async () => user.email,
-      askSecret: async (question) => (question.startsWith('비밀번호') ? user.password : totp(user.totpSecret)),
+      askSecret: async (question) => (question.includes('비밀번호') ? user.password : totp(user.totpSecret)),
       say: (line) => {
         said.push(line);
         const code = line.match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0];
