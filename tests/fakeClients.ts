@@ -53,7 +53,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
   process.exitCode = login ? login.exit || 0 : 1;
 } else if (args === 'app-server') {
   let running = false;
-  require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  const receive = (line) => {
     const { id, method, params } = JSON.parse(line);
     // 실행할 때만 권한 프로필(실험 기능)을 쓴다. turn.json의 login은 그 프로세스만의 로그인이다.
     if (method === 'initialize') running = !!params.capabilities;
@@ -76,7 +76,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
       appendFileSync(file('sent.jsonl'), JSON.stringify(params.input[0].text) + '\\n');
       console.log(JSON.stringify({ id, result: { turn: { id: 't' } } }));
       act(workspace, (hang) => {
-        console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text: answer() } } }));
+        for (const text of [...(plan().before || []), answer()]) console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text } } }));
         if (!hang) turn(plan().turn);
       });
     }
@@ -88,6 +88,13 @@ if (now && now.hang && /status|app-server/.test(args)) {
       console.log(JSON.stringify({ method: 'remoteControl/status/changed', params: {} }));
       console.log(JSON.stringify({ id, result: { account: null, userId: null, requiresOpenaiAuth: true, workspaceRouting: null, ...login } }));
     }
+  };
+  // 실제 클라이언트처럼 줄바꿈으로만 나눈다.
+  let rest = '';
+  process.stdin.setEncoding('utf8').on('data', (chunk) => {
+    const lines = (rest + chunk).split('\\n');
+    rest = lines.pop();
+    lines.forEach(receive);
   });
 } else if (process.argv[2] === '-p') {
   const value = (name) => process.argv[process.argv.indexOf(name) + 1];

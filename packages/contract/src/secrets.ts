@@ -57,3 +57,13 @@ const RULES: [RegExp, string][] = [
  */
 export const removeSecrets = (text: string): string =>
   RULES.reduce((rest, [pattern, replacement]) => rest.replace(pattern, replacement), text);
+
+/** removeSecrets가 지우는 글. 지운 자리에 비밀값이 아닌 것까지 가려졌는지 볼 때 쓴다. */
+export function findSecrets(text: string): string[] {
+  const found: string[] = [];
+  RULES.reduce((rest, [pattern, replacement]) => {
+    for (const [all, kept = ''] of rest.matchAll(pattern)) found.push(all.slice(kept.length));
+    return rest.replace(pattern, replacement);
+  }, text);
+  return found;
+}

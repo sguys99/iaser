@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
+import { readLines } from './processes.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
 import { SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
@@ -111,7 +111,7 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
       child.on('exit', (exitCode) => setTimeout(() => resolve(exitCode), 200));
       child.on('close', resolve);
     });
-    createInterface({ input: child.stdout! }).on('line', read);
+    readLines(child.stdout!, read);
     child.stdin!.on('error', () => undefined);
     child.stdin!.end(instruction);
     if (cancelled.aborted) cancel();

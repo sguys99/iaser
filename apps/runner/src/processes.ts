@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import type { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
@@ -17,6 +18,19 @@ const lines = async (file: string, args: string[]) => {
   });
   return stdout.split('\n');
 };
+
+/** 공급자가 한 줄에 하나씩 내는 JSON을 받는다. node:readline은 JSON 문자열에 그대로 올 수 있는 U+2028에서도 줄을 나눠 답을 잃는다. */
+export function readLines(stream: Readable, onLine: (line: string) => void): void {
+  let rest = '';
+  stream.setEncoding('utf8').on('data', (chunk: string) => {
+    const [first, ...more] = chunk.split('\n');
+    rest += first;
+    for (const next of more) {
+      onLine(rest);
+      rest = next;
+    }
+  }).on('end', () => onLine(rest));
+}
 
 const marked = async (mark: string) =>
   (await lines('/bin/ps', [process.platform === 'darwin' ? '-axEww' : 'axeww', '-o', 'pid=,command=']))

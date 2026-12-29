@@ -114,6 +114,17 @@ export async function sandboxPrefix(scope: Scope): Promise<string[]> {
 }
 
 /**
+ * 계정 폴더에서 다음 실행의 도구와 요청을 바꾸는 이름. 쓰기 단계에서 Codex는 config.toml의 MCP 서버와 알림 프로그램을 격리 밖에 띄우고,
+ * Claude Code는 .claude.json과 .config.json의 env로 로그인 토큰을 실은 요청을 다른 서버에 보낸다. JSON은 로그인 파일만 연다.
+ * 나머지 상태 파일은 이름을 다 알 수 없어 열어 두고 이것만 막는다. 대소문자나 ſ와 s처럼
+ * macOS가 같은 이름으로 보는 것은 격리의 정규식도 같게 본다. 클라이언트 버전을 바꾸면 다시 확인한다.
+ */
+const SETTINGS = [
+  '[^/]*\\.(toml|md|json)', '\\.env',
+  'agents', 'commands', 'hooks', 'memories', 'output-styles', 'plugins', 'prompts', 'rules', 'skills', 'workflows',
+].join('|');
+
+/**
  * 읽기 전용 단계에서 공급자 클라이언트 전체를 가두는 앞부분. 공급자의 도구 제한이 풀려도 쓰기와 명령 실행을 막는 두 번째 겹이다.
  * 클라이언트가 모델 API와 로그인 갱신을 스스로 하므로 TCP와 DNS, 자기 계정 폴더 쓰기는 열어 둔다. 갱신한 로그인을 적지 못하면 그
  * 계정의 로그인이 깨진다. 안쪽에서는 공급자의 격리를 다시 걸 수 없어 명령을 돌리는 쓰기 단계에는 쓸 수 없다.
@@ -124,18 +135,25 @@ export async function clientPrefix(root: string, provider: Provider, home: strin
   const list = (paths: readonly string[]) => paths.map((path) => `(subpath ${JSON.stringify(path)})`).join(' ');
   const programs = [join(store, 'clients', provider), ...tools];
   // 토큰을 갱신하는 동안 `<설정 폴더>.lock`을 만든다. Claude Code의 로그인은 키체인에 있고 security 명령으로 읽고 쓴다.
-  const writable = [temp, login, `${login}.lock`, ...(provider === 'claude' ? [join(user, 'Library/Keychains')] : [])];
+  const writable = [temp, login, `${login}.lock`];
+  // 하위 폴더에는 macOS의 다른 앱이 쓰는 키체인이 있다. security 명령은 바로 아래의 파일만 쓴다.
+  const keychains = provider === 'claude' ? `(require-all (subpath ${JSON.stringify(join(user, 'Library/Keychains'))}) (regex #"/Library/Keychains(/[^/]*)?$"))` : '';
   const mds = provider === 'claude' ? '(regex #"^/private/var/folders/[^/]+/[^/]+/C/mds(/|$)")' : '';
   return [SANDBOX, '-p', `(version 1)
 (allow default)
 (deny file-write*)
-(allow file-write* ${list(writable)} ${mds} (literal "/dev/null") (literal "/dev/dtracehelper"))
-(deny file-read-data file-read-xattr ${list(['/Users', '/Volumes', '/private/tmp', '/private/var/folders', user, store])})
-(allow file-read-data file-read-xattr ${list([...writable, ...programs])} ${mds}${provider === 'claude' ? ` (literal ${JSON.stringify(join(user, 'Library/Preferences/com.apple.security.plist'))})` : ''})
+(allow file-write* ${list(writable)} ${keychains} ${mds} (literal "/dev/null") (literal "/dev/dtracehelper"))
+(deny file-write* (require-all (subpath ${JSON.stringify(login)}) (regex #"/accounts/[^/]+/home/(${SETTINGS})(/|$)")))
+(allow file-write* ${['auth.json', '.credentials.json'].map((name) => `(literal ${JSON.stringify(join(login, name))})`).join(' ')})
+(deny file-write-unlink (literal ${JSON.stringify(login)}))
+(deny file-read-data file-read-xattr ${list(['/Users', '/Volumes', '/private/tmp', '/private/var/folders', ...SERVICE_DIRS, user, store])})
+(allow file-read-data file-read-xattr ${list([...writable, ...programs])} ${keychains} ${mds}${provider === 'claude' ? ` (literal ${JSON.stringify(join(user, 'Library/Preferences/com.apple.security.plist'))})` : ''})
 (deny process-exec*)
 (allow process-exec* ${list(programs)}${provider === 'claude' ? ' (literal "/usr/bin/security")' : ''})
 (deny process-info*)
 (allow process-info* (target same-sandbox))
+(deny signal)
+(allow signal (target same-sandbox))
 (deny appleevent-send)
 (deny network*)
 (allow network-outbound (remote tcp "*:*") (literal "/private/var/run/mDNSResponder"))`];

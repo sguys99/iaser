@@ -64,7 +64,7 @@ export interface Drive {
   mode: Mode;
   client: Client;
   scope: Scope;
-  /** 저장소의 지침 문서를 앞에 붙인 지시문. */
+  /** 공급자에게 보낼 글 전부. 쓰기 단계에서는 저장소의 지침 문서를 앞에 붙였다. */
   instruction: string;
   /** 취소를 요청받으면 중단된다. */
   cancelled: AbortSignal;
@@ -94,7 +94,7 @@ export function localConnector(
     let scope: Scope | undefined;
     try {
       scope = mode === 'write' ? await openScope(root, workspace, tools) : await openReviewScope(root, tools);
-      const prompt = await withGuide(mode === 'write' ? scope.workspace : workspace, provider, instruction);
+      const prompt = mode === 'write' ? await withGuide(scope.workspace, provider, instruction) : instruction;
       const sessionRef = randomUUID();
       const processes = await watchProcesses(sessionRef, [scope.workspace, scope.temp]);
       const client = await openAccount(root, accountId, env).catch((cause: Error) => {

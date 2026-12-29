@@ -1,11 +1,11 @@
 import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline';
 import type { ChildProcess } from 'node:child_process';
 import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
 import { CODEX_OPTIONS, confirmLogin, readCodexAccount } from './accounts.ts';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
+import { readLines } from './processes.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
 import { checkOpen, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
@@ -32,7 +32,7 @@ function connect(child: ChildProcess, onEvent: (method: string, params: Fields) 
   closed.catch(() => undefined);
   child.stdin!.on('error', () => undefined);
   const send = (message: object) => child.stdin!.write(`${JSON.stringify(message)}\n`);
-  createInterface({ input: child.stdout! }).on('line', (line) => {
+  readLines(child.stdout!, (line) => {
     let message: Message;
     try {
       message = JSON.parse(line) as Message;

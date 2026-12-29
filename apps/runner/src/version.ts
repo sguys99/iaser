@@ -125,14 +125,18 @@ async function visit(root: string, paths: readonly string[], since: number, touc
 }
 
 export type Change = { path: string; kind: 'A' | 'M' | 'D'; mode: string; sha256: string };
+/** 기준 커밋에 있는 파일이나 링크. */
+export type Committed = { mode: string; data: Buffer };
 
 /**
  * 작업 사본의 버전과, 같은 때에 읽은 변경 목록. ignored는 버전에 들지 않는 최상단 항목이다.
  * onChange를 주면 해시를 계산한 바로 그 바이트를 넘긴다. 추가면 before가, 삭제면 after가 없다.
+ * committed는 기준 커밋의 파일 가운데 wanted가 고른 것이다. 사본에서 바뀌었는지와 상관없다.
  */
 export async function readWorkspace(
-  workspace: string, base: string, onChange?: (path: string, before: Buffer | undefined, after: Buffer | undefined) => void,
-): Promise<{ version: string; changes: Change[]; ignored: string[] }> {
+  workspace: string, base: string, onChange?: (path: string, before: Committed | undefined, after: Buffer | undefined) => void,
+  wanted: (path: string) => boolean = () => false,
+): Promise<{ version: string; changes: Change[]; ignored: string[]; committed: Map<string, Committed> }> {
   const root = await realpath(workspace);
   const temp = await mkdtemp(join(tmpdir(), 'iaser-index-'));
   try {
@@ -227,12 +231,15 @@ export async function readWorkspace(
     };
 
     const changes: Change[] = [];
+    const committed = new Map<string, Committed>();
+    const blob = async (mode: string, hash: string) => ({ mode, data: await raw(tree, objectEnv, ['cat-file', 'blob', hash]) });
     for (const { path, mode, hash } of tracked) {
+      if (wanted(path)) committed.set(path, await blob(mode, hash));
       const entry = (await isRealFolder(dirname(path))) && (await readEntry(join(root, path)));
       if (entry && entry.mode === mode && blobHash(entry.data, hash) === hash) continue;
       if (!entry) changes.push({ path, kind: 'D', mode: '000000', sha256: '' });
       else changes.push({ path, kind: 'M', mode: entry.mode, sha256: sha256(entry.data) });
-      if (onChange) onChange(path, await raw(tree, objectEnv, ['cat-file', 'blob', hash]), entry ? entry.data : undefined);
+      if (onChange) onChange(path, await blob(mode, hash), entry ? entry.data : undefined);
     }
     const trackedPaths = new Set(tracked.map(({ path }) => canonical(path)));
     for (const path of listed) {
@@ -242,12 +249,12 @@ export async function readWorkspace(
       changes.push({ path, kind: 'A', mode: entry.mode, sha256: sha256(entry.data) });
       onChange?.(path, undefined, entry.data);
     }
-    if (changes.length === 0) return { version: commit, changes, ignored: hidden };
+    if (changes.length === 0) return { version: commit, changes, ignored: hidden, committed };
     changes.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
 
     const hash = createHash('sha256').update(`${commit}\0`);
     for (const change of changes) hash.update([change.path, change.kind, change.mode, change.sha256, ''].join('\0'));
-    return { version: `h:${hash.digest('hex')}`, changes, ignored: hidden };
+    return { version: `h:${hash.digest('hex')}`, changes, ignored: hidden, committed };
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

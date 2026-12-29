@@ -106,7 +106,8 @@ test('실행기는 기다리지 않고 뒤에서 한 번만 받고, 받은 뒤�
   expect(await Promise.all([open(), open()])).toEqual(['NOT_SENT', 'NOT_SENT']);
   await expect.poll(open).toBe(join(root, 'clients/codex/1/bin/codex'));
   expect(served.count).toBe(1);
-  expect(await readdir(join(root, 'clients/codex'))).toEqual(['1']);
+  // 버전 폴더의 이름이 먼저 생기고 받던 조각은 그 뒤에 지운다.
+  await expect.poll(() => readdir(join(root, 'clients/codex'))).toEqual(['1']);
 });
 
 const install = () => spawn(process.execPath, ['--input-type=module', '-e',

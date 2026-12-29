@@ -5,7 +5,7 @@ export type ConnectorRun = {
   accountId: string;
   mode: Mode;
   instruction: string;
-  /** 이 단계에 허용한 작업 사본의 절대 경로. readonly에서는 실행기가 지침 문서만 읽고 공급자에게는 열지 않는다. */
+  /** 이 단계에 허용한 작업 사본의 절대 경로. readonly에서는 쓰지 않는다. 자료와 지침 문서는 instruction에 담아 넘긴다. */
   workspace: string;
   /** 작업 사본 밖에서 읽기만 허용할 도구 폴더(Node, 연결된 의존성 등)의 절대 경로. */
   tools?: readonly string[];
