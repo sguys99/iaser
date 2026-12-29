@@ -451,10 +451,15 @@ test('Codex는 한도와 비용을 모르거나 격리가 요청과 다르면 �
   await fake.plan(id, {});
   await fake.set(id, login.codex('kim', { account: { type: 'chatgpt', email: 'kim@example.com', planType: 'enterprise_cbp_usage_based' } }));
   await expect(connector.start(run), '사용량 과금 요금제').rejects.toThrow('COST_UNKNOWN');
+  // 이름이 비슷한 사용량 과금 좌석은 계속 거부하고, 포함 좌석도 포함 사용량이 남았을 때만 보낸다.
+  await fake.set(id, login.codex('kim', { account: { type: 'chatgpt', email: 'kim@example.com', planType: 'self_serve_business_usage_based' } }));
+  await expect(connector.start(run), '사용량 과금 좌석').rejects.toThrow('COST_UNKNOWN');
+  await fake.set(id, login.codex('kim', { account: { type: 'chatgpt', email: 'kim@example.com', planType: 'self_serve_business_prolite' } }));
+  await fake.plan(id, { limits: { ordinaryUsageAllowed: false } });
+  await expect(connector.start(run), '포함 사용량을 다 쓴 좌석').rejects.toThrow('QUOTA_EXHAUSTED');
   expect(await fake.sent(id)).toEqual([]);
 
   // 실행하는 사이에 포함 사용량을 넘겼을 수 있으면 비용을 모르는 것으로 둔다.
-  await fake.set(id, login.codex('kim'));
   await fake.plan(id, { sh: `echo '{"limits":{"ordinaryUsageAllowed":false}}' > '${join(fake.home(id), 'turn.json')}'` });
   expect(await connector.start(run)).toMatchObject({ cost: 'unknown', stop: { reason: 'finished' } });
 });
