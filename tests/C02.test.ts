@@ -116,14 +116,13 @@ describe.each(PROVIDERS)('%s 커넥터', (provider) => {
     expect(await fake.sent(id)).toHaveLength(1);
   });
 
-  test('로그인 주체가 다르거나 만료됐거나 읽기 전용이면 보내지 않고, 풀리면 같은 시도로 보낸다', async () => {
+  test('로그인 주체가 다르거나 만료됐거나 범위가 홈이면 보내지 않고, 풀리면 같은 시도로 보낸다', async () => {
     const { fake, connector, run } = await prepare(provider);
     for (const [now, code] of [[login[provider]('lee'), 'ACCOUNT_MISMATCH'], [provider === 'codex' ? { account: null } : { loggedIn: false }, 'AUTH_EXPIRED']] as const) {
       await fake.set(id, now);
       await expect(connector.start(run)).rejects.toThrow(code);
     }
     await fake.set(id, login[provider]('kim'));
-    await expect(connector.start({ ...run, mode: 'readonly' })).rejects.toThrow('ACCESS_DENIED');
     await expect(connector.start({ ...run, workspace: homedir() })).rejects.toThrow();
     await expect(connector.start({ ...run, tools: [homedir()] })).rejects.toThrow('ACCESS_DENIED');
     expect(await connector.lookup(runId)).toBe('unknown');

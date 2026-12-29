@@ -2,18 +2,19 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Provider } from '@iaser/contract';
+import type { Mode, Provider } from '@iaser/contract';
 import { checkAccount, isReleased, loginError, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
 import { withGuide } from './guide.ts';
 import { MARKER, watchProcesses } from './processes.ts';
-import { openScope, type Scope } from './scope.ts';
+import { clientPrefix, openReviewScope, openScope, type Scope } from './scope.ts';
 
 // 이 Mac의 실행 기록. 시도마다 폴더 하나를 쓴다.
 //
 //   runs/<시도 ID>/call.json     전송 직전에 한 번만 만든다. 계정·공급자·시도와 실제 세션의 대응표다
 //                  result.json   끝난 것을 확인한 결과. 없으면 결과를 모르는 것이다
 //                  changes.json  검사를 마친 버전의 변경 목록
+//                  review.json   읽기 전용 단계에서 실행기가 확인한 사실과 모델의 검토 의견
 //   checks/<시도 ID>.json        재현 명령과 필수 검사의 로그. 하나가 끝날 때마다 다시 쓴다. 비밀값이 섞일 수 있어 Mac에만 둔다
 //
 // 지시문은 적지 않는다. runs에 폴더가 있으면 이미 보냈을 수 있으므로 다시 보내지 않는다.
@@ -49,9 +50,10 @@ async function recordCall(root: string, call: Call): Promise<void> {
   }
 }
 
-const readRun = async <T>(root: string, runId: string, name: string): Promise<T | undefined> => {
+/** 없거나 잘린 기록은 undefined. */
+export const readRecord = async <T>(path: string): Promise<T | undefined> => {
   try {
-    return JSON.parse(await readFile(join(runDir(root, runId), name), 'utf8')) as T;
+    return JSON.parse(await readFile(path, 'utf8')) as T;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT' || error instanceof SyntaxError) return undefined;
     throw error;
@@ -59,6 +61,7 @@ const readRun = async <T>(root: string, runId: string, name: string): Promise<T 
 };
 
 export interface Drive {
+  mode: Mode;
   client: Client;
   scope: Scope;
   /** 저장소의 지침 문서를 앞에 붙인 지시문. */
@@ -84,16 +87,14 @@ export function localConnector(
 
   async function start({ runId, accountId, mode, instruction, workspace, tools }: ConnectorRun): Promise<ConnectorResult> {
     runDir(root, runId);
-    // 읽기 전용은 C03에서 넣는다. 그때까지는 부르지 않는다.
-    if (mode !== 'write') throw new Error('ACCESS_DENIED');
     if (running.has(runId)) throw new Error('RESULT_UNKNOWN');
     if (refused.has(runId)) throw new Error('NOT_SENT');
     const cancel = new AbortController();
     running.set(runId, cancel);
     let scope: Scope | undefined;
     try {
-      scope = await openScope(root, workspace, tools);
-      const prompt = await withGuide(scope.workspace, provider, instruction);
+      scope = mode === 'write' ? await openScope(root, workspace, tools) : await openReviewScope(root, tools);
+      const prompt = await withGuide(mode === 'write' ? scope.workspace : workspace, provider, instruction);
       const sessionRef = randomUUID();
       const processes = await watchProcesses(sessionRef, [scope.workspace, scope.temp]);
       const client = await openAccount(root, accountId, env).catch((cause: Error) => {
@@ -101,15 +102,19 @@ export function localConnector(
         throw /^(FOLDER_NOT_PRIVATE|ACCOUNT_NOT_FOUND)$/.test(cause.message) ? new Error('ACCOUNT_MISMATCH', { cause }) : cause;
       });
       if (client.account.provider !== provider) throw new Error('ACCESS_DENIED');
+      const prefix = mode === 'write' ? [] : await clientPrefix(root, provider, client.home, scope);
       let recorded = false;
       let result: ConnectorResult | undefined;
       let failure: unknown;
       try {
         result = { sessionRef, ...await drive({
-          client, scope, instruction: prompt, cancelled: cancel.signal,
-          spawn: (file, args, cwd, extra) => spawn(file, args, {
-            cwd, env: { ...client.env, ...extra, [MARKER]: sessionRef }, stdio: ['pipe', 'pipe', 'ignore'], detached: true,
-          }),
+          mode, client, scope, instruction: prompt, cancelled: cancel.signal,
+          spawn: (file, args, cwd, extra) => {
+            const [program, ...rest] = [...prefix, file, ...args];
+            return spawn(program!, rest, {
+              cwd, env: { ...client.env, ...extra, [MARKER]: sessionRef }, stdio: ['pipe', 'pipe', 'ignore'], detached: true,
+            });
+          },
           record: async (sessionId) => {
             if (await isReleased(root, accountId)) throw new Error('ACCESS_DENIED');
             if (cancel.signal.aborted) throw new Error('NOT_SENT');
@@ -160,10 +165,10 @@ export function localConnector(
     start,
     lookup: async (runId) => {
       if (running.has(runId)) return 'running';
-      const call = await readRun<Call>(root, runId, 'call.json');
+      const call = await readRecord<Call>(join(runDir(root, runId), 'call.json'));
       if (!call) return 'unknown';
       if (call.provider !== provider || await isReleased(root, call.accountId)) throw new Error('ACCESS_DENIED');
-      const result = await readRun<ConnectorResult>(root, runId, 'result.json');
+      const result = await readRecord<ConnectorResult>(join(runDir(root, runId), 'result.json'));
       return result && result.sessionRef === call.sessionRef ? result : 'unknown';
     },
     requestCancel: async (runId) => {

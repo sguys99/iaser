@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { Worker, type WorkerOptions } from 'node:worker_threads';
 import {
   ERROR_CODES,
-  isEvidence,
+  isEvidence, isReview,
   isExpired,
   isRejection,
   isResponse,
@@ -48,10 +48,11 @@ describe('커넥터 계약 형식', async () => {
       expect(parseRequest(request), request.id).toEqual({ ok: true, request });
       expect(isResponse(request.op as Operation, response), `${request.id} 응답`).toBe(true);
     }
-    const evidence = examples.filter((example) => !('request' in example));
-    expect(evidence).toHaveLength(1);
+    const [evidence, review] = [false, true].map((opinion) => examples.filter((example) => !('request' in example) && 'findings' in example === opinion)) as [unknown[], unknown[]];
+    expect([evidence, review].map(({ length }) => length)).toEqual([1, 1]);
+    expect(isReview(review[0])).toBe(true);
     expect(isEvidence(evidence[0])).toBe(true);
-    expect(isEvidence({ ...evidence[0], checks: [] }), '빈 검사 목록').toBe(false);
+    expect(isEvidence({ ...evidence[0] as object, checks: [] }), '빈 검사 목록').toBe(false);
   });
 
   test('시험표의 오류 코드와 규격의 오류 코드가 같다', () => {

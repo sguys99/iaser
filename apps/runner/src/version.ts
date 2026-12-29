@@ -126,12 +126,17 @@ async function visit(root: string, paths: readonly string[], since: number, touc
 
 export type Change = { path: string; kind: 'A' | 'M' | 'D'; mode: string; sha256: string };
 
-/** 작업 사본의 버전과, 같은 때에 읽은 변경 목록. ignored는 버전에 들지 않는 최상단 항목이다. */
-export async function readWorkspace(workspace: string, base: string): Promise<{ version: string; changes: Change[]; ignored: string[] }> {
+/**
+ * 작업 사본의 버전과, 같은 때에 읽은 변경 목록. ignored는 버전에 들지 않는 최상단 항목이다.
+ * onChange를 주면 해시를 계산한 바로 그 바이트를 넘긴다. 추가면 before가, 삭제면 after가 없다.
+ */
+export async function readWorkspace(
+  workspace: string, base: string, onChange?: (path: string, before: Buffer | undefined, after: Buffer | undefined) => void,
+): Promise<{ version: string; changes: Change[]; ignored: string[] }> {
   const root = await realpath(workspace);
   const temp = await mkdtemp(join(tmpdir(), 'iaser-index-'));
   try {
-    const run = async (cwd: string, env: NodeJS.ProcessEnv, args: string[], input = '') => {
+    const raw = async (cwd: string, env: NodeJS.ProcessEnv, args: string[], input = '') => {
       const running = exec('git', args, {
         cwd,
         encoding: 'buffer',
@@ -148,8 +153,9 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
       });
       // Git이 입력을 다 읽기 전에 실패하면 종료 코드로 알 수 있다.
       running.child.stdin!.on('error', () => {}).end(input);
-      return decode((await running).stdout);
+      return (await running).stdout;
     };
+    const run = async (...args: Parameters<typeof raw>) => decode(await raw(...args));
     // 작업 저장소의 설정을 읽는 명령은 프로그램을 실행하지 않는 rev-parse뿐이다.
     const revParse = async (...args: string[]) =>
       (await run(root, {}, ['rev-parse', ...args])).replace(/\n$/, '');
@@ -165,10 +171,11 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
     await run(temp, {}, ['init', '--quiet', '--bare', '--template=', `--object-format=${format}`, gitDir]);
     const tree = join(temp, 'tree');
     await mkdir(tree);
+    const objectEnv = { GIT_DIR: gitDir, GIT_WORK_TREE: tree, GIT_OBJECT_DIRECTORY: objects };
     const git = (args: string[], input?: string) =>
       run(
         tree,
-        { GIT_DIR: gitDir, GIT_WORK_TREE: tree, GIT_OBJECT_DIRECTORY: objects },
+        objectEnv,
         // 기기와 관계없이 규칙의 대소문자를 구분한다.
         ['-c', 'core.ignoreCase=false', ...args],
         input,
@@ -222,10 +229,10 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
     const changes: Change[] = [];
     for (const { path, mode, hash } of tracked) {
       const entry = (await isRealFolder(dirname(path))) && (await readEntry(join(root, path)));
+      if (entry && entry.mode === mode && blobHash(entry.data, hash) === hash) continue;
       if (!entry) changes.push({ path, kind: 'D', mode: '000000', sha256: '' });
-      else if (entry.mode !== mode || blobHash(entry.data, hash) !== hash) {
-        changes.push({ path, kind: 'M', mode: entry.mode, sha256: sha256(entry.data) });
-      }
+      else changes.push({ path, kind: 'M', mode: entry.mode, sha256: sha256(entry.data) });
+      if (onChange) onChange(path, await raw(tree, objectEnv, ['cat-file', 'blob', hash]), entry ? entry.data : undefined);
     }
     const trackedPaths = new Set(tracked.map(({ path }) => canonical(path)));
     for (const path of listed) {
@@ -233,6 +240,7 @@ export async function readWorkspace(workspace: string, base: string): Promise<{ 
       const entry = await readEntry(join(root, path));
       if (!entry) throw new Error('VERSION_CHANGED');
       changes.push({ path, kind: 'A', mode: entry.mode, sha256: sha256(entry.data) });
+      onChange?.(path, undefined, entry.data);
     }
     if (changes.length === 0) return { version: commit, changes, ignored: hidden };
     changes.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));

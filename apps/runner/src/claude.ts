@@ -2,22 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { Cost, ErrorCode } from '@iaser/contract';
+import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
 import { SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
-const TOOLS = ['Bash', 'Edit', 'Read', 'Write'];
+/** 읽기 전용 단계의 자료는 지시문에 담으므로 도구를 하나도 주지 않는다. */
+const TOOLS = { write: ['Bash', 'Edit', 'Read', 'Write'], readonly: [] } as const satisfies Record<Mode, readonly string[]>;
 
 type Fields = Record<string, unknown>;
 
 /** 사용자·저장소 설정 대신 이 값만 쓴다. https://code.claude.com/docs/en/settings */
-const settings = ({ workspace, temp, gitDirs, tools }: Scope) => ({
+const settings = (mode: Mode, { workspace, temp, gitDirs, tools }: Scope) => ({
   permissions: {
-    allow: ['Bash', `Edit(/${workspace}/**)`],
-    // Read 거부는 명령의 격리에도 적용된다.
-    deny: [...gitDirs.flatMap((dir) => [`Edit(/${dir})`, `Edit(/${dir}/**)`]), ...SERVICE_DIRS.map((dir) => `Read(/${dir}/**)`)],
+    allow: mode === 'readonly' ? [] : ['Bash', `Edit(/${workspace}/**)`],
+    // Read 거부는 명령의 격리에도 적용된다. '*'는 MCP까지 모든 도구를 뺀다.
+    deny: [...(mode === 'readonly' ? ['*'] : []), ...gitDirs.flatMap((dir) => [`Edit(/${dir})`, `Edit(/${dir}/**)`]), ...SERVICE_DIRS.map((dir) => `Read(/${dir}/**)`)],
     blockReadsOutsideWorkingDirectories: true,
     blockWritesOutsideWorkingDirectories: true,
   },
@@ -38,33 +39,34 @@ const settings = ({ workspace, temp, gitDirs, tools }: Scope) => ({
   },
 });
 
-const args = (file: string, sessionId: string) => [
+const args = (mode: Mode, file: string, sessionId: string) => [
   '-p', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--no-chrome',
-  '--tools', TOOLS.join(','), '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
+  '--tools', TOOLS[mode].join(','), '--permission-mode', 'dontAsk', '--permission-prompts', 'none',
   '--session-id', sessionId, '--settings', file,
 ];
 
 /** 클라이언트가 시작하며 밝힌 도구와 인증. 요청과 다르면 바로 끝낸다. */
-const expected = (init: Fields, sessionId: string, { workspace }: Scope) =>
+const expected = (mode: Mode, init: Fields, sessionId: string, { workspace }: Scope) =>
   init.session_id === sessionId && init.cwd === workspace && init.permissionMode === 'dontAsk' && init.apiKeySource === 'none'
   && Array.isArray(init.mcp_servers) && init.mcp_servers.length === 0
-  && Array.isArray(init.tools) && [...init.tools as string[]].sort().join() === TOOLS.join();
+  && Array.isArray(init.tools) && [...init.tools as string[]].sort().join() === TOOLS[mode].join();
 
-async function drive({ client, scope, instruction, cancelled, record, ...run }: Drive) {
+async function drive({ mode, client, scope, instruction, cancelled, record, ...run }: Drive) {
   const sessionId = randomUUID();
   const { file: program } = await openClient(client.root, 'claude');
   // 인수에는 허용 경로가 드러나지 않게 파일로 준다. 실행 범위 밖에 두어 모델이 읽거나 고치지 못한다.
-  const folder = await mkdtemp('/tmp/iaser-settings-');
+  // 읽기 전용 단계에는 읽거나 고칠 도구가 없고, 바깥 격리가 임시 폴더 말고는 /tmp를 막는다.
+  const folder = await mkdtemp(mode === 'readonly' ? join(scope.temp, 'settings-') : '/tmp/iaser-settings-');
   const remove = () => rm(folder, { recursive: true, force: true }).catch(() => undefined);
   const file = join(folder, 'settings.json');
   try {
-    await writeFile(file, JSON.stringify(settings(scope)), { mode: 0o600 });
+    await writeFile(file, JSON.stringify(settings(mode, scope)), { mode: 0o600 });
     await record(sessionId);
   } catch (error) {
     await remove();
     throw error;
   }
-  const child = run.spawn(program, args(file, sessionId), scope.workspace, {
+  const child = run.spawn(program, args(mode, file, sessionId), scope.workspace, {
     CLAUDE_CODE_TMPDIR: scope.temp, TMPDIR: scope.temp, GIT_CONFIG_GLOBAL: '/dev/null',
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
@@ -85,7 +87,7 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
       return;
     }
     if (event.type === 'system' && event.subtype === 'init') {
-      ready = expected(event, sessionId, scope);
+      ready = expected(mode, event, sessionId, scope);
       if (!ready) refuse('ACCESS_DENIED');
     }
     if (event.type === 'system' && event.subtype === 'api_retry' && event.error === 'authentication_failed') code ??= 'AUTH_EXPIRED';

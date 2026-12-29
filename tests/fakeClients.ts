@@ -25,8 +25,9 @@ const file = (name) => join(home, name);
 appendFileSync(file('calls.jsonl'), JSON.stringify({ args, options, env: process.env }) + '\\n');
 const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
 const now = read();
-// turn.json이 이번 실행에서 할 일이다. sh는 모델 대신 작업 사본에서 돌리는 명령이다.
+// turn.json이 이번 실행에서 할 일이다. sh는 모델 대신 작업 폴더에서 돌리는 명령이고 text는 마지막 답이다.
 const plan = () => (existsSync(file('turn.json')) ? JSON.parse(readFileSync(file('turn.json'), 'utf8')) : {});
+const answer = () => plan().text ?? '모든 검사를 통과했습니다.';
 let workspace;
 const act = (cwd, done) => {
   const { sh, hang, die } = plan();
@@ -62,11 +63,12 @@ if (now && now.hang && /status|app-server/.test(args)) {
     if (method === 'account/rateLimits/read') console.log(JSON.stringify({ id, result: { ordinaryUsageAllowed: true, rateLimits: {}, ...plan().limits } }));
     if (method === 'thread/start') {
       const { cwd, approvalPolicy, config } = params;
+      const readonly = config.permissions.iaser.extends === ':read-only';
       const [temp] = Object.entries(config.permissions.iaser.filesystem).filter(([path, access]) => access === 'write' && path !== cwd).map(([path]) => path);
       workspace = cwd;
       console.log(JSON.stringify({ id, result: {
-        thread: { id: 'real-session' }, cwd, approvalPolicy, activePermissionProfile: { id: config.default_permissions },
-        sandbox: { type: 'workspaceWrite', writableRoots: [temp], networkAccess: false, excludeSlashTmp: true, excludeTmpdirEnvVar: true }, ...plan().thread,
+        thread: { id: 'real-session', environments: params.environments || [{ environmentId: 'local' }] }, cwd, approvalPolicy, activePermissionProfile: { id: config.default_permissions },
+        sandbox: readonly ? { type: 'readOnly', networkAccess: false } : { type: 'workspaceWrite', writableRoots: [temp], networkAccess: false, excludeSlashTmp: true, excludeTmpdirEnvVar: true }, ...plan().thread,
       } }));
     }
     const turn = (change) => console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { id: 't', status: 'completed', error: null, ...change } } }));
@@ -74,7 +76,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
       appendFileSync(file('sent.jsonl'), JSON.stringify(params.input[0].text) + '\\n');
       console.log(JSON.stringify({ id, result: { turn: { id: 't' } } }));
       act(workspace, (hang) => {
-        console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text: '모든 검사를 통과했습니다.' } } }));
+        console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text: answer() } } }));
         if (!hang) turn(plan().turn);
       });
     }
@@ -91,7 +93,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
   const value = (name) => process.argv[process.argv.indexOf(name) + 1];
   const say = (event) => console.log(JSON.stringify({ session_id: value('--session-id'), ...event }));
   appendFileSync(file('sent.jsonl'), JSON.stringify(readFileSync(0, 'utf8')) + '\\n');
-  say({ type: 'system', subtype: 'init', cwd: process.cwd(), permissionMode: value('--permission-mode'), apiKeySource: 'none', mcp_servers: [], tools: value('--tools').split(','), ...plan().init });
+  say({ type: 'system', subtype: 'init', cwd: process.cwd(), permissionMode: value('--permission-mode'), apiKeySource: 'none', mcp_servers: [], tools: value('--tools').split(',').filter(Boolean), ...plan().init });
   for (const event of plan().events || [{ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', isUsingOverage: false } }]) say(event);
   if (!plan().deaf) process.on('SIGINT', () => {
     say({ type: 'result', subtype: 'error_during_execution', is_error: true, terminal_reason: 'aborted_tools' });
@@ -100,7 +102,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
   else for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {});
   act(process.cwd(), (hang) => {
     if (hang) return void setInterval(() => {}, 1000);
-    const result = { type: 'result', subtype: 'success', is_error: false, terminal_reason: 'completed', result: '모든 검사를 통과했습니다.', ...plan().result };
+    const result = { type: 'result', subtype: 'success', is_error: false, terminal_reason: 'completed', result: answer(), ...plan().result };
     say(result);
     process.exitCode = result.is_error ? 1 : 0;
   });

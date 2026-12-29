@@ -45,14 +45,16 @@
 | 격리 확인 | `thread/start` 응답의 `activePermissionProfile`, `sandbox`, `approvalPolicy`가 요청과 다르면 지시를 보내지 않음 | 격리를 켜지 못하면 클라이언트가 끝남. `init`의 도구·MCP·권한 모드·인증이 요청과 다르면 바로 끝냄 |
 | 지시 전달 | `turn/start` | 표준 입력 |
 | 비용과 한도 | `account/read`의 `planType`과 호출 앞뒤의 `account/rateLimits/read`(`ordinaryUsageAllowed`) | 실행 중 `rate_limit_event`의 `isUsingOverage`. 호출 전에는 알 수 없음 |
-| `readonly` | 읽기 전용 실행 설정과 읽기 전용 파일 권한 | 편집·명령 도구를 뺀 허용 목록과 읽기 전용 파일 권한 |
+| `readonly` 공급자 설정 | `thread/start`의 `environments: []`(명령·패치·그림 도구에 실행 환경을 주지 않음), `features`의 `shell_tool`·`unified_exec`·`view_image`를 `false`, 권한 프로필은 `:read-only`를 잇고 `:root`, `:slash_tmp`, `:tmpdir`을 거부 | `--tools ""`(내장 도구 없음)와 `--settings`의 `permissions.deny: ["*"]`(MCP 포함). 나머지는 `write`와 같음 |
+| `readonly` OS 격리 | App Server 전체를 `sandbox-exec`로 가둠 | CLI 전체를 `sandbox-exec`로 가둠. 키체인 폴더와 `security`만 더 엶 |
+| `readonly` 확인 | `thread/start` 응답의 `sandbox`가 `readOnly`, `networkAccess: false`이고 `thread.environments`가 빈 배열이어야 보냄 | `init`의 도구 목록이 비어 있지 않으면 바로 끝냄 |
 | 취소 확인 | `turn/interrupt` 뒤 `turn/completed`의 `interrupted` | `SIGINT` 뒤 프로세스 종료와 마지막 출력 |
 
 - 두 공급자는 같은 요청·이벤트·결과·오류 코드를 쓴다. Mac은 실제 세션 ID와 무관하게 임의의 `sessionRef`를 만들고, 선택 계정·공급자·시도와 실제 세션의 대응을 로컬에만 저장한다. 서버에는 이 참조만 보낸다. 참조로 다른 계정이나 단계의 세션을 열 수 없다.
 - 로그인 주체는 첫 공식 로그인 뒤 사용자가 확인하면 Mac에 고정하고 바꾸지 않는다. 실행기는 호출 직전에 공식 클라이언트에 다시 물어 고정한 값과 대조한다. 다르거나, 확인할 수 없거나, 구독 로그인이 아니면 호출하지 않는다. 이메일은 대소문자까지 같아야 하고, 작업 공간(조직) ID를 알려 주지 않는 로그인은 고정하지 않는다. 고정할 때 없던 값이 나중에 생겨도 확인할 수 없는 것으로 본다. 등록부가 깨졌거나 계정 폴더가 링크로 바뀌었으면 서버에 `unconfirmed`로 보고한다. iaser는 자격 증명 파일과 공식 클라이언트의 키체인 항목을 읽지 않는다. (C01)
 - 공식 클라이언트에는 허용 목록의 환경 변수와 그 계정의 설정 경로만 넘긴다. API 키나 다른 계정의 설정 경로를 물려주지 않는다. Claude Code에는 `ANTHROPIC_CONFIG_DIR`도 빈 경로로 지정한다. 구독 로그인이 만료됐을 때 Mac에 있는 [Anthropic 프로필](https://platform.claude.com/docs/en/manage-claude/wif-reference)로 과금되는 것을 막기 위해서다. (C01)
 - 공식 클라이언트는 iaser 전용으로 따로 설치한 것만 쓴다(2026-12-29 사용자 결정). 사용자가 평소 쓰는 CLI(`PATH`)는 찾지도 바꾸지도 않는다. 격리를 확인한 버전, 내려받을 주소와 SHA-512는 `apps/runner/clients.json` 한 곳에 두고 CI도 같은 값과 같은 설치 코드를 쓴다. 로그인하거나 확인한 버전이 바뀐 뒤 처음 쓸 때 npm 저장소의 공식 배포본을 `~/.iaser/clients/<공급자>/<버전>`에 받는다. 해시가 맞고 다 푼 것만 그 이름으로 한 번에 옮기며, 설치 스크립트는 돌리지 않는다. 사용자가 부른 `login`과 `accounts`는 바로 받고 끝날 때까지 기다린다. 상주 실행기는 뒤에서 받으며 그동안 그 계정을 확인 실패로 두고 다른 계정을 처리한다. 공급자·버전마다 한 시간에 한 번만 시도하고, 받는 중에 죽었다가 다시 떠도 같다. 30초 동안 진행이 없으면 끊고, 여유 공간이 1GB보다 적으면 받지 않는다. 로그인, 주체 확인, 실행, 로그아웃이 모두 이 파일을 쓴다. 받지 못했거나, 해시가 다르거나, 전용 폴더가 링크이거나 다른 사용자가 바꿀 수 있거나, 실행 직전에 클라이언트가 밝힌 버전이 다르면 `NOT_SENT`로 거부하고 지난 버전이나 `PATH`의 것으로 대신하지 않는다. 자동 업데이트는 공식 설정(Codex `check_for_update_on_startup=false`, Claude Code `DISABLE_UPDATES=1`)으로 끈다. 명령은 이 폴더에 쓰지 못한다. 내려받는 양은 Codex 146MB, Claude Code 161MB이고 디스크는 약 395MB, 344MB를 쓴다. 지난 버전의 폴더는 지우지 않는다. 배포본은 Apple Silicon용만 적었다. (C02)
-- `write`의 옵션은 codex-cli 0.179.0과 Claude Code 2.1.358의 공식 문서([App Server](https://learn.chatgpt.com/docs/app-server), [headless](https://code.claude.com/docs/en/headless), [sandboxing](https://code.claude.com/docs/en/sandboxing), [settings](https://code.claude.com/docs/en/settings))와 실제 프로그램으로 확인했다. 임시 설정 폴더와 이 컴퓨터의 모의 API를 썼다. 실제 구독 계정의 응답과 키체인 접근 차단은 `미검증`이며 C04에서 확인한다. `readonly`는 C03에서 확정하며 그때까지 두 커넥터가 `ACCESS_DENIED`로 거부한다. 확인하지 못한 공급자·모드 조합은 자동 실행하지 않는다. (C02)
+- `write`의 옵션은 codex-cli 0.179.0과 Claude Code 2.1.358의 공식 문서([App Server](https://learn.chatgpt.com/docs/app-server), [headless](https://code.claude.com/docs/en/headless), [sandboxing](https://code.claude.com/docs/en/sandboxing), [settings](https://code.claude.com/docs/en/settings))와 실제 프로그램으로 확인했다. 임시 설정 폴더와 이 컴퓨터의 모의 API를 썼다. 실제 구독 계정의 응답과 키체인 접근 차단은 `미검증`이며 C04에서 확인한다. 확인하지 못한 공급자·모드 조합은 자동 실행하지 않는다. (C02)
 - 작업 사본의 `.git`과, 연결된 worktree면 본 저장소의 `.git`은 읽기만 허용한다. 커밋·병합·훅·설정 변경이 모두 막힌다. 홈, 계정 폴더(실행 중인 계정 자신의 것도), 키체인 파일은 읽지 못한다. 시스템 폴더 가운데 Homebrew 서비스의 자료가 든 `/opt/homebrew/var`와 `/usr/local/var`도 막는다. Homebrew의 `etc`는 막으면 Homebrew의 git이 설정을 읽지 못해 멈추므로 읽기를 허용한다. 거기 둔 서비스 설정에 비밀번호가 있으면 명령이 읽을 수 있다(남은 위험). 실행마다 전용 임시 폴더를 만들고 끝나면 지운다. 실행기의 검사 명령은 macOS의 `sandbox-exec`로 같은 범위에 가두고 다른 프로세스의 정보와 터미널 장치도 열지 않으며, 없으면 실행하지 않는다. (C02)
 - 실행기는 `runs/<시도 ID>` 폴더를 처음 만든 한 프로세스만 지시를 보낸다. 폴더가 있으면 다시 보내지 않고 `RESULT_UNKNOWN`으로 답한다. 끝난 뒤 자식 프로세스가 남아 있으면 완료나 취소로 판정하지 않는다. 확정된 실행 실패에 원인 코드가 없거나, 공급자가 정상 종료했지만 바꾼 것이 없으면 `PROVIDER_FAILED`다. 실행이 끝나면 남은 프로세스를 끝낸 뒤 완료·실패·취소와 상관없이 로그인을 다시 확인한다. `connected`가 아니거나 확인하지 못하면 비용을 `unknown`으로 두고, 공급자가 완료했더라도 실패로 끝낸다. 코드는 호출 전과 같이 로그아웃 `AUTH_EXPIRED`, 해제 `ACCESS_DENIED`, 나머지(다른 주체, 구독 아님, 확인 불가) `ACCOUNT_MISMATCH`다. 이미 실패했거나 중단을 확인한 취소의 판정은 바꾸지 않는다. 남은 프로세스를 확인하지 못했으면 남은 것으로 본다. 시작하기 전에 취소한 시도는 `NOT_SENT`로 거부하고 보내지 않는다. (C02)
 - Codex의 프로세스 인수에는 지시문, 경로, 세션 ID가 없다. Claude Code의 격리 설정은 실행 범위 밖의 소유자 전용 임시 파일로 넘겨 허용 경로가 인수에 나오지 않는다. 세션 ID는 `--session-id`로만 받으므로 실행 중에 같은 Mac의 프로세스 목록에 보인다(남은 위험). 서버로는 보내지 않는다. (C02)
@@ -62,7 +64,10 @@
 - 재현 명령과 필수 검사의 로그는 하나가 끝날 때마다 `checks/<시도 ID>.json`에 소유자 전용으로 적는다. 실행기가 도중에 죽어도 그때까지의 기록이 남는다. 비밀값이 섞일 수 있어 Mac 밖으로 보내지 않는다. 다시 켠 실행기가 이 기록으로 이어 가는 일은 R01에서 정한다. (C02)
 - **남은 위험** / codex-cli 0.179.0의 내장 격리에서는 명령이 같은 사용자의 다른 프로세스 인수와 환경 변수를 읽을 수 있고, 끄는 설정을 찾지 못했다. App Server 바깥에 `sandbox-exec`를 한 겹 더 씌우면 macOS가 안쪽 격리의 적용을 거부해(`sandbox_apply: Operation not permitted`) 모든 명령이 실패하므로 쓰지 않는다. 1차 버전에서는 받아들이고 연결 화면에서 안내한다(2026-12-29 사용자 결정). 명령의 네트워크는 막혀 있지만 읽은 값이 모델에 전달될 수 있다. Claude Code와 실행기의 검사 명령에서는 막힌다. (C02)
 - Claude Code의 추가 과금은 호출 전에 알 수 없다. 첫 응답에서 `isUsingOverage`가 참이면 바로 멈추고 `EXTRA_COST`로 끝낸다. 그 한 번의 호출은 이미 과금됐을 수 있다. 계정의 과금 설정 `included`는 사용자가 공급자 쪽에서 추가 사용을 꺼 두었음을 확인한 값이다. 기본값은 `unknown`이라 승인 없이는 실행되지 않는다. (C02)
-- `readonly`는 호출 전에 공급자 도구 제한과 읽기 전용 파일 권한을 모두 확인한다. 쓰기나 범위 밖 읽기를 차단할 수 없으면 호출하지 않는다. 전후 해시 대조는 변경을 탐지하는 추가 검사다.
+- `readonly`는 자료를 지시문에 담아 보내고 도구를 주지 않는다. 작업 사본과 `.git`은 공급자에게 열지 않으며 클라이언트는 빈 임시 폴더에서 돈다. 그래서 저장소의 설정, 훅, MCP, 스킬도 읽히지 않는다. 저장소의 지침 문서는 `write`처럼 실행기가 읽어 붙인다. 공급자의 설정과 OS 격리를 겹쳐 쓰고, OS 격리를 걸 수 없으면 호출하지 않는다. 전후 해시 대조는 변경을 탐지하는 추가 검사다. (C03)
+- `readonly`의 OS 격리는 쓰기를 임시 폴더, 자기 계정의 설정 폴더(`<폴더>.lock` 포함)와 Claude Code의 키체인 폴더에만 열고, 전용 클라이언트와 `security`(Claude Code만) 말고는 프로그램을 띄우지 못하게 한다. 홈, 다른 계정, 다른 실행, `/private/tmp`의 내용은 읽지 못하고 UDP와 유닉스 소켓은 DNS용 `mDNSResponder` 말고 모두 막는다. 임시 폴더에는 클라이언트의 임시 파일과 Claude Code의 설정 파일을 둔다. 명령을 돌리는 `write`에는 쓸 수 없다. macOS가 안쪽 격리의 적용을 거부하기 때문이다. (C03)
+- **남은 위험** / 클라이언트가 스스로 모델 API를 부르고 로그인을 갱신하므로 OS 격리는 TCP, DNS와 자기 계정의 설정 폴더 쓰기를 막지 못한다. 갱신한 로그인을 적지 못하면 그 계정의 로그인이 깨진다. 모델이 이것을 쓰지 못하는 것은 도구가 없어서다. Codex의 `apply_patch`는 끄는 설정이 없어 코드 모드의 목록에 남지만 실행 환경이 없어 거부된다. 이 격리 안에서 실제 구독 로그인과 키체인 갱신이 되는지는 `미검증`이며 C04에서 확인한다. (C03)
+- `readonly`의 옵션은 [App Server](https://learn.chatgpt.com/docs/app-server), [Codex 설정](https://learn.chatgpt.com/docs/config-file/config-reference), [CLI](https://code.claude.com/docs/en/cli-reference)의 공식 문서와 고정한 버전의 도움말, 스키마와 실제 프로그램으로 확인했다. `environments`는 App Server의 실험 기능이고 공식 문서가 아니라 codex-cli 0.179.0이 만든 스키마에만 설명이 있다. (C03)
 
 ## 2. 요청과 실행을 구분하는 키
 
@@ -226,6 +231,7 @@
 
 - 실행기는 호출 전에 `baseVersion`과 현재 사본을 대조한다. 해당 버전의 Mac 검사 기록으로 3.4절의 필수 검사 전체 통과를 확인한다. 기록이 없거나 버전이 다르면 호출하지 않는다.
 - 실행기는 Mac에서 허용된 변경분과 검사 기록 양쪽의 비밀값을 제거한다. 정제한 두 자료가 모두 검사에 통과한 `baseVersion`에서 나온 것인지 확인할 수 없거나 비밀값을 제거할 수 없으면 인계와 호출을 중단한다.
+- 변경분은 기준 커밋과 접수한 버전의 차이이며, 버전의 해시를 계산한 바로 그 바이트로 만든다. 비밀값은 앞뒤 전체 내용에서 먼저 지우고 합친 자료에서 한 번 더 지운다. `.env`나 개인 키처럼 형식만으로 다 지웠다고 볼 수 없는 파일이 바뀌었으면 `ACCESS_DENIED`로 멈춘다. 글이 아닌 파일은 내용을 보내지 않고 이름만 알리며 로컬 기록의 `omitted`에 남긴다. 자료가 512KiB를 넘으면 자르지 않고 `NOT_SENT`로 멈춘다. 검사 기록은 `baseVersion`에서 돌린 필수 검사의 명령, 종료 코드와 로그다. (C03)
 - `scope2`는 Mac에서 정제한 두 자료만 읽을 수 있게 한다. 이전 대화, 세션, 승인과 쓰기 권한은 넘기지 않는다. 서버에는 검토 의견 원문을 제외한 아래 요약만 보낸다.
 
 ```json
@@ -239,7 +245,13 @@
 }
 ```
 
-- 실행기는 호출 직전과 종료 후, 결과 제출 직전에 허용 범위의 파일 목록과 해시를 대조한다. 추가·삭제·변경이 있으면 `WRITE_DETECTED`로 실패 처리한다. 대조할 증거가 없으면 `unchanged=true`를 보낼 수 없다.
+- 실행기는 호출 직전과 종료 후, 결과 제출 직전에 허용 범위의 파일 목록과 해시를 대조한다. 추가·삭제·변경이 있으면 `WRITE_DETECTED`로 실패 처리한다. 대조할 증거가 없으면 `unchanged=true`를 보낼 수 없다. 버전에 들지 않는 항목(`node_modules` 등)이 바뀐 것도 `WRITE_DETECTED`이며 경로는 Mac의 기록에만 남긴다.
+- 검토 의견은 최종 응답 전체가 아래 형식의 JSON 객체일 때만 인정한다. 비었거나, 잘렸거나, 다른 글이나 필드가 섞였으면 `PROVIDER_FAILED`이고 요약을 만들지 않는다. `line`은 정할 수 없으면 `null`이다. 실행기가 확인한 사실(`facts`)과 모델의 의견(`opinion`)은 Mac의 `runs/<시도 ID>/review.json`에 나눠 적고, 서버로는 의견의 건수만 보낸다. (C03)
+
+```json
+{"summary": "검토 요약", "findings": [{"path": "src/a.ts", "line": 3, "blocking": false, "message": "문제와 권장 수정"}]}
+```
+
 - 서버는 공통 판정에 더해 `verified=true`, `version=checkedVersion=baseVersion`, `unchanged=true`를 확인한다. `findings`와 `blocking`은 0 이상의 정수이며 `blocking≤findings`이다.
 - `succeeded`는 검토를 마쳤다는 뜻이다. 차단 의견이 있으면 화면에 보완 필요를 표시하고, 수정은 새 `write` 단계로 다시 접수한다. 검토 의견으로 승인이나 병합 권한이 생기지 않는다.
 

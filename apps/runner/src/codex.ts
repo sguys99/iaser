@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { ChildProcess } from 'node:child_process';
-import type { Cost, ErrorCode } from '@iaser/contract';
+import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
 import { CODEX_OPTIONS, confirmLogin, readCodexAccount } from './accounts.ts';
 import { openClient } from './clients.ts';
@@ -68,12 +68,15 @@ function connect(child: ChildProcess, onEvent: (method: string, params: Fields) 
 }
 
 /** release는 전용 클라이언트의 폴더다. 격리 도우미가 자기 실행 파일을 다시 띄우므로 읽을 수 있어야 한다. */
-function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
+function config(mode: Mode, { workspace, temp, gitDirs, tools }: Scope, release: string) {
   const allow = (access: 'read' | 'write' | 'deny', paths: readonly string[]) => Object.fromEntries(paths.map((path) => [path, access]));
   return {
     default_permissions: 'iaser',
     permissions: {
-      iaser: {
+      iaser: mode === 'readonly' ? {
+        extends: ':read-only',
+        filesystem: { ':root': 'deny', ':minimal': 'read', ':slash_tmp': 'deny', ':tmpdir': 'deny', ...allow('read', [workspace]), ...allow('deny', SERVICE_DIRS) },
+      } : {
         extends: ':workspace',
         filesystem: {
           ':root': 'deny', ':minimal': 'read', ':slash_tmp': 'deny', ':tmpdir': 'deny',
@@ -94,22 +97,26 @@ function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
       apps: false, plugins: false, hooks: false, multi_agent: false, goals: false, shell_snapshot: false, image_generation: false,
       browser_use: false, browser_use_external: false, in_app_browser: false, computer_use: false, remote_plugin: false, tool_suggest: false,
       skill_mcp_dependency_install: false, workspace_dependencies: false, model_catalog_lookup: false, sleep_tool: false,
+      // apply_patch는 끄는 설정이 없어 목록에 남는다. 실행 환경을 주지 않아(environments) 불러도 거부된다.
+      ...(mode === 'readonly' && { shell_tool: false, unified_exec: false, view_image: false }),
     },
   };
 }
 
 /** App Server가 실제로 적용했다고 답한 격리. 요청과 다르면 지시를 보내지 않는다. */
-function isolated(started: Fields, { workspace, temp }: Scope): boolean {
+function isolated(mode: Mode, started: Fields, { workspace, temp }: Scope): boolean {
   const sandbox = (started.sandbox ?? {}) as Fields;
   const roots = sandbox.writableRoots;
+  const environments = (started.thread as Fields | undefined)?.environments;
   return started.cwd === workspace && started.approvalPolicy === 'never'
     && (started.activePermissionProfile as Fields | null)?.id === 'iaser'
-    && sandbox.type === 'workspaceWrite' && sandbox.networkAccess === false
-    && sandbox.excludeSlashTmp === true && sandbox.excludeTmpdirEnvVar === true
-    && Array.isArray(roots) && roots.every((path) => path === workspace || path === temp);
+    && sandbox.networkAccess === false
+    && (mode === 'readonly' ? sandbox.type === 'readOnly' && Array.isArray(environments) && environments.length === 0
+      : sandbox.type === 'workspaceWrite' && sandbox.excludeSlashTmp === true && sandbox.excludeTmpdirEnvVar === true
+        && Array.isArray(roots) && roots.every((path) => path === workspace || path === temp));
 }
 
-async function drive({ client, scope, instruction, cancelled, record, ...run }: Drive, root: string) {
+async function drive({ mode, client, scope, instruction, cancelled, record, ...run }: Drive, root: string) {
   let output = '';
   let finish!: (turn: Fields) => void;
   const completed = new Promise<Fields>((resolve) => { finish = resolve; });
@@ -142,9 +149,9 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
     if (limits.ordinaryUsageAllowed !== true) throw new Error('COST_UNKNOWN');
 
     const started = await server.call('thread/start', {
-      cwd: scope.workspace, approvalPolicy: 'never', config: config(scope, release),
+      cwd: scope.workspace, approvalPolicy: 'never', config: config(mode, scope, release), ...(mode === 'readonly' && { environments: [] }),
     });
-    if (!isolated(started, scope)) throw new Error('ACCESS_DENIED');
+    if (!isolated(mode, started, scope)) throw new Error('ACCESS_DENIED');
     const threadId = String((started.thread as Fields).id);
     await record(threadId);
 

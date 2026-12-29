@@ -28,7 +28,7 @@ export function installed(name: Provider): string | undefined {
 }
 
 /** 정해진 도구 호출을 차례로 돌려주고, 돌아온 도구 결과를 모은다. */
-export async function mockApi(calls: ToolCall[]) {
+export async function mockApi(calls: ToolCall[], answer = '모든 검사를 통과했습니다.') {
   const outputs: string[] = [];
   const requests: string[] = [];
   type Item = { type?: string; role?: string };
@@ -43,7 +43,7 @@ export async function mockApi(calls: ToolCall[]) {
       const input = JSON.parse(body) as { input?: Item[]; messages?: Item[]; model: string };
       const items = input.input ?? input.messages!;
       // 모델이 부른 명령은 빼고 새로 돌아온 것만 모은다. 클라이언트가 결과 뒤에 안내를 덧붙일 때가 있다.
-      if (requests.length > 1) outputs.push(items.slice(seen).filter(({ type, role }) => type !== 'function_call' && role !== 'assistant').map((item) => JSON.stringify(item)).join('\n'));
+      if (requests.length > 1) outputs.push(items.slice(seen).filter(({ type, role }) => type !== 'function_call' && type !== 'custom_tool_call' && role !== 'assistant').map((item) => JSON.stringify(item)).join('\n'));
       seen = items.length;
       const call = calls[requests.length - 1];
       const id = `call_${requests.length}`;
@@ -57,13 +57,13 @@ export async function mockApi(calls: ToolCall[]) {
         send('response.output_item.done', { output_index: 0, item: call
           ? call.input !== undefined ? { type: 'custom_tool_call', call_id: id, name: call.tool, input: call.input }
             : { type: 'function_call', call_id: id, name: call.tool, arguments: JSON.stringify(call.args) }
-          : { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: '모든 검사를 통과했습니다.' }] } });
+          : { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: answer }] } });
         send('response.completed', { response: { id, usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } });
       } else {
         send('message_start', { message: { id, type: 'message', role: 'assistant', model: input.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } });
         send('content_block_start', { index: 0, content_block: call ? { type: 'tool_use', id, name: call.tool, input: {} } : { type: 'text', text: '' } });
         send('content_block_delta', { index: 0, delta: call
-          ? { type: 'input_json_delta', partial_json: JSON.stringify(call.args) } : { type: 'text_delta', text: '모든 검사를 통과했습니다.' } });
+          ? { type: 'input_json_delta', partial_json: JSON.stringify(call.args) } : { type: 'text_delta', text: answer } });
         send('content_block_stop', { index: 0 });
         send('message_delta', { delta: { stop_reason: call ? 'tool_use' : 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } });
         send('message_stop', {});

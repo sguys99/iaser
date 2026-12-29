@@ -5,5 +5,6 @@ export * from './clients.ts';
 export * from './codex.ts';
 export * from './connector.ts';
 export * from './guide.ts';
+export * from './reviewStep.ts';
 export * from './version.ts';
 export * from './writeStep.ts';

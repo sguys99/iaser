@@ -3,6 +3,7 @@ import { access, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import type { Provider } from '@iaser/contract';
 import { clientPath } from './accounts.ts';
 
 const exec = promisify(execFile);
@@ -58,6 +59,14 @@ export async function openScope(root: string, workspace: string, tools: readonly
   return { workspace: folder!, temp, gitDirs, tools: readable, remove: () => remove(temp) };
 }
 
+/** 읽기 전용 단계의 범위. 자료는 지시문에 담아 보내므로 작업 사본도 `.git`도 열지 않고 빈 임시 폴더에서 돌린다. */
+export async function openReviewScope(root: string, tools: readonly string[] = []): Promise<Scope> {
+  const readable = await Promise.all(tools.map((path) => realpath(path)));
+  await checkOpen(root, readable);
+  const temp = await realpath(await mkdtemp('/tmp/iaser-'));
+  return { workspace: temp, temp, gitDirs: [], tools: readable, remove: () => remove(temp) };
+}
+
 const SANDBOX = '/usr/bin/sandbox-exec';
 
 /** 터미널 장치(/dev/tty*)는 넣지 않는다. 읽으면 사용자가 다른 창에 입력하는 글을 가로챈다. */
@@ -102,4 +111,32 @@ function profile({ workspace, temp, gitDirs, tools }: Scope): string {
 export async function sandboxPrefix(scope: Scope): Promise<string[]> {
   await access(SANDBOX);
   return [SANDBOX, '-p', profile(scope)];
+}
+
+/**
+ * 읽기 전용 단계에서 공급자 클라이언트 전체를 가두는 앞부분. 공급자의 도구 제한이 풀려도 쓰기와 명령 실행을 막는 두 번째 겹이다.
+ * 클라이언트가 모델 API와 로그인 갱신을 스스로 하므로 TCP와 DNS, 자기 계정 폴더 쓰기는 열어 둔다. 갱신한 로그인을 적지 못하면 그
+ * 계정의 로그인이 깨진다. 안쪽에서는 공급자의 격리를 다시 걸 수 없어 명령을 돌리는 쓰기 단계에는 쓸 수 없다.
+ */
+export async function clientPrefix(root: string, provider: Provider, home: string, { temp, tools }: Scope): Promise<string[]> {
+  await access(SANDBOX);
+  const [store, user, login] = [await realpath(root), await realpath(homedir()), await realpath(home)];
+  const list = (paths: readonly string[]) => paths.map((path) => `(subpath ${JSON.stringify(path)})`).join(' ');
+  const programs = [join(store, 'clients', provider), ...tools];
+  // 토큰을 갱신하는 동안 `<설정 폴더>.lock`을 만든다. Claude Code의 로그인은 키체인에 있고 security 명령으로 읽고 쓴다.
+  const writable = [temp, login, `${login}.lock`, ...(provider === 'claude' ? [join(user, 'Library/Keychains')] : [])];
+  const mds = provider === 'claude' ? '(regex #"^/private/var/folders/[^/]+/[^/]+/C/mds(/|$)")' : '';
+  return [SANDBOX, '-p', `(version 1)
+(allow default)
+(deny file-write*)
+(allow file-write* ${list(writable)} ${mds} (literal "/dev/null") (literal "/dev/dtracehelper"))
+(deny file-read-data file-read-xattr ${list(['/Users', '/Volumes', '/private/tmp', '/private/var/folders', user, store])})
+(allow file-read-data file-read-xattr ${list([...writable, ...programs])} ${mds}${provider === 'claude' ? ` (literal ${JSON.stringify(join(user, 'Library/Preferences/com.apple.security.plist'))})` : ''})
+(deny process-exec*)
+(allow process-exec* ${list(programs)}${provider === 'claude' ? ' (literal "/usr/bin/security")' : ''})
+(deny process-info*)
+(allow process-info* (target same-sandbox))
+(deny appleevent-send)
+(deny network*)
+(allow network-outbound (remote tcp "*:*") (literal "/private/var/run/mDNSResponder"))`];
 }

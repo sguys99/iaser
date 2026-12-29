@@ -31,7 +31,8 @@ export interface WriteOutcome {
   logs: CheckRun[];
 }
 
-const toCode = (error: unknown): ErrorCode => {
+/** 규격의 오류 코드가 아니면 그대로 던진다. */
+export const toCode = (error: unknown): ErrorCode => {
   const message = error instanceof Error ? error.message : '';
   const code = ERROR_CODES.find((known) => known === message);
   if (!code) throw error;

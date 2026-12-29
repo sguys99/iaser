@@ -322,6 +322,15 @@ const evidence = object({
 export type Evidence = Infer<typeof evidence>;
 export const isEvidence: Guard<Evidence> = evidence;
 
+const filled = (v: unknown): v is string => text(v) && v.trim() !== '';
+const review = object({
+  summary: filled,
+  findings: list(object({ path: filled, line: either(ordinal, (v: unknown): v is null => v === null), blocking: bool, message: filled })),
+});
+/** 3.5절의 검토 의견. 모델의 말이며 실행기가 확인한 사실이 아니다. Mac에만 두고 서버로는 건수만 보낸다. */
+export type Review = Infer<typeof review>;
+export const isReview: Guard<Review> = review;
+
 export type Clock = () => Date;
 
 /** 기한, 선점, 승인은 시각에 도달한 순간 만료된다. */
