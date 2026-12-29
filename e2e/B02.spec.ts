@@ -75,7 +75,7 @@ test('처음 연결: 로그인, 인증 앱 등록, 예비 앱 권유, Mac 등록
   // 승인만으로는 끝나지 않는다. Mac이 등록을 마쳐 서버 목록에 나타나야 다음으로 간다.
   await expect(title(page, '이제 Mac에서 로그인하세요')).toBeFocused();
   await expect(wall(page)).toHaveAccessibleName('이 브라우저: 연결됨, iaser 서버: 코드 승인, 작업용 Mac: Mac에서 로그인하세요');
-  await expect(page.getByRole('list', { name: 'Mac 등록에 남은 일' }).locator('[aria-current="step"]')).toContainText('Mac에서 비밀번호와 인증 앱 코드 입력');
+  await expect(page.getByRole('list', { name: 'Mac 등록에 남은 일' }).locator('[aria-current="step"]')).toContainText('터미널에서 iaser 계정으로 로그인');
   await expect(page.getByText(/^9분\d+초$/)).toBeVisible();
   server.addDevice('mac', '작업용 Mac');
 
