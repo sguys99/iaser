@@ -126,12 +126,12 @@ export function MacSetup({ devices: initial, go }: { devices: Device[]; go: Go }
     <Frame places={places}>
       <div className="stack c-say">
         <h1 className="t-display" ref={focusOnMount} tabIndex={-1}>이제 Mac에서 로그인하세요</h1>
-        <p className="lead">Mac에서 같은 iaser 계정의 비밀번호와 인증 앱 코드를 한 번 입력하면 등록이 끝납니다. 그때 이 화면이 저절로 바뀝니다.</p>
+        <p className="lead">등록 코드가 나온 터미널에 iaser 이메일, 비밀번호, 인증 앱의 6자리 숫자를 차례로 입력하세요. 등록이 끝나면 이 화면이 저절로 바뀝니다.</p>
       </div>
       <div className="stack c-act">
         <ol className="checks" aria-label="Mac 등록에 남은 일">
           <li data-s="done"><Mark as="done" /><span>코드 {shown} 승인</span></li>
-          <li aria-current="step"><Mark as="run" /><span>Mac에서 비밀번호와 인증 앱 코드 입력</span></li>
+          <li aria-current="step"><Mark as="run" /><span>터미널에서 iaser 계정으로 로그인</span></li>
           <li><Mark as="wait" /><span>{label} 등록</span></li>
         </ol>
         {/* 남은 시간은 이 기기의 시계로 센다. 시계가 틀릴 수 있어 지났다고 단정하지 않고 목록도 계속 확인한다. */}

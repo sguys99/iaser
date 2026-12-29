@@ -1,5 +1,6 @@
 import { spawn, type execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { chmod, mkdir, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -341,6 +342,23 @@ describe('서버와 맞추기', () => {
     await expect(again('n')).rejects.toThrow('SERVER_FAILED');
     expect(asked).toHaveLength(3);
   });
+
+  test('터미널에 띄운 질문이 입력을 기다리는 동안 지워지지 않는다', async () => {
+    await mkdir(join(fake.root, 'home/.iaser/accounts', randomUUID()), { recursive: true, mode: 0o700 });
+    // 기존 계정이 있으면 서버에 묻기 전에 확인을 받는다. Enter로 거절하므로 네트워크를 쓰지 않는다.
+    const child = spawn('python3', ['-I', '-c', 'import pty, sys; pty.spawn(sys.argv[1:])', process.execPath, join(import.meta.dirname, '../apps/runner/src/main.ts'), 'register', 'https://127.0.0.1:9', 'sb_publishable_x'],
+      { env: { ...process.env, HOME: join(fake.root, 'home') }, stdio: ['pipe', 'pipe', 'inherit'] });
+    onTestFinished(() => { child.kill('SIGKILL'); });
+    let shown = '';
+    let answered = false;
+    child.stdout.on('data', (chunk: Buffer) => {
+      shown += chunk.toString();
+      if (!answered && shown.includes('[y/N]')) answered = child.stdin.write('\n');
+    });
+    await once(child, 'close');
+    // 화면을 지우는 제어 문자 뒤에 남은 글만 사용자에게 보인다.
+    expect(shown.split('\x1b[0J').at(-1)).toContain('계속할까요? [y/N]');
+  }, 20_000);
 
   describe('살아 있는 등록에서 register를 다시 부르면', () => {
     const prompt = { ask: async () => { throw new Error('ASKED'); }, askSecret: async () => '', say: () => undefined };

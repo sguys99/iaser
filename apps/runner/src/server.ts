@@ -167,15 +167,16 @@ export async function register(
   if (!response.ok) throw new Error(response.status === 429 ? 'TOO_MANY_ATTEMPTS' : 'SERVER_FAILED');
   const pairing = (await response.json()) as { request_id: string; code: string; secret: string; expires_at: string };
   say(`등록 코드  ${pairing.code}  (10분 동안 유효)`);
-  say('등록된 브라우저에서 이 코드를 승인한 뒤, 같은 iaser 계정으로 로그인하세요.');
+  say('1. 브라우저의 ‘Mac 등록’ 화면에 이 등록 코드를 넣고 승인하세요.');
+  say('2. 승인한 뒤 여기에서 같은 iaser 계정으로 로그인하세요. Codex나 Claude 계정이 아닙니다.');
 
   await store.clear();
   const client = await connect({ url, key }, store, false);
   try {
-    const signedIn = await client.auth.signInWithPassword({ email: await ask('이메일: '), password: await askSecret('비밀번호: ') });
+    const signedIn = await client.auth.signInWithPassword({ email: await ask('iaser 이메일: '), password: await askSecret('iaser 비밀번호(입력해도 보이지 않음): ') });
     if (signedIn.error) throw new Error(isAuthRetryableFetchError(signedIn.error) ? 'OFFLINE' : 'LOGIN_FAILED');
     const { data: factors } = await client.auth.mfa.listFactors();
-    const code = await askSecret('인증 앱 코드: ');
+    const code = await askSecret('휴대폰 인증 앱의 6자리 숫자(등록 코드 아님, 보이지 않음): ');
     let verified = false;
     // 인증 앱이 여럿이면 어느 앱의 코드인지 모르므로 차례로 확인한다.
     for (const { id } of factors?.totp ?? []) {

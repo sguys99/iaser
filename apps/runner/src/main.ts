@@ -46,7 +46,8 @@ const ERRORS: Record<string, string> = {
 /** 비밀번호와 코드는 화면에 되비치지 않는다. */
 async function ask(question: string, hidden = false): Promise<string> {
   if (!process.stdin.isTTY) throw new Error('USAGE');
-  process.stdout.write(question);
+  // readline은 자기가 아는 질문만 다시 그린다. 따로 쓴 질문은 지워진다.
+  if (hidden) process.stdout.write(question);
   const output = new Writable({
     write(chunk, _encoding, done) {
       if (!hidden) process.stdout.write(chunk as Buffer);
@@ -56,7 +57,7 @@ async function ask(question: string, hidden = false): Promise<string> {
   const line = createInterface({ input: process.stdin, output, terminal: true });
   line.on('SIGINT', () => process.exit(130));
   try {
-    return (await line.question('')).trim();
+    return (await line.question(hidden ? '' : question)).trim();
   } finally {
     line.close();
     if (hidden) process.stdout.write('\n');
