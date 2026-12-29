@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { findSecrets, isReview, removeSecrets, type ErrorCode, type RequestOf, type Review } from '@iaser/contract';
+import { isReview, removeSecrets, replaceSecrets, SECRET_MARK, type ErrorCode, type RequestOf, type Review } from '@iaser/contract';
 import { clientPath, writeJson } from './accounts.ts';
 import type { CheckRun } from './checks.ts';
 import type { Connector, ConnectorResult } from './connector.ts';
@@ -50,17 +50,47 @@ export interface ReviewOutcome {
 export const MATERIALS_LIMIT_BYTES = 512 * 1024;
 /** 형식만으로는 비밀값을 모두 지웠다고 볼 수 없는 파일. */
 const SECRET_FILE = /(^|\/)(\.env(?!\.(example|sample|template)$)([^a-z/][^/]*)?|\.envrc|\.netrc|\.pgpass|\.pypirc|\.git-credentials|\.aws\/credentials|id_(rsa|dsa|ecdsa|ed25519)(_sk)?|[^/]*\.(env|pem|key|p8|p12|pfx|jks|keystore|ppk))$/i;
+/** 따옴표 없는 값과 뒤에 붙은 닫는 기호. 낱말을 기호 하나로 이은 것뿐이라 부르거나 대입하거나 주석을 여닫지 못한다. */
+const PLAIN = /^(\w+(?:(?:\?\.|[.@%+/-])\w+|\[\w+\])*!?)([;,)\]}]*)$/;
+/** 문자열 안의 값. 문자열 안에서도 실행되는 `$(…)`, `{…}`와 백틱, 닫힌 문자열에 이은 연산자로 시작하는 것은 뺀다. */
+const QUOTED = /^\w[\w.~!@#%^*?+/:-]*=*$/;
+/** `사용자:비밀번호@`. `${이름}`은 값을 넣는 자리다. */
+const USER = /^(?:[\w.%+~!*^-]|\$?\{[\w.]+\})*:(?:[\w.%+~!*^-]|\$?\{[\w.]+\})+@$/;
+
 /**
- * 지운 글 가운데 실행되는 코드가 섞일 수 있는 것. 개인 키의 앞뒤 표시나 `password=` 뒤에 코드를 붙이면 검토할 내용이 함께 지워진다.
- * `process.argv[2]`처럼 부르거나 대입하지 않는 식은 괜찮다.
+ * 비밀값을 지운 글. 값으로 확실히 볼 수 있는 모양만 지우고 닫는 기호와 URL의 다음 항목은 남긴다. 그 밖의 모양은 통째로 지우고 원문을
+ * odd에 담는다. `password=` 뒤에 붙인 코드나 개인 키의 표시로 감싼 코드가 가려졌을 수 있다.
  */
-const hiding = (text: string) => findSecrets(text).filter((secret) => !/^[\w.~:@%+/#!^*$?,[\]{}-]+=*[;,)\]}]*$/.test(secret));
+export function redact(text: string): { text: string; odd: string[] } {
+  const odd: string[] = [];
+  const replace = (value: string, before: string, after: string): string => {
+    if (before.endsWith('://') && USER.test(value)) return `${SECRET_MARK}@`;
+    const quote = /["']$/.exec(before)?.[0];
+    // 앞에 같은 따옴표가 홀수 개면 여는 따옴표가 아니라 앞 문자열을 닫는 것이다. 줄이 잘렸으면 셀 수 없다.
+    if (quote && before.length < 1000 && after.startsWith(quote) && before.split(quote).length % 2 === 0 && QUOTED.test(value)) return SECRET_MARK;
+    const calls = /^\s*[(`]/.test(after);
+    const [first, ...others] = value.split('&');
+    if (others.length > 0 && !calls && /[?&][\w.%[\]-]*=$/.test(before) && PLAIN.test(first!)) {
+      const rest = others.map((item) => redact(item));
+      odd.push(...rest.flatMap((item) => item.odd));
+      return [SECRET_MARK, ...rest.map((item) => item.text)].join('&');
+    }
+    const [, , closing] = PLAIN.exec(value) ?? [];
+    // `이름 (…)`과 이름`…`은 가려진 이름을 부른다. 셸의 `password= 이름`과 다음 줄의 이름은 명령이다.
+    const called = calls && /^[)\]]*$/.test(closing ?? '');
+    const command = /\S=\s+$/.test(before) || (/\n\s*$/.test(before) && !/\s=\s*$/.test(before));
+    if (closing !== undefined && !called && !command) return SECRET_MARK + closing;
+    odd.push(value);
+    return SECRET_MARK;
+  };
+  return { text: replaceSecrets(text, replace), odd };
+}
 
 type Contents = Map<string, { before?: Committed; after?: Buffer }>;
 
 /** 내용 없이 이름만 알려도 되는 형식과 그 첫머리(16진수). 화면에 쓰는 이미지와 글꼴뿐이다. */
 const BINARY: [RegExp, RegExp][] = [
-  [/\.png$/i, /^89504e470d0a1a0a/], [/\.jpe?g$/i, /^ffd8ff/], [/\.gif$/i, /^474946383[79]61/], [/\.webp$/i, /^52494646.{8}57454250/],
+  [/\.png$/i, /^89504e470d0a1a0a/], [/\.jpe?g$/i, /^ffd8ff/], [/\.gif$/i, /^474946383[79]61/], [/\.avif$/i, /^.{8}6674797061766966/], [/\.webp$/i, /^52494646.{8}57454250/],
   [/\.ico$/i, /^00000100/], [/\.icns$/i, /^69636e73/], [/\.woff$/i, /^774f4646/], [/\.woff2$/i, /^774f4632/], [/\.ttf$/i, /^00010000/], [/\.otf$/i, /^4f54544f/],
 ];
 const isBinary = (path: string, data: Buffer) => BINARY.some(([name, head]) => name.test(path) && head.test(data.toString('hex', 0, 16)));
@@ -95,14 +125,14 @@ async function diff(changes: Change[], contents: Contents): Promise<{ text: stri
         omitted.push(path);
         continue;
       }
-      const [was, now] = sides.map((side) => JSON.stringify(hiding(side?.text ?? '')));
-      if (was !== now) throw new Error('ACCESS_DENIED');
+      const [was, now] = sides.map((side) => redact(side?.text ?? ''));
+      if (JSON.stringify(was!.odd) !== JSON.stringify(now!.odd)) throw new Error('ACCESS_DENIED');
       // 비밀값의 가운데만 바뀌면 차이에서는 형식을 알아볼 수 없으므로 전체 내용에서 먼저 지운다.
-      for (const [j, side] of sides.entries()) if (side) await writeFile(join(temp, 'ab'[j]!, String(i + 1)), removeSecrets(side.text!), { mode: 0o600 });
+      for (const [side, data, clean] of [['a', before, was!], ['b', after, now!]] as const) if (data) await writeFile(join(temp, side, String(i + 1)), clean.text, { mode: 0o600 });
     }
-    const args = ['diff', '--no-index', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--unified=10', 'a', 'b'];
+    const args = ['diff', '--no-index', '--no-ext-diff', '--no-textconv', '--text', '--no-color', '--no-renames', '--unified=10', 'a', 'b'];
     const { stdout } = await promisify(execFile)('git', args, {
-      cwd: temp, maxBuffer: Infinity, env: { PATH: clientPath(process.env.PATH), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: temp },
+      cwd: temp, maxBuffer: Infinity, env: { PATH: clientPath(process.env.PATH), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_CEILING_DIRECTORIES: dirname(temp) },
     }).catch((error: { code?: number; stdout: string }) => {
       // 1은 차이가 있다는 뜻이다.
       if (error.code === 1) return error;
@@ -121,19 +151,18 @@ async function materials(version: string, changes: Change[], contents: Contents,
     const { before } = contents.get(path)!;
     return line({ path, kind, mode, ...(kind === 'M' && before!.mode !== mode && { oldMode: before!.mode }), ...(omitted.includes(path) && { omitted: true }) });
   };
-  const changed = [
+  const changed = redact([
     `# 변경 목록 (버전 ${version})`, ...changes.map((change, i) => `${i + 1}. ${item(change)}`),
     '', '# 개발 단계에서 바뀐 무시된 항목 (버전에 들지 않음)', ...ignored.map((path, i) => `${i + 1}. ${line({ path })}`),
     '', '# 변경 내용 (파일 이름은 위 목록의 번호)', text,
-  ].join('\n');
+  ].join('\n'));
   // 파일마다 이미 지웠다. 여기서 걸리는 것은 파일 이름이나 차이의 줄이 비밀값의 형식을 흉내 낸 것이다.
-  if (hiding(changed).length > 0) throw new Error('ACCESS_DENIED');
+  if (changed.odd.length > 0) throw new Error('ACCESS_DENIED');
   const body = [
-    removeSecrets(changed), `# 실행기가 직접 돌린 검사 (버전 ${version})`,
+    changed.text, `# 실행기가 직접 돌린 검사 (버전 ${version})`,
     // 로그가 자료의 다른 항목을 흉내 내거나 뒤의 검사를 지우지 못하게 따로 지우고 줄마다 표시를 붙인다.
     ...checks.map(({ command, exitCode, output }, i) => `${i + 1}. ${removeSecrets(JSON.stringify({ command, exitCode }))}\n${removeSecrets(output).replace(/(?<!\r(?=\n))^/gm, '| ')}`),
   ].join('\n');
-  if (removeSecrets(body) !== body) throw new Error('ACCESS_DENIED');
   if (Buffer.byteLength(body) > MATERIALS_LIMIT_BYTES) throw new Error('NOT_SENT');
   return { body, omitted };
 }
@@ -199,7 +228,9 @@ export async function runReviewStep(root: string, connector: Connector, step: Re
     const { body, omitted } = await materials(baseVersion, before.changes, contents, saved.ignored, ran);
 
     // 개발 단계가 고친 지침이 검토를 조종하지 못하게 기준 커밋의 문서를 붙인다. 고친 내용은 변경분으로 보인다.
-    const prompt = await withGuide(before.committed, connector.provider, ask(instruction, body));
+    const prompt = await withGuide(before.committed, connector.provider, ask(removeSecrets(instruction), body));
+    // 보내는 글 전부를 마지막으로 본다.
+    if (removeSecrets(prompt) !== prompt) throw new Error('ACCESS_DENIED');
     result = await connector.start({ ...run, workspace, mode: 'readonly', instruction: prompt });
     if (result.stop.reason === 'cancelled') return { code: 'CANCELLED', result };
     if (result.stop.reason === 'failed') return { code: result.stop.code ?? 'PROVIDER_FAILED', result };

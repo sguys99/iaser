@@ -155,6 +155,7 @@ export async function clientPrefix(root: string, provider: Provider, home: strin
 (deny signal)
 (allow signal (target same-sandbox))
 (deny appleevent-send)
+(deny lsopen)
 (deny network*)
 (allow network-outbound (remote tcp "*:*") (literal "/private/var/run/mDNSResponder"))`];
 }

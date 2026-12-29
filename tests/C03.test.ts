@@ -3,16 +3,17 @@ import { createSocket } from 'node:dgram';
 import { once } from 'node:events';
 import { access, chmod, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { parseRequest, PROVIDERS, type Provider } from '@iaser/contract';
+import { parseRequest, PROVIDERS, removeSecrets, type Provider } from '@iaser/contract';
 import {
   claudeConnector, codexConnector, loginAccount, MATERIALS_LIMIT_BYTES, parseReview, readWorkspace, runReviewStep, runWriteStep, saveAccount, type Connector, type ReviewStep,
 } from '@iaser/runner';
 import { copyExample, EXAMPLE_CHECKS } from '@iaser/testkit';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { redact } from '../apps/runner/src/reviewStep.ts';
 import { openReviewScope } from '../apps/runner/src/scope.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
 import { installed, mockApi, useReal, type ToolCall } from './realClients.ts';
@@ -133,6 +134,57 @@ test('검토 의견은 답 전체가 형식에 맞을 때만 인정한다', () =
     // 자료에 없는 파일과, 앞의 의견을 숨기는 겹친 키.
     wrong({ path: 'src/없음.ts' }), wrong({ path: `../${finding.path}` }), text.replace(/}$/, ',"findings":[]}'), text.replace(/}$/, ',"find\\u0069ngs" : []}'), text.replace('"blocking":true', '"blocking":true,"blocking":false'),
   ]) expect(parseReview(bad, paths), bad).toBeUndefined();
+});
+
+const X = '[비밀값 제거]';
+const jwt = `eyJ${'a1'.repeat(8)}.eyJ${'b2'.repeat(8)}.c--d_`;
+test.each([
+  // 값만 지우고 구조는 남긴다.
+  ['JS 문자열', "const password = 'Test1234!';", `const password = '${X}';`],
+  ['JS 식', 'const password = process.argv[2];', `const password = ${X};`],
+  ['JS 다음 줄의 식', 'const password =\n  process.env.PASSWORD1;', `const password =\n  ${X};`],
+  ['JS 객체', '{ password: body?.password1, isAdmin: true }', `{ password: ${X}, isAdmin: true }`],
+  ['JS 닫는 기호', 'login({password:user.password1});', `login({password:${X}});`],
+  ['Python', 'connect(password=settings.DB_PASS1)', `connect(password=${X})`],
+  ['Python 문자열', 'password = "Test#1234"  # 주석', `password = "${X}"  # 주석`],
+  ['YAML', 'password: Test1234!\nuser: kim', `password: ${X}\nuser: kim`],
+  ['셸', 'export PASSWORD=abc12345; run', `export PASSWORD=${X}; run`],
+  ['JSON', '{"password":"Test%1234=","isAdmin":true}', `{"password":"${X}","isAdmin":true}`],
+  ['SQL', "alter role a password='Test1234' login;", `alter role a password='${X}' login;`],
+  ['토큰', `const a = '${jwt}';`, `const a = '${X}';`],
+  ['인증 머리글', `'Bearer ${'a1'.repeat(12)}'`, `'Bearer ${X}'`],
+  ['URL', 'postgres://user:pass1234@localhost', `postgres://${X}@localhost`],
+  ['URL의 변수', '`postgres://${DB.USER}:${DB_PASS}@${HOST}`', `\`postgres://${X}@\${HOST}\``],
+  ['URL 질의', `/x?token=${'a1'.repeat(8)}&email=a@example.com`, `/x?token=${X}&email=a@example.com`],
+  ['URL 질의의 다음 비밀값', `/x?access_token=${'a1'.repeat(8)}&secret=${'b2'.repeat(8)}&password=Test1234&next=1`, `/x?access_token=${X}&secret=${X}&password=${X}&next=1`],
+])('검토 자료에서 %s의 값만 지운다', (_, text, clean) => {
+  expect(redact(text)).toEqual({ text: clean, odd: [] });
+  // 원래 규칙이 지우는 것은 하나도 남지 않는다.
+  expect(removeSecrets(clean)).toBe(clean);
+});
+
+test.each([
+  ['JS 객체의 다음 필드', 'create({password:body.password1,isAdmin:true})'], ['JS 감소', 'password=balance12--'], ['JS 증가', 'password=balance12++;'], ['JS 주석', 'password=a12345678// && check()'],
+  ['JS 주석 열기', 'password=a12345678/* && check() */'], ['JS 주석 닫기', '/* password=a12345678*/evil'], ['JS 논리', 'password=a1||evil(process.env);'], ['JS 대입', 'password=a1,b.isAdmin=c9'], ['JS 비교', 'if(password==user.pass1234)'],
+  ['JS 화살표', 'password=>login1234'], ['JS 앞 부정', 'password=!isAdmin1234'], ['JS 띄운 호출', 'password = runEvil1234 (process.env)'], ['JS 줄을 바꾼 호출', 'password = (runEvil1234)\n(process.env)'.replace('(runEvil1234)', 'runEvil1234')],
+  ['JS 태그', 'password = runEvil1234`rm`'], ['JS 닫는 따옴표 뒤', "log('password='+a.b1234,c.d=1+'')"], ['JS 닫는 따옴표 뒤의 호출', "log('password='+evil(a1234567)+'')"], ['JS 레이블', 'password:\nevil1234 = true'],
+  ['Python 주석', 'password=a1234567#'], ['Python f문자열', 'password = f"a1{evil()}"'.replace('f"', '"')], ['Python 조건', "log('password='or-a[b1234]+'')"],
+  ['YAML 별칭', 'password: *admin1234'], ['YAML 태그', 'password: !run1234'], ['YAML 묶음', '{password: a1234567,admin: true}'],
+  ['셸 이어 쓰기', 'PASSWORD=a1234567;reboot'], ['셸 뒤에서', 'PASSWORD=a1234567&reboot'], ['셸 파이프', 'PASSWORD=a1234567|sh'], ['셸 보내기', 'PASSWORD=a1234567>/etc/x'], ['셸 치환', 'PASSWORD="a1234567$(reboot)"'],
+  ['셸 변수 뒤의 명령', 'PASSWORD= deploy1234'], ['셸 다음 줄의 명령', 'PASSWORD=\ndeploy1234'], ['셸 줄 잇기', 'PASSWORD=a1234567\\\nreboot'],
+  ['JSON의 다음 필드', '{password:"a1234567",x:1}'.replace('"a1234567"', 'a1234567')], ['SQL 주석', 'where password=a1234567--'], ['SQL 주석 뒤', 'where password=a1234567--evil'], ['SQL 닫는 따옴표 뒤의 주석', "where x='password='or-a1234567--''"], ['닫지 않은 따옴표', 'PASSWORD="a1234567-- x"'], ['JS 다른 따옴표 뒤의 식', `"'"+'password='+a1234567.b-c+''`], ['SQL 닫는 따옴표 뒤', "where x='password='or-admin1=1--'"], ['SQL 다음 문장', 'where password=a1234567;drop'],
+  ['URL의 명령', 'a://b:c;reboot@d'], ['URL의 치환', '"a://b:$(reboot)@d"'], ['질의가 아닌 &', `token=${'a1'.repeat(8)}&evil`], ['질의 값의 코드', `x?token=${'a1'.repeat(8)}--&y=1`], ['질의 뒤의 코드', `x?token=${'a1'.repeat(8)}&secret=${'b2'.repeat(8)}--`],
+  ['질의 뒤의 호출', `x?token=${'a1'.repeat(8)}&secret=${'b2'.repeat(8)} (x)`], ['긴 줄의 닫는 따옴표 뒤', `'${' '.repeat(2000)}password='or-a1234567--''`], ['긴 공백 뒤의 명령', `PASSWORD=${' '.repeat(2000)}deploy1234`], ['긴 공백 뒤의 호출', `password = runEvil1234${' '.repeat(200)}(x)`], ['개인 키', key('a\n')],
+])('비밀값 자리에 붙은 코드를 알린다: %s', (_, text) => {
+  expect(redact(text).odd).not.toEqual([]);
+  expect(removeSecrets(redact(text).text), '알릴 때도 원문은 남기지 않는다').toBe(redact(text).text);
+});
+
+test.each(['{"password":"Test1234"}, ', '{ "password": "Test1234" }, ', `?token=${'a1'.repeat(8)}&`])('한 줄이 길어도 바로 지운다: %s', (unit) => {
+  const text = unit.repeat(20_000);
+  const started = Date.now();
+  expect(redact(text)).toEqual({ text: text.replace(/Test1234|(a1){8}/g, X), odd: [] });
+  expect(Date.now() - started).toBeLessThan(3_000);
 });
 
 test.runIf(!mac)('macOS가 아니면 클라이언트를 가둘 수 없어 보내지 않는다', async () => {
@@ -301,7 +353,7 @@ describe.skipIf(!mac)('읽기 전용 단계 (macOS에서만)', () => {
     const put = (name: string, data: Buffer | string) => writeFile(join(workspace, name), data);
     const head = (text: string) => Buffer.from(`${text}\0\xff`, 'latin1');
     const heads = {
-      'a.png': PNG, 'b.JPG': head('\xff\xd8\xff\xe0'), 'c.gif': head('GIF89a'), 'd.webp': head('RIFF1234WEBP'), 'e.ico': head('\0\0\x01\0'), 'f.icns': head('icns'),
+      '0.avif': head('\0\0\0\x20ftypavif'), 'a.png': PNG, 'b.JPG': head('\xff\xd8\xff\xe0'), 'c.gif': head('GIF89a'), 'd.webp': head('RIFF1234WEBP'), 'e.ico': head('\0\0\x01\0'), 'f.icns': head('icns'),
       'g.woff': head('wOFF'), 'h.woff2': head('wOF2'), 'i.ttf': head('\0\x01\0\0'), 'j.otf': head('OTTO'),
     };
     for (const name of ['지울.png', '바꿀.png', '그대로.bin', '실행.png']) await put(name, PNG);
@@ -369,6 +421,47 @@ describe.skipIf(!mac)('읽기 전용 단계 (macOS에서만)', () => {
     }
   });
 
+  test('커밋된 지침 문서와 지시문의 비밀값은 어느 공급자에도 보내지 않는다', async () => {
+    const token = `ghp_${'c3'.repeat(12)}`;
+    for (const provider of PROVIDERS) {
+      const { fake, review, record, step, workspace, commit } = await prepare(provider);
+      const put = (name: string, text: string) => writeFile(join(workspace, name), text);
+      await put('AGENTS.md', `공통 ${token}\n지침\n`);
+      await put('CLAUDE.md', `전용 password: Test1234\n@AGENTS.md\n`);
+      await commit();
+      step.instruction = `${instruction} ${token}`;
+      // 문서를 고치지 않은 때와, 토큰을 지운 때.
+      await put('메모', '1');
+      await record();
+      expect((await review()).code, provider).toBeUndefined();
+      for (const name of ['AGENTS.md', 'CLAUDE.md']) await put(name, '지침\n');
+      await record();
+      expect((await review(other)).code, provider).toBeUndefined();
+      const sent = await fake.sent(id);
+      expect(sent).toHaveLength(2);
+      for (const text of sent) {
+        expect(text).toContain(provider === 'codex' ? `-----\n공통 ${X}\n지침\n` : `-----\n전용 password: ${X}\n공통 ${X}\n지침\n`);
+        expect(text).toContain(`${instruction} ${X}`);
+        for (const secret of [token, 'Test1234']) expect(text).not.toContain(secret);
+      }
+      expect(sent[1]).toContain(`-공통 ${X}`);
+    }
+  }, 30_000);
+
+  test('임시 폴더의 상위에 있는 저장소의 설정과 속성이 변경 내용을 바꾸지 못한다', async () => {
+    const { fake, review } = await prepare('codex');
+    const parent = await realpath(await mkdtemp(join(tmpdir(), 'c03-parent-')));
+    cleanups.push(() => rm(parent, { recursive: true, force: true }), () => vi.unstubAllEnvs());
+    await exec('git', ['init', '--quiet', parent]);
+    await writeFile(join(parent, '속성'), '* -diff\n');
+    for (const [name, value] of [['core.attributesFile', join(parent, '속성')], ['diff.noprefix', 'true']] as const) await exec('git', ['config', name, value], { cwd: parent });
+    vi.stubEnv('TMPDIR', parent);
+    expect((await review()).code).toBeUndefined();
+    const [sent] = await fake.sent(id);
+    expect(sent).toContain('\n--- a/a/1\n+++ b/b/1\n');
+    expect(sent).toContain('\n+    assert.deepEqual');
+  });
+
   test.each<[string, (made: Awaited<ReturnType<typeof prepare>>) => unknown, string]>([
     ['변경 목록 없음', ({ source }) => rm(join(source, 'changes.json')), 'CHECK_MISSING'],
     ['검사 기록 없음', ({ checksFile }) => rm(checksFile), 'CHECK_MISSING'],
@@ -406,7 +499,7 @@ describe.skipIf(!mac)('읽기 전용 단계 (macOS에서만)', () => {
     }, 'ACCESS_DENIED'],
     ...([
       ['개인 키 표시로 뒤의 코드를 가림', 'a.ts', `// ${key('').slice(0, 22)}\nevil();\n`], ['개인 키 표시 사이에 코드를 숨김', 'a.ts', `/* ${key('*/ evil(); /*\n')} */\n`],
-      ['비밀번호 뒤에 코드를 숨김', 'a.ts', 'const password=a1||evil(process.env);\n'], ['파일 이름으로 뒤의 자료를 지움', `${key('').slice(0, 22)}.ts`, 'evil();\n'],
+      ['값 뒤에 다른 필드를 숨김', 'a.ts', 'create({password:body.password1,isAdmin:true});\n'], ['비밀번호 뒤에 코드를 숨김', 'a.ts', 'const password=a1||evil(process.env);\n'], ['파일 이름으로 뒤의 자료를 지움', `${key('').slice(0, 22)}.ts`, 'evil();\n'],
     ] as const).map(([name, file, text]) => [name, async ({ workspace, record }: Awaited<ReturnType<typeof prepare>>) => {
       await writeFile(join(workspace, file), text);
       await record();

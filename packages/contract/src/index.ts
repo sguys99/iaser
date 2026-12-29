@@ -1,6 +1,6 @@
 // docs/connector-contract.md(메시지 규격 v=1)의 형식. 상태 전이와 승인 소비는 서버가 맡는다.
 
-export { findSecrets, removeSecrets } from './secrets.ts';
+export { removeSecrets, replaceSecrets, SECRET_MARK } from './secrets.ts';
 
 export type Guard<T> = (value: unknown) => value is T;
 type Infer<G> = G extends Guard<infer T> ? T : never;

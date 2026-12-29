@@ -1,4 +1,4 @@
-const MARK = '[비밀값 제거]';
+export const SECRET_MARK = '[비밀값 제거]';
 
 /** 값의 앞뒤 형식만으로 비밀값임을 알 수 있는 것. 대소문자를 구분한다. */
 const TOKENS = new RegExp(
@@ -29,24 +29,24 @@ const VALUE = '[!#-&(-_a-~]';
 const LITERAL = '(?![\\w.]*\\()(?![$<{[])';
 
 const RULES: [RegExp, string][] = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|$)/g, MARK],
-  [TOKENS, MARK],
+  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|$)/g, SECRET_MARK],
+  [TOKENS, SECRET_MARK],
   // 비밀번호에 @가 있어도 뒷부분이 남지 않게 마지막 @까지 지운다.
-  [/(:\/\/)[^\s/:@]*:[^\s/@][^\s/]*@/g, `$1${MARK}@`],
-  [/\b((?:bearer|basic)\s+)(?=[\w.~+/-]*\d)[\w.~+/-]{20,}=*/gi, `$1${MARK}`],
+  [/(:\/\/)[^\s/:@]*:[^\s/@][^\s/]*@/g, `$1${SECRET_MARK}@`],
+  [/\b((?:bearer|basic)\s+)(?=[\w.~+/-]*\d)[\w.~+/-]{20,}=*/gi, `$1${SECRET_MARK}`],
   [
     new RegExp(
       `((?:password|passwd|pwd|passphrase|비밀번호)["']?\\s*[:=]\\s*["']?)${LITERAL}(?=${VALUE}*[a-z])(?=${VALUE}*\\d)${VALUE}{8,}`,
       'gi',
     ),
-    `$1${MARK}`,
+    `$1${SECRET_MARK}`,
   ],
   [
     new RegExp(
       `((?:api[_-]?key|access[_-]?key|secret|token|토큰)["']?\\s*[:=]\\s*["']?)${LITERAL}(?=${VALUE}*[a-z])(?=${VALUE}*\\d${VALUE}*\\d)${VALUE}{16,}`,
       'gi',
     ),
-    `$1${MARK}`,
+    `$1${SECRET_MARK}`,
   ],
 ];
 
@@ -58,12 +58,21 @@ const RULES: [RegExp, string][] = [
 export const removeSecrets = (text: string): string =>
   RULES.reduce((rest, [pattern, replacement]) => rest.replace(pattern, replacement), text);
 
-/** removeSecrets가 지우는 글. 지운 자리에 비밀값이 아닌 것까지 가려졌는지 볼 때 쓴다. */
-export function findSecrets(text: string): string[] {
-  const found: string[] = [];
-  RULES.reduce((rest, [pattern, replacement]) => {
-    for (const [all, kept = ''] of rest.matchAll(pattern)) found.push(all.slice(kept.length));
-    return rest.replace(pattern, replacement);
+/**
+ * removeSecrets와 같은 자리를 replace가 돌려준 글로 바꾼다. 지운 자리에 비밀값이 아닌 것까지 가려졌는지 볼 때 쓴다.
+ * before는 그 줄의 처음부터(이름 앞은 1000자까지), after는 글의 끝까지다.
+ */
+export const replaceSecrets = (text: string, replace: (value: string, before: string, after: string) => string): string =>
+  RULES.reduce((rest, [pattern]) => {
+    let done = '';
+    let end = 0;
+    for (const { 0: all, 1: kept = '', index } of rest.matchAll(pattern)) {
+      const start = index + kept.length;
+      const stop = index + all.length;
+      const line = rest.slice(Math.max(0, index - 1000), index);
+      const before = line.slice(line.lastIndexOf('\n') + 1) + kept;
+      done += rest.slice(end, start) + replace(rest.slice(start, stop), before, rest.slice(stop));
+      end = stop;
+    }
+    return done + rest.slice(end);
   }, text);
-  return found;
-}
