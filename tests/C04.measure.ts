@@ -1,6 +1,6 @@
 import childProcess, { spawn } from 'node:child_process';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -62,6 +62,8 @@ interface StepRow {
   account: Match | null;
   /** 공급자 클라이언트가 뜨고 끝난 때. */
   from?: number; to?: number;
+  /** 중단 신호 뒤에 끝난 검사 실패. 터미널의 신호는 검사 명령도 끝내므로 모델의 결과로 볼 수 없다. */
+  interrupted?: true;
   /** 새로 다시 부른 단계의 앞선 기록. */
   replaced?: true;
   changedFiles?: number; findings?: number; keychain?: { outside: number | null; inside: number | null };
@@ -330,7 +332,7 @@ async function work(root: string, env: NodeJS.ProcessEnv, hooks: Hooks, quit: Ab
   const first = steps.find(({ round, mode, accountId }) => round === 1 && mode === 'readonly' && memberOf(accountId).provider === 'claude')!;
   const usable = (step: Step) => {
     const row = rowOf(step);
-    return !!step.done && row?.cost === 'included' && CONTINUE.includes(row.code) && (step !== first || !!step.observed);
+    return !!step.done && row?.cost === 'included' && CONTINUE.includes(row.code) && !row.interrupted && (step !== first || !!step.observed);
   };
   const alerts = ({ label }: Step) => ['system/init', 'rate_limit_event'].map((name) => result.seen[label]?.events[name] ?? 0);
 
@@ -370,6 +372,7 @@ async function work(root: string, env: NodeJS.ProcessEnv, hooks: Hooks, quit: Ab
       round: step.round, label: step.label, mode: step.mode, code: outcome.code ?? 'OK', cost: outcome.result?.cost ?? (step.done ? 'unknown' : null),
       sent: step.done, session: call ? mask(call.sessionId) : null, seconds: Math.round(seconds), mark: '없음',
       account: call ? (call.accountId === step.accountId && call.provider === provider ? '일치' : '불일치') : step.done ? '미확인' : null,
+      ...(quit.aborted && outcome.code === 'CHECK_FAILED' && { interrupted: true as const }),
       ...(span && { from: at(span.from), to: at(span.to ?? Date.now()) }),
       ...(summary && ('changedFiles' in summary ? { changedFiles: summary.changedFiles } : { findings: summary.findings })),
     };
@@ -463,7 +466,7 @@ async function work(root: string, env: NodeJS.ProcessEnv, hooks: Hooks, quit: Ab
     // 보냈지만 쓸 수 없는 단계는 사용자가 정할 때만 새 시도로 부른다. 앞선 기록은 남긴다.
     for (const step of steps.filter((each) => each.done && !usable(each))) {
       const row = rowOf(step);
-      if (!(await hooks.confirm(`${step.round}회차 ${step.label}은 ${row?.code ?? 'RESULT_UNKNOWN'}, 비용 ${row?.cost ?? 'unknown'}로 끝나 비어 있습니다. 새로 부르면 공급자 실행이 1회 늘어납니다. 부를까요? [y/N] `, quit))) continue;
+      if (!(await hooks.confirm(`${step.round}회차 ${step.label}은 ${row?.code ?? 'RESULT_UNKNOWN'}${row?.interrupted ? '(중단 신호 뒤)' : ''}, 비용 ${row?.cost ?? 'unknown'}로 끝나 비어 있습니다. 새로 부르면 공급자 실행이 1회 늘어납니다. 부를까요? [y/N] `, quit))) continue;
       if (row) row.replaced = true;
       Object.assign(step, { runId: randomUUID(), mark: randomBytes(4).toString('hex'), done: false, observed: false });
       delete step.version;
@@ -671,12 +674,29 @@ export const outliveTerminal = () => {
   for (const stream of [process.stdin, process.stdout, process.stderr]) stream.on('error', () => undefined);
 };
 
+/** 실제 등록부이거나 그 안인지. 링크와 대소문자가 다른 경로도 알아보게 폴더 자체를 견준다. 확인하지 못하면 던진다. */
+async function inRealRoot(path: string): Promise<boolean> {
+  const real = await stat(join(homedir(), '.iaser')).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  for (let at = await realpath(path); ; at = dirname(at)) {
+    const { dev, ino } = await stat(at);
+    if (dev === real?.dev && ino === real.ino) return true;
+    if (at === dirname(at)) return false;
+  }
+}
+
 async function main(args: string[]): Promise<number> {
   outliveTerminal();
   const say = (line: string) => console.log(line);
   const self = fileURLToPath(import.meta.url);
   // 폴더는 재시작 뒤의 새 프로세스에만 준다.
   if (args[0] === '--practice' && args.length <= 2) {
+    // 연습은 묻지 않고 시작하므로 실제 계정이 있는 폴더를 받으면 구독을 쓴다.
+    if (args[1] !== undefined && await inRealRoot(args[1]).catch(() => true)) {
+      say('연습에 쓸 수 없는 폴더입니다. --practice만 붙여 실행하세요.');
+      return 2;
+    }
     if (!args[1]) say('연습입니다. 가짜 계정과 가짜 클라이언트를 쓰고 실행기 재시작은 흉내만 냅니다.\n');
     const { fake, hooks } = await practice({ codex: ['codex-a'], claude: ['claude-a', 'claude-b'] }, say, args[1]);
     return follow(await measure(fake.root, fake.env, hooks), [self, '--practice', fake.root]);

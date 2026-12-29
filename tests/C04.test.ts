@@ -1,5 +1,6 @@
 import childProcess, { execFileSync } from 'node:child_process';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -72,6 +73,23 @@ test('프로세스 목록을 내다가 신호로 끝난 ps의 잘린 답은 쓰�
   await expect(listed('/bin/sh', ['-c', 'echo 1; exit 1'])).resolves.toEqual(['1', '']);
   await expect(listed('/bin/sh', ['-c', 'echo 1; kill -INT $$; sleep 1'])).rejects.toThrow();
 });
+
+test('연습은 실제 ~/.iaser와 그 안, 그곳을 가리키는 링크를 거부하고 아무것도 만들지 않는다', async () => {
+  // 가짜 HOME이다. 실제 ~/.iaser는 보지 않는다.
+  const home = await mkdtemp(join(tmpdir(), 'c04-home-'));
+  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const real = join(home, '.iaser');
+  await mkdir(join(real, 'inner'), { recursive: true });
+  await mkdir(join(home, 'practice'), { mode: 0o700 });
+  await symlink(real, join(home, 'link'));
+  const run = (folder: string) => new Promise((resolve) => {
+    childProcess.spawn(process.execPath, [fileURLToPath(new URL('C04.measure.ts', import.meta.url)), '--practice', folder], { env: { ...process.env, HOME: home }, stdio: 'ignore' }).on('close', resolve);
+  });
+  for (const folder of [real, join(real, 'inner'), join(home, 'link'), join(home, 'link/inner'), join(home, '없음')]) expect(await run(folder), folder).toBe(2);
+  expect([await readdir(real), await readdir(join(real, 'inner'))]).toEqual([['inner'], []]);
+  // 다른 폴더는 거부하지 않는다. 계정이 없어 1로 끝난다.
+  expect(await run(join(home, 'practice'))).toBe(1);
+}, 60_000);
 
 const prepare = async () => {
   const lines: string[] = [];
@@ -286,6 +304,33 @@ describe.skipIf(process.platform !== 'darwin')('네 계정 (검사 명령의 격
     expect(await go()).toBe('stopped');
     expect(total(await marks())).toBe(0);
   });
+
+  test('중단 신호 뒤에 끝난 검사 실패는 모델의 결과로 두지 않고 다시 채울지 묻는다', async () => {
+    const made = await prepare();
+    const { fake, hooks, go, steps, read, marks } = made;
+    alter(made, 0, () => ({ sh: 'true' }));
+    const ended = go();
+    // 공급자가 끝나고 필수 검사가 도는 때에 신호를 보낸다.
+    await vi.waitFor(async () => {
+      const { runId } = (await steps()).find(({ round, label }) => round === 1 && label === 'Codex A')!;
+      await stat(join(fake.root, 'runs', runId, 'result.json'));
+    }, { timeout: 60_000, interval: 20 });
+    process.emit('SIGHUP');
+    expect(await ended).toBe('stopped');
+    expect(rowOf(await read<Result>('result.json'), 'Codex A')).toMatchObject({ code: 'CHECK_FAILED', cost: 'included' });
+
+    const sent = await marks();
+    const questions: string[] = [];
+    hooks.confirm = async (question) => {
+      questions.push(question);
+      if (!question.includes('늘어납니다')) return true;
+      process.emit('SIGHUP');
+      return false;
+    };
+    expect(await go()).toBe('stopped');
+    expect(questions.filter((question) => question.startsWith('1회차 Codex A은 CHECK_FAILED'))).toHaveLength(1);
+    expect(await marks()).toEqual(sent);
+  }, 120_000);
 
   const left = (root: string) => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' }).split('\n').filter((line) => line.includes(join(root, 'clients')));
   /** [회차, 신호, 터미널처럼 그룹 전체에 보내는지] 3회차는 재시작 뒤라 부모와 새 프로세스가 함께 돈다. */

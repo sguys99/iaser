@@ -84,7 +84,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
   }, 120_000);
   afterAll(closeClients);
 
-  test('C04 안내문의 SQL은 등록된 Mac이 하나일 때만 세 계정을 한 번 추가하고, 적은 별칭만 해제한다', async () => {
+  test('C04 안내문의 SQL은 등록된 Mac이 하나일 때만 세 계정을 한 번 추가하고 적은 별칭만 해제한다', async () => {
     const guide = await readFile(new URL('../docs/c04-accounts.md', import.meta.url), 'utf8');
     const [block, release] = [...guide.matchAll(/```sql\n([\s\S]*?)```/g)].map(([, text]) => text!);
     // 같은 DB의 다른 시험이 등록한 Mac은 이 트랜잭션에서만 해제한다.
@@ -94,8 +94,12 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     // 해제는 적은 별칭 하나만 하고, 같은 별칭을 다시 추가할 수 있다.
     expect(await sql(`${alone} ${block} ${release} ${release} ${block} select count(*) from public.accounts where device_id = '${macId}' and released_at is null; rollback;`))
       .toBe(`${made}\nclaude|claude-b\nclaude|claude-b\n3`);
-    await addMac();
+    const { id: other } = await addMac();
     expect(await sql(`begin; ${block} rollback;`)).toBe('');
+    // Mac이 둘이면 같은 별칭이 양쪽에 있어도 하나도 해제하지 않는다.
+    const both = `from public.devices where id in ('${macId}', '${other}')`;
+    expect(await sql(`begin; insert into public.accounts (user_id, device_id, provider, alias) select user_id, id, 'claude', 'claude-b' ${both}; ${release}
+      select count(*) from public.accounts where alias = 'claude-b' and released_at is null and device_id in (select id ${both}); rollback;`)).toBe('2');
   });
 
   test('연결 상태는 그 Mac만 보고하고, 정지·재개·해제는 브라우저만 하며, 직접 바꾸거나 지울 수 없다', async () => {
