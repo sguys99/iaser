@@ -4,7 +4,7 @@
 
 ## 설치
 
-Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키는 쓰지 않는다. 계정을 연결할 Mac에는 공식 `codex`와 `claude`가 `PATH`에 있어야 한다.
+Node.js 24 이상, pnpm 11.17.0, Git이 필요하다. 환경 변수나 API 키는 쓰지 않는다. 계정을 연결할 Mac은 Apple Silicon이어야 하고 여유 공간이 1.5GB쯤 필요하다. 공식 `codex`와 `claude`는 실행기가 확인한 버전을 `~/.iaser/clients`에 따로 받으므로 설치하지 않아도 된다.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -37,7 +37,8 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/C01.test.ts` | 계정 분리와 로그인 주체 대조 시험. 가짜 공식 클라이언트를 쓴다 |
 | `pnpm exec vitest run tests/C01.runner.test.ts` | 상주 실행기의 단일 실행, 서버 장애와 복구, 종료, LaunchAgent 재설치 시험. 가짜 서버와 가짜 `launchctl`을 쓴다 |
 | `pnpm exec vitest run tests/C01.db.test.ts` | 계정 상태·정지·해제와 상주 실행기 시험. 이 기기에서는 건너뛴다 |
-| `pnpm exec vitest run tests/C02.test.ts` | 쓰기 단계의 전송 한 번, 취소, 완료 판정과 격리 시험. 설치된 실제 `codex`·`claude`를 임시 설정 폴더와 모의 API로 돌리며 구독을 쓰지 않는다. macOS가 아니거나 프로그램이 없으면 격리 시험은 건너뛴다. CI의 `macos` 작업이 해시로 고정한 공식 배포본으로 돌린다 |
+| `pnpm exec vitest run tests/C02.test.ts` | 쓰기 단계의 전송 한 번, 취소, 완료 판정과 격리 시험. `PATH`에 있는 실제 `codex`·`claude`를 임시 설정 폴더와 모의 API로 돌리며 구독을 쓰지 않는다. macOS가 아니거나 `apps/runner/clients.json`에 적은 버전이 아니면 격리 시험은 건너뛴다. CI의 `macos` 작업이 해시로 고정한 공식 배포본으로 돌린다 |
+| `pnpm exec vitest run tests/C02.clients.test.ts` | 전용 클라이언트의 내려받기와 설치 시험. 이 컴퓨터의 서버와 임시 폴더만 쓴다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 

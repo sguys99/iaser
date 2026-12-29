@@ -7,8 +7,10 @@ import { clientPath } from './accounts.ts';
 
 const exec = promisify(execFile);
 
-/** 명령을 돌리는 데 필요한 시스템 폴더. 사용자의 파일은 들어 있지 않다. */
+/** 명령을 돌리는 데 필요한 시스템 폴더. Homebrew의 프로그램과 설정(etc)도 들어 있다. etc를 막으면 Homebrew의 git이 설정을 읽지 못해 멈춘다. */
 export const SYSTEM_DIRS = ['/System', '/usr', '/opt', '/Library/Developer'] as const;
+/** 그 안에서 막는 폴더. Homebrew로 띄운 데이터베이스와 서비스의 자료, 로그, 소켓이 있다. */
+export const SERVICE_DIRS = ['/opt/homebrew/var', '/usr/local/var'] as const;
 
 /** 한 실행에 허용한 파일 범위. 경로는 모두 링크를 푼 절대 경로다. */
 export interface Scope {
@@ -34,6 +36,16 @@ export async function checkOpen(root: string, paths: readonly string[]): Promise
   }
 }
 
+/** 지우지 못해도 던지지 않는다. 이미 확정한 결과를 덮으면 안 되고, 남은 폴더는 소유자만 읽는다. */
+async function remove(temp: string): Promise<void> {
+  const clear = () => rm(temp, { recursive: true, force: true });
+  await clear().catch(async () => {
+    // 명령이 권한을 거둔 폴더. 폴더만 되돌린다. 파일은 바깥과 이어진 하드 링크일 수 있다.
+    await exec('/usr/bin/find', [temp, '-type', 'd', '-exec', '/bin/chmod', 'u+rwx', '{}', ';']);
+    await clear();
+  }).catch(() => undefined);
+}
+
 export async function openScope(root: string, workspace: string, tools: readonly string[] = []): Promise<Scope> {
   const [folder, ...readable] = await Promise.all([workspace, ...tools].map((path) => realpath(path)));
   const git = async (...args: string[]) => (await exec('git', ['rev-parse', '--path-format=absolute', ...args], {
@@ -43,7 +55,7 @@ export async function openScope(root: string, workspace: string, tools: readonly
   await checkOpen(root, [folder!, ...readable, ...gitDirs]);
   // macOS의 tmpdir()은 길다. 소켓 경로가 상한을 넘으면 Claude Code가 막아 둔 /tmp로 되돌아가 임시 파일을 쓰지 못한다.
   const temp = await realpath(await mkdtemp('/tmp/iaser-'));
-  return { workspace: folder!, temp, gitDirs, tools: readable, remove: () => rm(temp, { recursive: true, force: true }) };
+  return { workspace: folder!, temp, gitDirs, tools: readable, remove: () => remove(temp) };
 }
 
 const SANDBOX = '/usr/bin/sandbox-exec';
@@ -76,6 +88,7 @@ function profile({ workspace, temp, gitDirs, tools }: Scope): string {
 (allow mach-lookup (global-name "com.apple.system.opendirectoryd.libinfo"))
 (allow file-read-metadata ${list('literal', [...parents, '/Library', '/etc', '/var', '/tmp', '/private/var', '/private/tmp'])})
 (allow file-read* (literal "/") ${list('subpath', [...SYSTEM_DIRS, '/bin', '/sbin', '/private/etc', '/private/var/select', '/private/var/db/timezone', '/private/var/db/dyld', '/dev/fd', ...open])} ${list('literal', DEVICES)})
+(deny file-read* ${list('subpath', SERVICE_DIRS)})
 (allow file-write* ${list('subpath', [workspace, temp])} (literal "/dev/null"))
 (allow file-ioctl (literal "/dev/null") (literal "/dev/dtracehelper"))
 (deny file-write* ${list('subpath', gitDirs)})

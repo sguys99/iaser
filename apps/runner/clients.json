@@ -1,0 +1,14 @@
+{
+  "codex": {
+    "version": "0.179.0",
+    "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.179.0-darwin-arm64.tgz",
+    "sha512": "JOzMa/uSwC1HH4qnyNtWF9Mr5cwjF1ZEyC+JlahIja13aBw8K1rEKdSJhYSUddG2aprUwlaIPHAtjs8QSQjnMg==",
+    "bin": "vendor/aarch64-apple-darwin/bin/codex"
+  },
+  "claude": {
+    "version": "2.1.358",
+    "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.358.tgz",
+    "sha512": "ygAGn2BPSlrr3kACiuPG5P3keIb4MEJaUFVWIdquH2Y+3cTrIwWKCowp1HqBfQi3UUS+q0YCMK0v3LqucM0Q2A==",
+    "bin": "claude"
+  }
+}

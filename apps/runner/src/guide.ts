@@ -1,23 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, open, realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { lstat, open, realpath, type FileHandle } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { Provider } from '@iaser/contract';
 
 /** 가져온 문서까지 합친 상한. 넘으면 자르지 않고 멈춘다. */
 export const GUIDE_LIMIT_BYTES = 64 * 1024;
 const NAMES = { codex: ['AGENTS.md'], claude: ['CLAUDE.md', 'AGENTS.md'] } as const satisfies Record<Provider, readonly string[]>;
 
-/** 사본 루트의 문서. 없거나, 일반 파일이 아니거나, 사본 밖이나 `.git`을 가리키는 링크면 undefined. 읽을 수 없으면 NOT_SENT로 던진다. */
+/** 사본 루트의 문서. 없거나, 일반 파일이 아니거나, 사본 안의 다른 지침 문서가 아닌 것을 가리키는 링크면 undefined. 읽을 수 없으면 NOT_SENT로 던진다. */
 async function readDocument(workspace: string, name: string): Promise<string | undefined> {
   const root = await realpath(workspace);
   const path = await realpath(join(root, name)).catch(() => undefined);
   if (!path?.startsWith(`${root}/`) || path.toLowerCase().startsWith(`${root}/.git/`.toLowerCase())) return undefined;
+  // .env 같은 파일을 가리키는 링크가 저절로 전송되지 않게 한다.
+  if (!NAMES.claude.some((known) => known.toLowerCase() === basename(path).toLowerCase())) return undefined;
   // FIFO를 열면 멈추므로 먼저 종류를 본다. 하드 링크는 사본 밖의 파일일 수 있다.
   const found = await lstat(path);
   if (!found.isFile() || found.nlink > 1) return undefined;
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let file: FileHandle | undefined;
   try {
+    file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const { buffer, bytesRead } = await file.read({ buffer: Buffer.alloc(GUIDE_LIMIT_BYTES + 1) });
     if (bytesRead > GUIDE_LIMIT_BYTES) throw new Error('NOT_SENT');
     return new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, bytesRead));
@@ -25,7 +28,7 @@ async function readDocument(workspace: string, name: string): Promise<string | u
     // 원시 오류에는 경로나 내용이 들어 있을 수 있다.
     throw new Error('NOT_SENT');
   } finally {
-    await file.close();
+    await file?.close();
   }
 }
 

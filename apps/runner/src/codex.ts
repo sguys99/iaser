@@ -1,13 +1,13 @@
-import { access, constants, realpath } from 'node:fs/promises';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { ChildProcess } from 'node:child_process';
 import type { Cost, ErrorCode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
-import { confirmLogin, readCodexAccount } from './accounts.ts';
+import { CODEX_OPTIONS, confirmLogin, readCodexAccount } from './accounts.ts';
+import { installClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
-import { checkOpen, SYSTEM_DIRS, type Scope } from './scope.ts';
+import { checkOpen, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const INTERRUPT_TIMEOUT_MS = 10_000;
@@ -67,17 +67,9 @@ function connect(child: ChildProcess, onEvent: (method: string, params: Fields) 
   };
 }
 
-/** 격리 도우미가 자기 실행 파일을 다시 띄우므로 그 배포 폴더를 읽을 수 있어야 한다. */
-async function releaseDir(path = ''): Promise<string> {
-  for (const dir of path.split(delimiter)) {
-    const file = join(dir, 'codex');
-    if (await access(file, constants.X_OK).then(() => true, () => false)) return dirname(dirname(await realpath(file)));
-  }
-  throw new Error('ACCESS_DENIED');
-}
-
+/** release는 전용 클라이언트의 폴더다. 격리 도우미가 자기 실행 파일을 다시 띄우므로 읽을 수 있어야 한다. */
 function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
-  const allow = (access: 'read' | 'write', paths: readonly string[]) => Object.fromEntries(paths.map((path) => [path, access]));
+  const allow = (access: 'read' | 'write' | 'deny', paths: readonly string[]) => Object.fromEntries(paths.map((path) => [path, access]));
   return {
     default_permissions: 'iaser',
     permissions: {
@@ -86,6 +78,7 @@ function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
         filesystem: {
           ':root': 'deny', ':minimal': 'read', ':slash_tmp': 'deny', ':tmpdir': 'deny',
           ...allow('read', [...SYSTEM_DIRS, release, ...tools]), ...allow('write', [workspace, temp]), ...allow('read', gitDirs),
+          ...allow('deny', SERVICE_DIRS),
         },
       },
     },
@@ -115,7 +108,10 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
   const completed = new Promise<Fields>((resolve) => { finish = resolve; });
   // App Server는 격리 밖에서 git status를 불러 저장소 설정의 필터를 실행한다. 필터가 사본의 스크립트면 모델이 고친 코드가 격리 밖에서
   // 돈다. App Server의 git만 저장소를 찾지 못하게 하고, 격리된 명령에는 GIT_DIR을 넘기지 않는다.
-  const child = run.spawn('codex', ['app-server'], client.home, { GIT_DIR: '/dev/null' });
+  // HOME을 그대로 주면 지시문의 `$이름`이 사용자의 ~/.agents/skills를 불러온다. 로그인은 HOME이 아니라 CODEX_HOME에 있다.
+  const { file, dir: release } = await installClient(root, 'codex');
+  await checkOpen(root, [release]);
+  const child = run.spawn(file, [...CODEX_OPTIONS, 'app-server'], client.home, { GIT_DIR: '/dev/null', HOME: client.home });
   const server = connect(child, (method, params) => {
     const item = (params.item ?? {}) as Fields;
     if (method === 'item/completed' && item.type === 'agentMessage') output = String(item.text);
@@ -138,8 +134,6 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
     }
     if (limits.ordinaryUsageAllowed !== true) throw new Error('COST_UNKNOWN');
 
-    const release = await releaseDir(client.env.PATH);
-    await checkOpen(root, [release]);
     const started = await server.call('thread/start', {
       cwd: scope.workspace, approvalPolicy: 'never', config: config(scope, release),
     });

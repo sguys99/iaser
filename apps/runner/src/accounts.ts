@@ -4,6 +4,7 @@ import { delimiter, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AccountStatus, Provider } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
+import { installClient } from './clients.ts';
 
 // 이 Mac의 계정 등록부. 계정마다 폴더 하나를 쓴다.
 //
@@ -24,10 +25,12 @@ type Login = { subject: Subject } | { status: 'signed_out' | 'not_subscription' 
 export type LocalStatus = Exclude<AccountStatus, 'unchecked'> | 'released';
 
 const CLIENT_TIMEOUT_MS = 30_000;
+/** 스스로 새 버전으로 바뀌지 않게 한다. Claude Code는 clientEnv의 DISABLE_UPDATES로 끈다. */
+export const CODEX_OPTIONS = ['-c', 'check_for_update_on_startup=false'];
 export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** 다른 곳을 가리키는 링크, 다른 사용자의 폴더, 다른 사용자가 바꿀 수 있던 폴더면 던진다. */
-async function checkDir(path: string): Promise<void> {
+export async function checkDir(path: string): Promise<void> {
   const info = await lstat(path);
   if (!info.isDirectory() || info.uid !== process.getuid!() || info.mode & 0o022) throw new Error('FOLDER_NOT_PRIVATE');
 }
@@ -149,27 +152,29 @@ function clientEnv(provider: Provider, dir: string, home: string, parent: NodeJS
       CLAUDE_CONFIG_DIR: home,
       // 구독 로그인이 만료되면 Claude Code가 ~/.config/anthropic의 프로필(종량제)로 넘어간다. 없는 폴더를 가리켜 막는다.
       ANTHROPIC_CONFIG_DIR: join(dir, 'no-profile'),
+      DISABLE_UPDATES: '1',
     }),
   };
 }
 
-export interface Client { account: Account; home: string; env: NodeJS.ProcessEnv }
+export interface Client { root: string; account: Account; home: string; env: NodeJS.ProcessEnv }
 
 async function client(root: string, id: string, parent: NodeJS.ProcessEnv): Promise<Client> {
   const dir = await accountDir(root, id);
   const account = await readAccount(dir, id);
   const home = await privateDir(join(dir, 'home'));
-  return { account, home, env: clientEnv(account.provider, dir, home, parent) };
+  return { root, account, home, env: clientEnv(account.provider, dir, home, parent) };
 }
 
 const text = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
 
 /**
- * 공식 클라이언트를 뒤에서 띄워 입력을 넣고, 표준 출력의 줄마다 onLine을 부르며 끝나기를 기다린다. onLine이 참을 내면 바로 끝낸다.
+ * 전용 클라이언트를 뒤에서 띄워 입력을 넣고, 표준 출력의 줄마다 onLine을 부르며 끝나기를 기다린다. onLine이 참을 내면 바로 끝낸다.
  * 클라이언트가 띄운 프로세스까지 함께 끝나게 프로세스 묶음을 따로 만든다. npm으로 설치한 codex는 실제 프로그램을 자식으로 띄운다.
  * 스스로 정상 종료했을 때만 참이다. 묶음에서 빠져나간 프로세스가 출력을 쥐고 있어도 제한 시간이 지나면 기다리지 않는다.
  */
-function ask({ home, env }: Client, file: string, args: string[], input = '', onLine: (line: string) => boolean = () => false) {
+async function ask({ root, account, home, env }: Client, args: string[], input = '', onLine: (line: string) => boolean = () => false) {
+  const { file } = await installClient(root, account.provider);
   return new Promise<boolean>((resolve) => {
     const child = spawn(file, args, { cwd: home, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true });
     const kill = (signal: NodeJS.Signals) => {
@@ -235,7 +240,7 @@ async function codexLogin(run: Client): Promise<Login> {
     return readCodexAccount(result);
   };
   let login: Login | undefined;
-  await ask(run, 'codex', ['app-server'], messages.map((message) => `${JSON.stringify(message)}\n`).join(''), (line) => {
+  await ask(run, [...CODEX_OPTIONS, 'app-server'], messages.map((message) => `${JSON.stringify(message)}\n`).join(''), (line) => {
     login ??= read(line);
     return login !== undefined;
   });
@@ -245,7 +250,7 @@ async function codexLogin(run: Client): Promise<Login> {
 /** `claude auth status`. 로그인하지 않았으면 종료 코드가 1이지만 답은 같은 JSON이다. */
 async function claudeLogin(run: Client): Promise<Login> {
   let output = '';
-  const done = await ask(run, 'claude', ['auth', 'status', '--json'], '', (line) => {
+  const done = await ask(run, ['auth', 'status', '--json'], '', (line) => {
     output += line;
     return false;
   });
@@ -304,29 +309,41 @@ export async function checkAccount(root: string, id: string, parent = process.en
 }
 
 /**
- * 실행 직전에 부른다. 로그인 주체가 고정한 것과 같을 때만 공식 클라이언트를 띄울 환경을 준다. 아니면 규격의 오류 코드로 던진다.
+ * 실행 직전에 부른다. 로그인 주체가 고정한 것과 같고 확인한 버전일 때만 공식 클라이언트를 띄울 환경을 준다. 아니면 규격의 오류 코드로 던진다.
  * 돌려준 env만 써서 바로 실행한다. 저장해 두고 다시 쓰지 않는다.
  */
 export async function openAccount(root: string, id: string, parent = process.env): Promise<Client> {
   const run = await client(root, id, parent);
   await confirmLogin(root, run);
+  let answer = '';
+  await ask(run, ['--version'], '', (line) => {
+    answer += line;
+    return false;
+  });
+  // 격리는 이 버전에서만 확인했다.
+  if (!answer.split(' ').includes((await installClient(root, run.account.provider)).version)) throw new Error('NOT_SENT');
   return run;
 }
 
 /** 고정한 주체와 다르면 규격의 오류 코드로 던진다. read를 주면 이미 띄운 클라이언트의 답으로 대조한다. */
 export async function confirmLogin(root: string, run: Client, read?: () => Promise<Login>): Promise<void> {
   const status = await checkClient(root, run, read);
-  if (status === 'connected') return;
-  throw new Error(status === 'released' ? 'ACCESS_DENIED' : status === 'signed_out' ? 'AUTH_EXPIRED' : 'ACCOUNT_MISMATCH');
+  if (status !== 'connected') throw new Error(loginError(status));
 }
 
+/** 연결되지 않은 상태에 맞는 규격의 오류 코드. */
+export const loginError = (status: LocalStatus) =>
+  (status === 'released' ? 'ACCESS_DENIED' : status === 'signed_out' ? 'AUTH_EXPIRED' : 'ACCOUNT_MISMATCH');
+
 /** 공식 클라이언트의 로그인을 이 터미널에 그대로 띄우고 끝나기를 기다린다. */
-const official = ({ home, env }: Client, file: string, args: string[]) =>
-  new Promise<boolean>((resolve) => {
+async function official({ root, account, home, env }: Client, args: string[]) {
+  const { file } = await installClient(root, account.provider);
+  return new Promise<boolean>((resolve) => {
     const child = spawn(file, args, { cwd: home, env, stdio: 'inherit' });
     child.on('error', () => resolve(false));
     child.on('close', (code) => resolve(code === 0));
   });
+}
 
 /**
  * 공식 로그인과 재인증. 처음이면 confirm으로 물어본 뒤 주체를 고정한다. 이미 고정했으면 대조만 하고 바꾸지 않는다.
@@ -347,7 +364,7 @@ export async function loginAccount(
 
 async function signIn(root: string, run: Client, confirm: (email: string) => Promise<boolean>): Promise<LocalStatus | 'duplicate' | 'cancelled'> {
   const { id, provider } = run.account;
-  const done = await (provider === 'codex' ? official(run, 'codex', ['login']) : official(run, 'claude', ['auth', 'login', '--claudeai']));
+  const done = await (provider === 'codex' ? official(run, [...CODEX_OPTIONS, 'login']) : official(run, ['auth', 'login', '--claudeai']));
   if (!done) return 'cancelled';
   if ((await pinnedSubject(root, id)) === undefined) {
     const login = await readLogin(run);
@@ -373,7 +390,7 @@ export async function releaseAccount(root: string, id: string, parent = process.
   if (await exists(join(dir, 'signed-out'))) return true;
   await writeFile(join(dir, 'released'), '', { mode: 0o600 });
   const run = await client(root, id, parent);
-  await (run.account.provider === 'codex' ? ask(run, 'codex', ['logout']) : ask(run, 'claude', ['auth', 'logout']));
+  await (run.account.provider === 'codex' ? ask(run, [...CODEX_OPTIONS, 'logout']) : ask(run, ['auth', 'logout']));
   const login = await readLogin(run);
   if (!('status' in login) || login.status !== 'signed_out') return false;
   await writeFile(join(dir, 'signed-out'), '', { mode: 0o600 });

@@ -1,6 +1,8 @@
 import { chmod, mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { PROVIDERS, type Provider } from '@iaser/contract';
+import pins from '../apps/runner/clients.json' with { type: 'json' };
 
 // 공식 클라이언트(codex, claude)를 흉내 내는 스크립트. 설정 폴더의 login.json이 지금 로그인이고, 로그인 명령은 next.json을 옮긴다.
 // hold 파일이 있는 동안 로그인과 조회의 답을 미루고, 로그인 값의 hang은 자식을 띄운 채 답하지 않으며('escape'면 자식이 별도 세션으로 빠져나간다) exit는 종료 코드를 바꾼다.
@@ -12,7 +14,12 @@ const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileS
 const { basename, join } = require('node:path');
 const codex = basename(process.argv[1]) === 'codex';
 const home = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
-const args = process.argv.slice(2).join(' ');
+// 자동 업데이트를 끄는 공통 옵션은 뺀다.
+const args = process.argv.slice(process.argv[2] === '-c' ? 4 : 2).join(' ');
+if (args === '--version') {
+  console.log(existsSync(join(home, 'version')) ? readFileSync(join(home, 'version'), 'utf8') : codex ? 'codex-cli PIN_CODEX' : 'PIN_CLAUDE (Claude Code)');
+  process.exit(0);
+}
 const file = (name) => join(home, name);
 appendFileSync(file('calls.jsonl'), JSON.stringify({ args, env: process.env }) + '\\n');
 const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
@@ -107,19 +114,23 @@ export const claudeLogin = (name: string, change: object = {}) => ({
   loggedIn: true, authMethod: 'claude.ai', email: `${name}@example.com`, orgId: `org-${name}`, subscriptionType: 'max', ...change,
 });
 
-/** 임시 등록부와, 가짜 클라이언트를 먼저 찾는 환경. */
+/** 임시 등록부와, 전용 클라이언트 자리에 미리 놓은 가짜 클라이언트. */
 export async function fakeClients() {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'c01-')));
-  const bin = join(root, 'clients', 'bin');
-  await mkdir(bin, { recursive: true });
-  for (const name of ['codex', 'claude']) {
-    await writeFile(join(bin, name), SCRIPT);
-    await chmod(join(bin, name), 0o755);
+  const bin = join(root, 'bin');
+  await mkdir(bin);
+  const program = (name: Provider) => join(root, 'clients', name, pins[name].version, pins[name].bin);
+  for (const name of PROVIDERS) {
+    await mkdir(dirname(program(name)), { recursive: true, mode: 0o700 });
+    await writeFile(program(name), SCRIPT.replace('PIN_CODEX', pins.codex.version).replace('PIN_CLAUDE', pins.claude.version));
+    await chmod(program(name), 0o755);
   }
   const home = (id: string) => join(root, 'accounts', id, 'home');
   return {
     root,
+    /** PATH의 맨 앞. */
     bin,
+    program,
     env: { HOME: root, USER: 'tester', PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(delimiter) } as NodeJS.ProcessEnv,
     home,
     /** 다음 공식 로그인에서 사용자가 고를 계정. */

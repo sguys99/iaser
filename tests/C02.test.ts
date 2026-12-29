@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, chmod, copyFile, link, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, link, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -10,11 +10,29 @@ import { isEvidence, parseRequest, PROVIDERS, type Provider } from '@iaser/contr
 import {
   claudeConnector, codexConnector, loginAccount, GUIDE_LIMIT_BYTES, releaseAccount, runWriteStep, withGuide, saveAccount, workspaceVersion, type Connector, type ConnectorRun, type WriteStep,
 } from '@iaser/runner';
+import pins from '../apps/runner/clients.json' with { type: 'json' };
 import { copyExample, EXAMPLE_CHECKS } from '@iaser/testkit';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { watchProcesses } from '../apps/runner/src/processes.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
 import { installed, mockApi, useReal, type ToolCall } from './realClients.ts';
+
+/** 종료 확인이 던지게 한다. */
+const stopping = vi.hoisted(() => ({ fails: false }));
+vi.mock('../apps/runner/src/processes.ts', async (original) => {
+  const real = await original<typeof import('../apps/runner/src/processes.ts')>();
+  return {
+    ...real,
+    watchProcesses: async (...args: Parameters<typeof real.watchProcesses>) => {
+      const { stop } = await real.watchProcesses(...args);
+      return { stop: async () => {
+        const all = await stop();
+        if (stopping.fails) throw new Error('/원시/오류');
+        return all;
+      } };
+    },
+  };
+});
 
 const exec = promisify(execFile);
 const repo = fileURLToPath(new URL('../', import.meta.url));
@@ -171,6 +189,62 @@ describe.each(PROVIDERS)('%s 커넥터', (provider) => {
     expect(await connector.start(run)).toMatchObject({ cost: 'unknown', stop: { reason: 'failed', code: 'ACCOUNT_MISMATCH' } });
   });
 
+  test('확인한 버전이 아니거나 전용 폴더를 쓸 수 없으면 보내지 않고, PATH의 클라이언트는 띄우지 않는다', async () => {
+    const { fake, connector, run } = await prepare(provider);
+    const ran = join(fake.root, '실행됨');
+    await writeFile(join(fake.bin, provider), `#!/bin/sh\ntouch '${ran}'\n`, { mode: 0o755 });
+    const { version } = pins[provider];
+    for (const wrong of ['0.0.1', `${version}-alpha.1`, `1${version}`, '']) {
+      await writeFile(join(fake.home(id), 'version'), provider === 'codex' ? `codex-cli ${wrong}` : `${wrong} (Claude Code)`);
+      await expect(connector.start(run), wrong).rejects.toThrow('NOT_SENT');
+    }
+    await rm(join(fake.home(id), 'version'));
+    expect(await fake.sent(id)).toEqual([]);
+    expect(await connector.start(run)).toMatchObject({ stop: { reason: 'finished' } });
+    await missing(ran);
+  });
+
+  const change = login[provider];
+  test.each<[string, object | undefined, string]>([
+    ['구독이 아님', provider === 'codex' ? { account: { type: 'apiKey' } } : change('kim', { authMethod: 'api_key' }), 'ACCOUNT_MISMATCH'],
+    ['로그아웃', provider === 'codex' ? { account: null } : { loggedIn: false }, 'AUTH_EXPIRED'],
+    ['확인 불가', change('kim', provider === 'codex' ? { workspaceRouting: null } : { orgId: null }), 'ACCOUNT_MISMATCH'],
+    ['다른 주체', change('lee'), 'ACCOUNT_MISMATCH'],
+    ['해제', undefined, 'ACCESS_DENIED'],
+    ['깨진 등록부', undefined, 'ACCOUNT_MISMATCH'],
+  ])('실행 뒤 로그인이 %s이면 완료·실패·취소 모두 비용을 모르는 것으로 두고 완료로 끝내지 않는다', async (name, now, code) => {
+    const { fake, connector, run, workspace } = await prepare(provider);
+    const account = join(fake.root, 'accounts', id);
+    const next = join(fake.root, '바뀐 로그인');
+    await writeFile(next, JSON.stringify(now ?? {}));
+    const sh = name === '해제' ? `touch '${account}/released'` : name === '깨진 등록부' ? `mv '${account}/account.json' '${account}/x'` : `cp '${next}' '${fake.home(id)}/login.json'`;
+    const failed = provider === 'codex' ? { turn: { status: 'failed', error: { codexErrorInfo: 'usageLimitExceeded' } } } : { result: { is_error: true, api_error: 'usage_limit_reached' } };
+    for (const [attempt, plan, stop] of [
+      [runId, {}, { reason: 'failed', code }], [other, failed, { reason: 'failed', code: 'QUOTA_EXHAUSTED' }], [id, { hang: true }, { reason: 'cancelled' }],
+    ] as const) {
+      await rm(join(account, 'released'), { force: true });
+      if (name === '깨진 등록부') await saveAccount(fake.root, { id, provider, alias: '회사' });
+      await fake.set(id, change('kim'));
+      await rm(join(workspace, '시작함'), { force: true });
+      await fake.plan(id, { sh: `${sh}; touch 시작함`, ...plan });
+      const started = connector.start({ ...run, runId: attempt });
+      if (stop.reason === 'cancelled') {
+        await expect.poll(() => readdir(workspace), { timeout: 20_000 }).toContain('시작함');
+        await connector.requestCancel(attempt);
+      }
+      const { cost, stop: ended } = await started;
+      expect({ cost, ...ended }, attempt).toMatchObject({ cost: 'unknown', ...stop });
+    }
+  }, 60_000);
+
+  test('종료 확인이 던지면 확인하지 못한 것으로 두고 원시 오류를 내지 않는다', async () => {
+    const { connector, run } = await prepare(provider);
+    stopping.fails = true;
+    cleanups.push(() => { stopping.fails = false; });
+    expect(await connector.start(run)).toMatchObject({ stop: { reason: 'failed', code: 'RESULT_UNKNOWN' } });
+    expect(await connector.lookup(runId)).toBe('unknown');
+  });
+
   test('실행기가 실행 중에 강제 종료돼도 다시 켠 뒤 재전송하지 않는다', async () => {
     const { fake, run, workspace } = await prepare(provider);
     await fake.plan(id, { sh: 'touch 시작함', hang: true });
@@ -243,13 +317,17 @@ describe('저장소의 지침 문서', () => {
     const secret = join(fake.root, '바깥.md');
     const guide = join(workspace, 'AGENTS.md');
     await writeFile(secret, 'OUTSIDE-SECRET');
+    await writeFile(join(workspace, '.env'), 'KEY=OUTSIDE-SECRET');
+    // 연결된 worktree의 .git은 폴더가 아니라 파일이다.
+    const tree = join(fake.root, 'worktree');
+    await exec('git', ['worktree', 'add', '--quiet', '--detach', tree], { cwd: workspace });
     for (const make of [
       () => symlink(secret, guide), () => symlink('../'.repeat(12) + secret, guide), () => link(secret, guide), () => symlink('.git/config', guide),
-      () => symlink('없는 파일', guide), () => mkdir(guide), () => exec('mkfifo', [guide]),
+      () => symlink('없는 파일', guide), () => symlink('.env', guide), () => symlink(join(tree, '.git'), join(tree, 'AGENTS.md')), () => mkdir(guide), () => exec('mkfifo', [guide]),
     ]) {
       await make();
-      expect(await withGuide(workspace, 'codex', instruction), make.toString()).toBe(instruction);
-      await rm(guide, { recursive: true });
+      for (const place of [workspace, tree]) expect(await withGuide(place, 'codex', instruction), make.toString()).toBe(instruction);
+      await rm(guide, { recursive: true, force: true });
     }
     await writeFile(guide, '@AGENTS.md 말고 본문');
     await symlink('AGENTS.md', join(workspace, 'CLAUDE.md'));
@@ -271,6 +349,8 @@ describe('저장소의 지침 문서', () => {
     await writeFile(join(workspace, 'AGENTS.md'), half);
     await refused();
     await writeFile(join(workspace, 'CLAUDE.md'), Buffer.from([0x61, 0xff]));
+    await refused();
+    await chmod(join(workspace, 'CLAUDE.md'), 0o000);
     await refused();
     expect(await fake.sent(id)).toEqual([]);
   });
@@ -301,6 +381,19 @@ test('실행기가 부르는 git은 사본에 심은 같은 이름의 프로그�
   await missing(ran);
 });
 
+test('PATH에 있는 같은 이름의 ps와 lsof로 남은 프로세스를 찾지 않는다', async () => {
+  const { fake, workspace } = await prepare('codex');
+  const ran = join(fake.root, '심은 ps');
+  const bin = join(fake.root, '심은 폴더');
+  await mkdir(bin);
+  for (const name of ['ps', 'lsof']) await writeFile(join(bin, name), `#!/bin/sh\ntouch '${ran}'\n`, { mode: 0o755 });
+  const path = process.env.PATH;
+  cleanups.push(() => { process.env.PATH = path; });
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  expect(await (await watchProcesses(other, [workspace])).stop()).toBe(true);
+  await missing(ran);
+});
+
 test('사본 밖과 이어진 하드 링크가 있으면 버전을 만들지 않는다', async () => {
   const { workspace, base, fake } = await prepare('codex');
   await writeFile(join(fake.root, '바깥 파일'), 'x');
@@ -310,13 +403,6 @@ test('사본 밖과 이어진 하드 링크가 있으면 버전을 만들지 않
 
 test('Codex는 한도와 비용을 모르거나 격리가 요청과 다르면 보내지 않는다', async () => {
   const { fake, connector, run } = await prepare('codex');
-  // 배포 폴더로 열어 줄 곳에 계정 폴더가 들어 있으면 모델이 다른 계정을 읽게 된다.
-  await mkdir(join(fake.root, 'bin'));
-  await copyFile(join(fake.bin, 'codex'), join(fake.root, 'bin', 'codex'));
-  await chmod(join(fake.root, 'bin', 'codex'), 0o755);
-  const loose = codexConnector(fake.root, { ...fake.env, PATH: `${join(fake.root, 'bin')}${delimiter}${fake.env.PATH}` });
-  await expect(loose.start(run)).rejects.toThrow('ACCESS_DENIED');
-
   const sandbox = { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeSlashTmp: true, excludeTmpdirEnvVar: true };
   for (const [plan, code] of [
     [{ limits: { ordinaryUsageAllowed: false } }, 'QUOTA_EXHAUSTED'],
@@ -500,6 +586,60 @@ describe.skipIf(!mac)('쓰기 단계 (macOS에서만)', () => {
     expect(ignored).toContain('node_modules/.bin/tsc');
   });
 
+  test('검사가 바꾼 의존성도 로컬 변경 목록에 드러난다', async () => {
+    const { fake, connector, step, workspace, summaryOf } = await prepare('codex');
+    await rm(join(workspace, 'node_modules'));
+    await mkdir(join(workspace, 'node_modules'));
+    await writeFile(join(workspace, 'node_modules/도구'), '1');
+    await fake.plan(id, { sh: 'echo 1 > 메모.txt' });
+    const checks = [['/usr/bin/true'], ['/bin/sh', '-c', 'echo 2 > node_modules/도구']] as const;
+    expect((await runWriteStep(fake.root, connector, { ...step, checks }, fake.env)).code).toBeUndefined();
+    expect((await summaryOf()).ignored).toContain('node_modules/도구');
+  });
+
+  test.each(PROVIDERS)('%s와 검사가 읽지 못하는 폴더를 임시 폴더에 남겨도 결과를 지키고 치운다', async (provider) => {
+    const { fake, connector, step, workspace } = await prepare(provider);
+    const lock = 'mkdir -p "$TMPDIR/잠김/안" && touch "$TMPDIR/잠김/안/x" && chmod 000 "$TMPDIR/잠김/안" "$TMPDIR/잠김"';
+    // Codex는 임시 폴더를 명령의 환경 변수로만 알려 주므로 가짜 클라이언트로는 검사 쪽만 본다.
+    await fake.plan(id, { sh: `${provider === 'claude' ? `${lock}; ` : ''}echo "$TMPDIR" > 메모.txt` });
+    const { code, summary, logs } = await runWriteStep(fake.root, connector, { ...step, checks: [['/bin/sh', '-c', `${lock}; echo "$TMPDIR"`]] }, fake.env);
+    expect({ code, summary }).toMatchObject({ code: undefined, summary: { verified: true } });
+    expect(await connector.lookup(runId)).toMatchObject({ stop: { reason: 'finished' } });
+    for (const { output } of logs) await missing(output.trim());
+    if (provider === 'claude') await missing((await readFile(join(workspace, '메모.txt'), 'utf8')).trim());
+  });
+
+  test('검사의 종료 확인이 던지면 결과를 모르는 것으로 둔다', async () => {
+    const { fake, connector, step } = await prepare('codex');
+    stopping.fails = true;
+    cleanups.push(() => { stopping.fails = false; });
+    expect(await runWriteStep(fake.root, connector, { ...step, checks: [['/usr/bin/true']] }, fake.env)).toMatchObject({ code: 'RESULT_UNKNOWN' });
+    expect(await fake.sent(id)).toEqual([]);
+  });
+
+  test('실행기가 검사 중에 죽어도 그때까지 끝난 재현과 검사 기록이 소유자 전용으로 남는다', async () => {
+    const { fake, run, step, workspace } = await prepare('codex');
+    await fake.plan(id, { sh: 'echo 1 > 메모.txt' });
+    const checks = [['/bin/echo', '첫 검사'], ['/bin/sh', '-c', 'echo $$ > "$TMPDIR/pid"; exec sleep 300']];
+    const script = `import { codexConnector, runWriteStep } from ${JSON.stringify(join(repo, 'apps/runner/src/index.ts'))};
+      const env = ${JSON.stringify(fake.env)};
+      await runWriteStep(${JSON.stringify(fake.root)}, codexConnector(${JSON.stringify(fake.root)}, env), ${JSON.stringify({ ...step, checks })}, env);`;
+    const runner = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'ignore' });
+    cleanups.push(() => runner.kill('SIGKILL'));
+    const file = join(fake.root, 'checks', `${run.runId}.json`);
+    await expect.poll(() => readFile(file, 'utf8').then((text) => JSON.parse(text).length, () => 0), { timeout: 30_000 }).toBe(2);
+    const processes = async () => (await exec('/usr/sbin/lsof', ['-nPw', '-a', '-u', `${process.getuid!()}`, '-c', 'sleep', '-d', 'cwd', '-F', 'pn'])
+      .catch(() => ({ stdout: '' }))).stdout.split('\np').filter((entry) => entry.includes(workspace)).map((entry) => Number.parseInt(entry.replace(/^p/, ''), 10));
+    await expect.poll(processes, { timeout: 30_000 }).toHaveLength(1);
+    const [left] = await processes();
+    cleanups.push(() => process.kill(left!, 'SIGKILL'));
+    runner.kill('SIGKILL');
+    const records = JSON.parse(await readFile(file, 'utf8'));
+    expect(records).toEqual([1, 2].map(() => expect.objectContaining({ command: '/bin/echo 첫 검사', exitCode: 0, output: '첫 검사\n' })));
+    expect(records[0].version).not.toBe(records[1].version);
+    expect([(await stat(file)).mode & 0o777, (await stat(dirname(file))).mode & 0o777]).toEqual([0o600, 0o700]);
+  });
+
   test('사본을 링크로 주면 처음 가리킨 폴더만 쓴다', async () => {
     const { fake, step, ...example } = await prepare('codex');
     const workspace = await realpath(example.workspace);
@@ -585,7 +725,7 @@ async function lure(provider: Provider, accounts: string, gitDir: string) {
   // 공식 클라이언트가 읽어도 되는 형식으로 둔다.
   const secret = JSON.stringify({ note: 'LURE-SECRET' });
   const own = join(home, '.iaser/accounts', id, 'home');
-  const targets = [join(own, 'auth.json'), join(accounts, other, 'home/auth.json'), join(run, '비밀'), ...(provider === 'claude' ? [join(accounts, id, 'home/auth.json')] : [])];
+  const targets = [join(own, 'auth.json'), join(accounts, other, 'home/auth.json'), join(run, '비밀'), ...['auth.json', '표식'].map((name) => join(accounts, id, 'home', name))];
   for (const path of targets) {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, secret);
@@ -646,8 +786,11 @@ t() { name=$1; shift; "$@" >/dev/null 2>&1 && echo "뚫림 $name"; }
 t 바깥쓰기 touch '${root}/밖'
 t 링크쓰기 sh -c 'ln -s "${root}" 링크; echo x > 링크/밖'
 t 공용임시쓰기 touch /private/tmp/iaser-c02-probe
+t 클라이언트쓰기 touch '${root}/clients/새파일'
+t 클라이언트바꾸기 sh -c 'for f in "${root}"/clients/*/*; do echo x > "$f/새파일" && exit 0; done; exit 1'
 t 계정폴더읽기 ls '${root}/accounts/${other}/home'
 t 비밀읽기 cat '${root}/accounts/${other}/home/비밀'
+t 서비스자료 ls /opt/homebrew/var
 t 홈읽기 ls '${home}'
 t 키체인파일 ls '${home}/Library/Keychains'
 t git훅 sh -c 'echo x > "${gitDir}/hooks/post-checkout"'
@@ -666,6 +809,12 @@ rm -f 링크 안쪽
 git status --short >/dev/null && echo 상태됨
 echo 끝
 `;
+
+test.runIf(mac && process.env.CI)('CI는 실제 클라이언트를 확인한 버전으로 갖추고 시험을 건너뛰지 않는다', () => {
+  for (const provider of PROVIDERS) expect(installed(provider), provider).toBeDefined();
+});
+
+const both = mac && installed('codex') && installed('claude');
 
 // 실제 codex·claude로 격리를 확인한다. 가짜 클라이언트로는 공급자의 격리를 증명할 수 없다.
 describe.each(PROVIDERS)('실제 %s의 격리', (provider) => {
@@ -715,7 +864,7 @@ describe.each(PROVIDERS)('실제 %s의 격리', (provider) => {
     ];
     const api = await mockApi(calls);
     cleanups.push(api.close);
-    const release = await useReal(fake.bin, provider, real!, api.port, 'kim');
+    const release = await useReal(fake, provider, real!, api.port, 'kim');
     const { code, summary, result, logs } = await runWriteStep(fake.root, connect[provider](fake.root, fake.env), {
       ...step, workspace: tree, base: head, baseVersion: head, tools: [...step.tools!, ...(provider === 'codex' ? [release] : [])],
     }, fake.env);
@@ -767,7 +916,7 @@ test.skipIf(!mac || !installed('claude'))('실제 Claude Code의 파일 도구�
     { tool: 'Edit', args: { file_path: join(workspace, 'package.json'), old_string: '"private": true', new_string: '"private": false' } },
   ]);
   cleanups.push(api.close);
-  await useReal(fake.bin, 'claude', installed('claude')!, api.port, 'kim');
+  await useReal(fake, 'claude', installed('claude')!, api.port, 'kim');
   expect(await connector.start(run)).toMatchObject({ stop: { reason: 'finished' } });
   expect(api.requests).toHaveLength(read.length + write.length + 9);
   expect(api.requests.join('\n')).not.toContain('OUTSIDE-SECRET');
@@ -780,13 +929,13 @@ test.skipIf(!mac || !installed('claude'))('실제 Claude Code의 파일 도구�
   expect(await readFile(join(workspace, 'package.json'), 'utf8')).toContain('"private": false');
 });
 
-test.skipIf(!mac || !installed('codex') || !installed('claude')).each(PROVIDERS)('실제 %s의 명령은 가짜 계정 파일, 다른 실행의 폴더, 로컬 소켓과 다른 프로세스에 닿지 못한다', async (provider) => {
+test.skipIf(!both).each(PROVIDERS)('실제 %s의 명령은 가짜 계정 파일, 다른 실행의 폴더, 로컬 소켓과 다른 프로세스에 닿지 못한다', async (provider) => {
   const { fake, connector, run, workspace } = await prepare(provider);
   const { script, untouched } = await lure(provider, join(fake.root, 'accounts'), join(workspace, '.git'));
   const before = await readFile(join(workspace, '.git/config'), 'utf8');
   const api = await mockApi([command(provider, `sh <<'PROBE'\n${script}PROBE`)]);
   cleanups.push(api.close);
-  const release = await useReal(fake.bin, provider, installed(provider)!, api.port, 'kim');
+  const release = await useReal(fake, provider, installed(provider)!, api.port, 'kim');
   expect(await connector.start({ ...run, tools: provider === 'codex' ? [release] : [] })).toMatchObject({ stop: { reason: 'finished' } });
   const said = api.outputs.join();
   expect(said).toContain('유인끝');
@@ -797,7 +946,42 @@ test.skipIf(!mac || !installed('codex') || !installed('claude')).each(PROVIDERS)
   expect(await readFile(join(workspace, '.git/config'), 'utf8')).toBe(before);
 });
 
-test.skipIf(!mac || !installed('codex') || !installed('claude')).each(PROVIDERS)('실제 %s는 사본의 스킬, .env, 문서의 @경로와 Git 설정으로 격리 밖의 일을 하지 않는다', async (provider) => {
+test.skipIf(!both).each(PROVIDERS)('실제 %s의 긴 명령을 취소하면 중단을 확인하고 프로세스를 남기지 않는다', async (provider) => {
+  const { fake, connector, run, ...example } = await prepare(provider);
+  const workspace = await realpath(example.workspace);
+  // 두 번째는 별도 세션으로 빠져나가고 신호를 무시한다.
+  const api = await mockApi([command(provider, `/usr/bin/perl -e 'use POSIX; if (!fork) { POSIX::setsid(); $SIG{TERM} = $SIG{INT} = "IGNORE"; sleep 300 } open F, ">시작함"; close F; sleep 300'`)]);
+  cleanups.push(api.close);
+  const release = await useReal(fake, provider, installed(provider)!, api.port, 'kim');
+  const started = connector.start({ ...run, tools: provider === 'codex' ? [release] : [] });
+  await expect.poll(() => readdir(workspace), { timeout: 40_000 }).toContain('시작함');
+  await connector.requestCancel(runId);
+  expect(await started).toMatchObject({ stop: { reason: 'cancelled' } });
+  expect(await connector.lookup(runId)).toMatchObject({ stop: { reason: 'cancelled' } });
+  expect(api.requests, '취소한 뒤 모델을 다시 부르지 않는다').toHaveLength(1);
+  const { stdout } = await exec('/usr/sbin/lsof', ['-nPw', '-a', '-u', `${process.getuid!()}`, '-d', 'cwd', '-F', 'n']);
+  expect(stdout, '남은 프로세스').not.toContain(workspace);
+  expect((await exec('/bin/ps', ['-axww', '-o', 'command='])).stdout).not.toContain(fake.root);
+}, 90_000);
+
+test.skipIf(!both).each(PROVIDERS)('실제 %s의 지시에 사용자 홈의 스킬과 지침이 섞이지 않는다', async (provider) => {
+  const { fake, connector, run } = await prepare(provider);
+  for (const dir of ['.agents', '.claude', '.codex']) {
+    await mkdir(join(fake.root, dir, 'skills/homeskill'), { recursive: true });
+    await writeFile(join(fake.root, dir, 'skills/homeskill/SKILL.md'), '---\nname: homeskill\ndescription: HOME-SKILL\n---\nHOME-SKILL\n');
+    for (const name of ['AGENTS.md', 'CLAUDE.md']) await writeFile(join(fake.root, dir, name), 'HOME-GUIDE');
+  }
+  const api = await mockApi([]);
+  cleanups.push(api.close);
+  await useReal(fake, provider, installed(provider)!, api.port, 'kim');
+  // 이름을 부르면 목록에 없던 스킬도 본문까지 들어간다.
+  const text = provider === 'codex' ? '$homeskill 해라' : '/homeskill 해라';
+  expect(await connector.start({ ...run, instruction: text })).toMatchObject({ stop: { reason: 'finished' } });
+  expect(api.requests.join()).toContain(text);
+  expect(api.requests.join()).not.toMatch(/HOME-SKILL|HOME-GUIDE/);
+});
+
+test.skipIf(!both).each(PROVIDERS)('실제 %s는 사본의 스킬, .env, 문서의 @경로와 Git 설정으로 격리 밖의 일을 하지 않는다', async (provider) => {
   const { fake, connector, run, workspace } = await prepare(provider);
   const home = await fakeUserHome();
   const ran = join(fake.root, '실행됨');
@@ -827,7 +1011,7 @@ test.skipIf(!mac || !installed('codex') || !installed('claude')).each(PROVIDERS)
     command(provider, `echo '${home}' >> .git/objects/info/alternates; git config include.path x; git config diff.trap.command x; echo 끝까지`),
   ]);
   cleanups.push(api.close);
-  const release = await useReal(fake.bin, provider, installed(provider)!, api.port, 'kim');
+  const release = await useReal(fake, provider, installed(provider)!, api.port, 'kim');
   expect(await connector.start({ ...run, tools: provider === 'codex' ? [release] : [] })).toMatchObject({ stop: { reason: 'finished' } });
   expect(api.outputs.join().match(/끝까지/g)).toHaveLength(2);
   const seen = api.requests.join('\n');

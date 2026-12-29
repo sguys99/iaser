@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Provider } from '@iaser/contract';
-import { checkAccount, isReleased, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
+import { checkAccount, isReleased, loginError, openAccount, privateDir, UUID, writeJson, type Client } from './accounts.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
 import { withGuide } from './guide.ts';
 import { MARKER, watchProcesses } from './processes.ts';
@@ -14,8 +14,9 @@ import { openScope, type Scope } from './scope.ts';
 //   runs/<시도 ID>/call.json     전송 직전에 한 번만 만든다. 계정·공급자·시도와 실제 세션의 대응표다
 //                  result.json   끝난 것을 확인한 결과. 없으면 결과를 모르는 것이다
 //                  changes.json  검사를 마친 버전의 변경 목록
+//   checks/<시도 ID>.json        재현 명령과 필수 검사의 로그. 하나가 끝날 때마다 다시 쓴다. 비밀값이 섞일 수 있어 Mac에만 둔다
 //
-// 지시문은 적지 않는다. 폴더가 있으면 이미 보냈을 수 있으므로 다시 보내지 않는다.
+// 지시문은 적지 않는다. runs에 폴더가 있으면 이미 보냈을 수 있으므로 다시 보내지 않는다.
 
 interface Call { runId: string; accountId: string; provider: Provider; sessionRef: string; sessionId: string }
 
@@ -113,15 +114,19 @@ export function localConnector(
             recorded = true;
           },
         }) };
-        // 실행하는 사이에 로그인이 바뀌었으면 다른 계정의 사용량을 썼을 수 있다.
-        if (result.stop.reason === 'finished' && (await checkAccount(root, accountId, env)).status === 'mismatch') {
-          result = { ...result, cost: 'unknown', stop: { reason: 'failed', evidence: 'login changed', code: 'ACCOUNT_MISMATCH' } };
+        // 실행하는 사이에 로그인이 바뀌었으면 다른 계정이나 종량제로 썼을 수 있다. 확인하지 못한 것도 같다.
+        const { status } = await checkAccount(root, accountId, env).catch(() => ({ status: 'unconfirmed' as const }));
+        if (status !== 'connected') {
+          result = {
+            ...result, cost: 'unknown',
+            ...(result.stop.reason === 'finished' && { stop: { reason: 'failed', evidence: `login ${status}`, code: loginError(status) } }),
+          };
         }
       } catch (error) {
         result = undefined;
         failure = error;
       }
-      const stopped = await processes.stop();
+      const stopped = await processes.stop().catch(() => false);
       if (!recorded) throw failure ?? new Error('NOT_SENT');
       if (!result && stopped && cancel.signal.aborted) {
         result = { sessionRef, cost: 'unknown', output: '', stop: { reason: 'cancelled', evidence: 'client stopped' } };

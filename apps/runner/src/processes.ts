@@ -8,6 +8,7 @@ const STOP_TIMEOUT_MS = 5_000;
 /** 실행기가 띄운 프로그램과 그 자식을 알아보는 환경 변수. */
 export const MARKER = 'IASER_RUN';
 
+/** PATH에 심은 같은 이름의 프로그램을 믿지 않게 절대 경로로 부른다. */
 const lines = async (file: string, args: string[]) => {
   // lsof는 읽지 못한 프로세스가 하나라도 있으면 답을 다 내고도 1로 끝난다.
   const { stdout } = await exec(file, args, { maxBuffer: Infinity }).catch((error: { stdout?: string }) => {
@@ -18,7 +19,7 @@ const lines = async (file: string, args: string[]) => {
 };
 
 const marked = async (mark: string) =>
-  (await lines('ps', [process.platform === 'darwin' ? '-axEww' : 'axeww', '-o', 'pid=,command=']))
+  (await lines('/bin/ps', [process.platform === 'darwin' ? '-axEww' : 'axeww', '-o', 'pid=,command=']))
     .filter((line) => line.includes(`${MARKER}=${mark}`)).map((line) => Number.parseInt(line, 10));
 
 /** 부모를 잃은 채 dirs 안에서 도는 프로세스. macOS는 /bin/sleep 같은 시스템 프로그램의 환경을 보여 주지 않아 표식만으로는 놓친다. */
@@ -27,7 +28,7 @@ async function orphans(dirs: readonly string[]): Promise<number[]> {
   const found: number[] = [];
   let pid = 0;
   let parent = 0;
-  for (const line of await lines('lsof', ['-nPw', '-a', '-u', `${process.getuid!()}`, '-d', 'cwd', '-F', 'pRn'])) {
+  for (const line of await lines(process.platform === 'darwin' ? '/usr/sbin/lsof' : '/usr/bin/lsof', ['-nPw', '-a', '-u', `${process.getuid!()}`, '-d', 'cwd', '-F', 'pRn'])) {
     if (line[0] === 'p') pid = Number(line.slice(1));
     if (line[0] === 'R') parent = Number(line.slice(1));
     if (line[0] === 'n' && parent === 1 && dirs.some((dir) => `${line.slice(1)}/`.startsWith(`${dir}/`))) found.push(pid);

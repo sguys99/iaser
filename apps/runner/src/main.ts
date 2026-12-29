@@ -37,6 +37,7 @@ const ERRORS: Record<string, string> = {
   NOT_REGISTERED: '등록하지 않은 Mac입니다. register를 먼저 실행하세요.',
   ACCOUNT_NOT_FOUND: '이 Mac에 그 계정이 없습니다. 브라우저에서 추가했다면 실행기를 띄운 뒤 다시 하세요.',
   ALIAS_NOT_UNIQUE: '별칭이 같은 계정이 여럿입니다. accounts에 나온 계정 ID를 쓰세요.',
+  NOT_SENT: '공식 클라이언트를 받지 못했거나 iaser가 확인한 배포본과 다릅니다. 네트워크와 디스크 여유 공간을 확인하고 다시 하세요.',
   USAGE: HELP,
 };
 
@@ -102,6 +103,7 @@ async function main([command, ...args]: string[]): Promise<number> {
     const found = (await listAccounts(root)).filter(({ id, alias, released }) => !released && (id === args[0] || alias === args[0]));
     if (found.length !== 1) throw new Error(found.length ? 'ALIAS_NOT_UNIQUE' : 'ACCOUNT_NOT_FOUND');
     const { id, alias } = found[0]!;
+    say('iaser 전용 공식 클라이언트를 확인합니다. 처음이면 약 150MB를 받습니다.');
     const result = await loginAccount(root, id, async (email) =>
       /^y(es)?$/i.test(await ask(`${alias} 계정을 ${email}로 고정할까요? 나중에 바꿀 수 없습니다. [y/N] `)));
     await poke(root);

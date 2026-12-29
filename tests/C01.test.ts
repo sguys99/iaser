@@ -48,7 +48,7 @@ describe('계정 분리', () => {
       ANTHROPIC_BASE_URL: 'x', ANTHROPIC_PROFILE: 'x', ANTHROPIC_CONFIG_DIR: '/other', AWS_PROFILE: 'x', NODE_OPTIONS: '--no-warnings', IASER_ANY: 'x',
     };
     const shared = ['HOME', 'LANG', 'PATH', 'USER'];
-    for (const [provider, own] of [['codex', ['CODEX_HOME']], ['claude', ['ANTHROPIC_CONFIG_DIR', 'CLAUDE_CONFIG_DIR']]] as const) {
+    for (const [provider, own] of [['codex', ['CODEX_HOME']], ['claude', ['ANTHROPIC_CONFIG_DIR', 'CLAUDE_CONFIG_DIR', 'DISABLE_UPDATES']]] as const) {
       const id = await connected(provider, provider);
       const run = await openAccount(fake.root, id, polluted);
       const names = [...own, ...shared].sort();

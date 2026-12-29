@@ -37,7 +37,9 @@ let fake: Awaited<ReturnType<typeof fakeClients>>;
 beforeEach(async () => {
   fake = await fakeClients();
   commands.calls.length = 0;
-  return () => rm(fake.root, { recursive: true, force: true });
+  // 시험이 띄운 실행기를 먼저 끝낸 뒤 지운다. 나중에 건 것부터 돈다.
+  const { root } = fake;
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
 });
 
 /** 기다리는 시간만 줄인다. 공식 클라이언트의 제한 시간은 그대로 둔다. */

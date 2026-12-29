@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { ERROR_CODES, type ErrorCode, type Evidence, type RequestOf } from '@iaser/contract';
-import { clientPath, writeJson } from './accounts.ts';
+import { clientPath, privateDir, writeJson } from './accounts.ts';
 import { runChecks, type CheckRun, type CheckSet } from './checks.ts';
 import type { Connector, ConnectorResult, ConnectorRun } from './connector.ts';
 import { runDir } from './runs.ts';
@@ -47,16 +47,19 @@ export async function runWriteStep(root: string, connector: Connector, step: Wri
   // 링크로 받았으면 처음 가리킨 폴더만 쓴다. 도중에 링크를 바꿔도 다른 폴더를 검사하지 않는다.
   run.workspace = await realpath(run.workspace);
   const logs: CheckRun[] = [];
+  /** 실행기가 도중에 죽어도 남도록 하나가 끝날 때마다 적는다. */
+  const onCheck = async (done: CheckRun) => {
+    logs.push(done);
+    await writeJson(join(await privateDir(join(root, 'checks')), `${basename(runDir(root, run.runId))}.json`), logs);
+  };
   /** 검사마다 새 범위를 열어 공급자가 임시 폴더에 남긴 것을 물려받지 않는다. */
   const check = async (set: CheckSet) => {
     const scope = await openScope(root, run.workspace, run.tools);
     try {
-      const records = await runChecks({
-        workspace: scope.workspace, base, checks: set, scope,
+      return await runChecks({
+        workspace: scope.workspace, base, checks: set, scope, onCheck,
         env: { PATH: clientPath(env.PATH), HOME: scope.temp, TMPDIR: scope.temp, LANG: env.LANG },
       });
-      logs.push(...records.checks);
-      return records;
     } finally {
       await scope.remove();
     }
@@ -81,11 +84,13 @@ export async function runWriteStep(root: string, connector: Connector, step: Wri
     if (result.stop.reason === 'cancelled') return { code: 'CANCELLED', result, logs };
     if (result.stop.reason === 'failed') return { code: result.stop.code ?? 'PROVIDER_FAILED', result, logs };
     const after = await readWorkspace(run.workspace, base);
-    const ignored = await touchedSince(run.workspace, [...new Set([...before.ignored, ...after.ignored])], since);
+    await touchedSince(run.workspace, [...new Set([...before.ignored, ...after.ignored])], since);
 
     const { version, checks: ran } = await check(required);
-    const { version: now, changes } = await readWorkspace(run.workspace, base);
+    const { version: now, changes, ignored: last } = await readWorkspace(run.workspace, base);
     if (now !== version) return { code: 'VERSION_CHANGED', result, logs };
+    // 검사가 바꾼 의존성도 넣는다.
+    const ignored = await touchedSince(run.workspace, [...new Set([...before.ignored, ...after.ignored, ...last])], since);
     const changesRef = randomUUID();
     await writeJson(join(runDir(root, run.runId), 'changes.json'), { changesRef, version, changes, ignored });
 

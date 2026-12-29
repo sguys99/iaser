@@ -43,19 +43,15 @@ jobs:
       # pnpm/action-setup은 node_modules 안에 설치한다. 실행기는 그런 폴더의 프로그램을 쓰지 않으므로 Node 옆에 둔다.
       - run: npm install --global --ignore-scripts "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
-      # 공식 배포본을 버전과 해시로 고정한다. 로그인하지 않고 시험의 모의 API에만 붙인다.
+      # 실행기의 설치 코드로 apps/runner/clients.json에 고정한 공식 배포본을 받는다. 로그인하지 않고 시험의 모의 API에만 붙인다.
       - run: |
-          get() {
-            mkdir -p "$RUNNER_TEMP/clients/$1"
-            curl --fail --silent --show-error --location --output "$RUNNER_TEMP/$1.tgz" "https://registry.npmjs.org/$2"
-            test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/$1.tgz" | base64)" = "$3"
-            tar -xzf "$RUNNER_TEMP/$1.tgz" -C "$RUNNER_TEMP/clients/$1" --strip-components 1
-            echo "$RUNNER_TEMP/clients/$1/$4" >> "$GITHUB_PATH"
-          }
-          get codex @openai/codex/-/codex-0.179.0-darwin-arm64.tgz JOzMa/uSwC1HH4qnyNtWF9Mr5cwjF1ZEyC+JlahIja13aBw8K1rEKdSJhYSUddG2aprUwlaIPHAtjs8QSQjnMg== vendor/aarch64-apple-darwin/bin
-          get claude @anthropic-ai/claude-code-darwin-arm64/-/claude-code-darwin-arm64-2.1.358.tgz ygAGn2BPSlrr3kACiuPG5P3keIb4MEJaUFVWIdquH2Y+3cTrIwWKCowp1HqBfQi3UUS+q0YCMK0v3LqucM0Q2A== .
+          node --input-type=module >> "$GITHUB_PATH" <<'JS'
+          import { dirname } from 'node:path';
+          const { installClient } = await import(`${process.cwd()}/apps/runner/src/clients.ts`);
+          for (const name of ['codex', 'claude']) console.log(dirname((await installClient(`${process.env.RUNNER_TEMP}/iaser`, name)).file));
+          JS
       - run: codex --version && claude --version
-      - run: pnpm exec vitest run tests/B01.test.ts tests/C01.test.ts tests/C01.runner.test.ts tests/C02.test.ts
+      - run: pnpm exec vitest run tests/B01.test.ts tests/C01.test.ts tests/C01.runner.test.ts tests/C02.test.ts tests/C02.clients.test.ts
 
   db:
     runs-on: ubuntu-latest

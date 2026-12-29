@@ -3,9 +3,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Cost, ErrorCode } from '@iaser/contract';
+import { installClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
-import { SYSTEM_DIRS, type Scope } from './scope.ts';
+import { SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
 const TOOLS = ['Bash', 'Edit', 'Read', 'Write'];
 
@@ -15,7 +16,8 @@ type Fields = Record<string, unknown>;
 const settings = ({ workspace, temp, gitDirs, tools }: Scope) => ({
   permissions: {
     allow: ['Bash', `Edit(/${workspace}/**)`],
-    deny: gitDirs.flatMap((dir) => [`Edit(/${dir})`, `Edit(/${dir}/**)`]),
+    // Read 거부는 명령의 격리에도 적용된다.
+    deny: [...gitDirs.flatMap((dir) => [`Edit(/${dir})`, `Edit(/${dir}/**)`]), ...SERVICE_DIRS.map((dir) => `Read(/${dir}/**)`)],
     blockReadsOutsideWorkingDirectories: true,
     blockWritesOutsideWorkingDirectories: true,
   },
@@ -48,11 +50,12 @@ const expected = (init: Fields, sessionId: string, { workspace }: Scope) =>
   && Array.isArray(init.mcp_servers) && init.mcp_servers.length === 0
   && Array.isArray(init.tools) && [...init.tools as string[]].sort().join() === TOOLS.join();
 
-async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
+async function drive({ client, scope, instruction, cancelled, record, ...run }: Drive) {
   const sessionId = randomUUID();
+  const { file: program } = await installClient(client.root, 'claude');
   // 인수에는 허용 경로가 드러나지 않게 파일로 준다. 실행 범위 밖에 두어 모델이 읽거나 고치지 못한다.
   const folder = await mkdtemp('/tmp/iaser-settings-');
-  const remove = () => rm(folder, { recursive: true, force: true });
+  const remove = () => rm(folder, { recursive: true, force: true }).catch(() => undefined);
   const file = join(folder, 'settings.json');
   try {
     await writeFile(file, JSON.stringify(settings(scope)), { mode: 0o600 });
@@ -61,10 +64,10 @@ async function drive({ scope, instruction, cancelled, record, ...run }: Drive) {
     await remove();
     throw error;
   }
-  const child = run.spawn('claude', args(file, sessionId), scope.workspace, {
+  const child = run.spawn(program, args(file, sessionId), scope.workspace, {
     CLAUDE_CODE_TMPDIR: scope.temp, TMPDIR: scope.temp, GIT_CONFIG_GLOBAL: '/dev/null',
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1',
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
   });
   let seen: Cost | undefined;
   let code: ErrorCode | undefined;

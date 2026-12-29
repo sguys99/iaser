@@ -30,7 +30,7 @@ async function run(command: readonly string[], cwd: string, env: NodeJS.ProcessE
     child.on('error', reject);
     // 뒤에 남은 자식이 출력을 쥐고 있으면 close가 오지 않는다.
     child.on('exit', () => {
-      stopped = processes.stop();
+      stopped = processes.stop().catch(() => false);
       stopped.then((all) => {
         if (!all) reject(new Error('RESULT_UNKNOWN'));
       }, reject);
@@ -55,8 +55,10 @@ export async function runChecks(options: {
   env: NodeJS.ProcessEnv;
   /** 검사를 가둘 범위. 모델이 고친 코드를 돌릴 때는 반드시 준다. null은 이 저장소의 예제처럼 믿는 코드에만 쓴다. */
   scope: Scope | null;
+  /** 검사 하나가 끝날 때마다 부른다. */
+  onCheck?: (check: CheckRun) => Promise<void>;
 }): Promise<{ version: string; checks: CheckRun[] }> {
-  const { workspace, base, checks, env, scope } = options;
+  const { workspace, base, checks, env, scope, onCheck } = options;
   if (checks.length === 0) throw new Error('CHECK_MISSING');
   const prefix = scope ? await sandboxPrefix(scope) : [];
   const dirs = scope ? [scope.workspace, scope.temp] : [];
@@ -65,7 +67,9 @@ export async function runChecks(options: {
   for (const check of checks) {
     const result = await run([...prefix, ...check], workspace, env, dirs);
     if ((await workspaceVersion(workspace, base)) !== version) throw new Error('VERSION_CHANGED');
-    records.push({ command: check.join(' '), version, ...result });
+    const record = { command: check.join(' '), version, ...result };
+    records.push(record);
+    await onCheck?.(record);
   }
   return { version, checks: records };
 }

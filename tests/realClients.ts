@@ -1,22 +1,24 @@
+import { execFileSync } from 'node:child_process';
 import { accessSync, constants, realpathSync } from 'node:fs';
 import { chmod, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { delimiter, dirname, join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { Provider } from '@iaser/contract';
-import { codexLogin, claudeLogin } from './fakeClients.ts';
+import pins from '../apps/runner/clients.json' with { type: 'json' };
+import { codexLogin, claudeLogin, type fakeClients } from './fakeClients.ts';
 
 // 이 Mac에 설치된 실제 codex와 claude를 임시 설정 폴더와 이 컴퓨터의 모의 API로 돌린다. 계정, 구독, 키체인을 쓰지 않는다.
-// 제품 코드는 그대로 두고 PATH 앞의 껍데기가 로그인 답과 API 주소만 바꾼다. 격리 설정에는 손대지 않는다.
+// 제품 코드는 그대로 두고 전용 클라이언트 자리에 놓은 껍데기가 로그인 답과 API 주소만 바꾼다. 격리 설정에는 손대지 않는다.
 
 export type ToolCall = { tool: string; args: object };
 
-/** 설치된 실제 프로그램. 없으면 undefined. */
-export function installed(name: string): string | undefined {
+/** PATH에 있는 실제 프로그램 가운데 확인한 버전. 없으면 undefined. CI는 실행기의 설치 코드로 받아 PATH에 넣는다. */
+export function installed(name: Provider): string | undefined {
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     try {
       accessSync(join(dir, name), constants.X_OK);
-      return realpathSync(join(dir, name));
+      if (execFileSync(join(dir, name), ['--version'], { encoding: 'utf8' }).split(/\s/).includes(pins[name].version)) return realpathSync(join(dir, name));
     } catch {
       // 다음 폴더를 본다.
     }
@@ -72,11 +74,12 @@ export async function mockApi(calls: ToolCall[]) {
 }
 
 /** 가짜 클라이언트 자리에 실제 프로그램을 부르는 껍데기를 놓는다. */
-export async function useReal(bin: string, provider: Provider, real: string, port: number, name: string) {
+export async function useReal({ bin, program }: Awaited<ReturnType<typeof fakeClients>>, provider: Provider, real: string, port: number, name: string) {
   const script = provider === 'codex' ? `#!/usr/bin/env node
 const { spawn } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const asked = new Map();
+if (process.argv.includes('--version')) return void spawn(${JSON.stringify(real)}, ['--version'], { stdio: 'inherit' });
 const child = spawn(${JSON.stringify(real)}, [...process.argv.slice(2), '-c', 'model_providers.mock={name="mock",base_url="http://127.0.0.1:${port}/v1",wire_api="responses"}', '-c', 'model_provider="mock"'], { stdio: ['pipe', 'pipe', 'ignore'] });
 createInterface({ input: process.stdin }).on('line', (line) => {
   const { id, method } = JSON.parse(line);
@@ -98,8 +101,8 @@ fi
 export ANTHROPIC_BASE_URL=http://127.0.0.1:${port} CLAUDE_CODE_OAUTH_TOKEN=test-token
 exec ${JSON.stringify(real)} "$@"
 `;
-  await writeFile(join(bin, provider), script);
-  await chmod(join(bin, provider), 0o755);
+  await writeFile(program(provider), script);
+  await chmod(program(provider), 0o755);
   // Claude Code는 로그인을 찾으려고 security를 부른다. 시험이 이 Mac의 키체인에 닿지 않게 없다고 답한다.
   await writeFile(join(bin, 'security'), '#!/bin/sh\nexit 44\n');
   await chmod(join(bin, 'security'), 0o755);
