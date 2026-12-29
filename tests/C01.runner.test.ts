@@ -1,6 +1,6 @@
 import { spawn, type execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
@@ -126,6 +126,93 @@ const start = async () => {
   };
   return { state, config, saved, logs, run, row };
 };
+
+/** 두 공급자의 배포본 요청을 대신 받는 서버. 해시가 다른 것을 주거나, 받는 중에 멈춘다. 진짜 저장소에는 닿지 않는다. */
+const fakeRegistry = async () => {
+  const served = { urls: [] as string[], hang: false };
+  const server = createServer((request, response) => {
+    served.urls.push(request.url!);
+    response.writeHead(200, { 'content-length': 100 });
+    if (served.hang) response.write('x');
+    else response.end('x'.repeat(100));
+  });
+  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  onTestFinished(() => { server.closeAllConnections(); server.close(); });
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const real = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+    real(typeof input === 'string' ? input.replace('https://registry.npmjs.org', origin) : input, init));
+  onTestFinished(() => spy.mockRestore());
+  return { served, origin };
+};
+/** 확인한 버전이 바뀌어 전용 클라이언트가 없는 상태. */
+const forget = (...providers: string[]) => Promise.all(providers.map((name) => rm(join(fake.root, 'clients', name), { recursive: true })));
+
+describe('전용 클라이언트를 받지 못할 때', () => {
+  test('계정이 여럿이고 실행기가 다시 떠도 한 번만 받고, 한 시간 뒤에 다시 받는다. 명령으로 부르면 바로 받는다', async () => {
+    hurry();
+    const { state, logs, run, row } = await start();
+    await row('codex', 'one');
+    await row('codex', 'two');
+    const gone = await row('codex', 'gone');
+    gone.released_at = '2026-12-29T00:00:00Z';
+    await forget('codex');
+    const { served, origin } = await fakeRegistry();
+    /** 서버와 다섯 번 맞춘다. */
+    const rounds = async () => {
+      const lists = () => state.bodies.filter((body) => body === '').length;
+      const [daemon, before] = [run(), lists()];
+      await until(lists).toBeGreaterThanOrEqual(before + 5);
+      daemon.stop.abort();
+      await daemon.done;
+    };
+    await rounds();
+    await rounds();
+    expect(state.rows.map(({ status }) => status)).toEqual(['unconfirmed', 'unconfirmed', 'unchecked']);
+    expect(await readdir(join(fake.root, 'accounts', gone.id))).toContain('released');
+    expect(served.urls).toHaveLength(1);
+    expect(logs.join('\n')).toContain('NOT_SENT');
+
+    const old = new Date(Date.now() - 61 * 60_000);
+    const dir = join(fake.root, 'clients/codex');
+    for (const name of await readdir(dir)) await utimes(join(dir, name), old, old);
+    await rounds();
+    expect(served.urls).toHaveLength(2);
+
+    // 사용자가 부른 명령은 기다리지 않는다.
+    const preload = join(fake.root, 'preload.mjs');
+    await writeFile(preload, `const real = fetch; globalThis.fetch = (url, init) => real(String(url).replace('https://registry.npmjs.org', '${origin}'), init);`);
+    await symlink(fake.root, join(fake.root, '.iaser'));
+    const command = async (...args: string[]) => {
+      const child = spawn(process.execPath, ['--import', preload, fileURLToPath(new URL('../apps/runner/src/main.ts', import.meta.url)), ...args], { env: fake.env });
+      let output = '';
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => { output += chunk.toString(); });
+      await new Promise((resolve) => { child.on('close', resolve); });
+      return output;
+    };
+    const login = await command('login', 'one');
+    expect(served.urls).toHaveLength(3);
+    expect(login).toMatch(/받습니다[^]*받지 못했/);
+    const accounts = await command('accounts');
+    expect(served.urls, '계정이 둘이어도 한 번').toHaveLength(4);
+    for (const name of ['one', 'two']) expect(accounts).toMatch(new RegExp(`받습니다[^]*${name} +codex +전용 클라이언트가 없어`));
+  });
+
+  test('받다가 멈춰도 다른 공급자 계정의 상태 보고와 해제를 처리한다', async () => {
+    const { state, run, row } = await start();
+    await row('codex', 'stuck');
+    const [claude, gone] = [await row('claude', 'live'), await row('claude', 'gone')];
+    gone.released_at = '2026-12-29T00:00:00Z';
+    await forget('codex');
+    const { served } = await fakeRegistry();
+    served.hang = true;
+    run();
+    await until(() => served.urls.length).toBe(1);
+    await until(() => claude.status, 10_000).toBe('connected');
+    await until(() => readdir(join(fake.root, 'accounts', gone.id)), 10_000).toContain('signed-out');
+    await until(() => state.rows[0]!.status, 10_000).toBe('unconfirmed');
+  });
+});
 
 describe('서버와 맞추기', () => {
   test('등록부가 깨졌거나 확인하지 못한 계정은 확인 실패로 보고하고, 나머지 계정은 계속 맞춘다', async () => {

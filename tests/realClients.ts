@@ -11,7 +11,8 @@ import { codexLogin, claudeLogin, type fakeClients } from './fakeClients.ts';
 // 이 Mac에 설치된 실제 codex와 claude를 임시 설정 폴더와 이 컴퓨터의 모의 API로 돌린다. 계정, 구독, 키체인을 쓰지 않는다.
 // 제품 코드는 그대로 두고 전용 클라이언트 자리에 놓은 껍데기가 로그인 답과 API 주소만 바꾼다. 격리 설정에는 손대지 않는다.
 
-export type ToolCall = { tool: string; args: object };
+/** input은 Codex의 코드 모드(exec)에 주는 JavaScript다. */
+export type ToolCall = { tool: string; args: object; input?: string };
 
 /** PATH에 있는 실제 프로그램 가운데 확인한 버전. 없으면 undefined. CI는 실행기의 설치 코드로 받아 PATH에 넣는다. */
 export function installed(name: Provider): string | undefined {
@@ -54,7 +55,8 @@ export async function mockApi(calls: ToolCall[]) {
       if (codex) {
         send('response.created', { response: { id } });
         send('response.output_item.done', { output_index: 0, item: call
-          ? { type: 'function_call', call_id: id, name: call.tool, arguments: JSON.stringify(call.args) }
+          ? call.input !== undefined ? { type: 'custom_tool_call', call_id: id, name: call.tool, input: call.input }
+            : { type: 'function_call', call_id: id, name: call.tool, arguments: JSON.stringify(call.args) }
           : { type: 'message', role: 'assistant', id, content: [{ type: 'output_text', text: '모든 검사를 통과했습니다.' }] } });
         send('response.completed', { response: { id, usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } } });
       } else {

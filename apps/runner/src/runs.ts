@@ -96,7 +96,10 @@ export function localConnector(
       const prompt = await withGuide(scope.workspace, provider, instruction);
       const sessionRef = randomUUID();
       const processes = await watchProcesses(sessionRef, [scope.workspace, scope.temp]);
-      const client = await openAccount(root, accountId, env);
+      const client = await openAccount(root, accountId, env).catch((cause: Error) => {
+        // 계정 폴더가 링크로 바뀌었거나 등록부가 깨졌다. 규격에는 확인할 수 없는 계정이다.
+        throw /^(FOLDER_NOT_PRIVATE|ACCOUNT_NOT_FOUND)$/.test(cause.message) ? new Error('ACCOUNT_MISMATCH', { cause }) : cause;
+      });
       if (client.account.provider !== provider) throw new Error('ACCESS_DENIED');
       let recorded = false;
       let result: ConnectorResult | undefined;
@@ -114,7 +117,15 @@ export function localConnector(
             recorded = true;
           },
         }) };
-        // 실행하는 사이에 로그인이 바뀌었으면 다른 계정이나 종량제로 썼을 수 있다. 확인하지 못한 것도 같다.
+      } catch (error) {
+        result = undefined;
+        failure = error;
+      }
+      const stopped = await processes.stop().catch(() => false);
+      if (!recorded) throw failure ?? new Error('NOT_SENT');
+      if (result) {
+        // 실행하는 사이에 로그인이 바뀌었으면 다른 계정이나 종량제로 썼을 수 있다. 확인하지 못한 것도 같다. 남은 프로세스가 확인한 뒤에
+        // 바꾸지 못하게 모두 끝내고 본다.
         const { status } = await checkAccount(root, accountId, env).catch(() => ({ status: 'unconfirmed' as const }));
         if (status !== 'connected') {
           result = {
@@ -122,12 +133,7 @@ export function localConnector(
             ...(result.stop.reason === 'finished' && { stop: { reason: 'failed', evidence: `login ${status}`, code: loginError(status) } }),
           };
         }
-      } catch (error) {
-        result = undefined;
-        failure = error;
       }
-      const stopped = await processes.stop().catch(() => false);
-      if (!recorded) throw failure ?? new Error('NOT_SENT');
       if (!result && stopped && cancel.signal.aborted) {
         result = { sessionRef, cost: 'unknown', output: '', stop: { reason: 'cancelled', evidence: 'client stopped' } };
       }

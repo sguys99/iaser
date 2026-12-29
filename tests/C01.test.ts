@@ -56,6 +56,11 @@ describe('계정 분리', () => {
       expect(run.env[provider === 'codex' ? 'CODEX_HOME' : 'CLAUDE_CONFIG_DIR']).toBe(fake.home(id));
       // 실제로 띄운 프로세스가 받은 것. macOS가 스스로 넣는 값은 뺀다.
       const received = (await fake.calls(id)).at(-1)!.env;
+      // 로그인, 확인, 로그아웃 모두 자동 업데이트를 끈다. Claude Code는 위의 DISABLE_UPDATES로 끈다.
+      await releaseAccount(fake.root, id, fake.env);
+      const calls = await fake.calls(id);
+      expect(calls.map(({ args }) => args)).toEqual(expect.arrayContaining(provider === 'codex' ? ['login', 'app-server', 'logout'] : ['auth logout']));
+      for (const { options } of calls) expect(options).toEqual(provider === 'codex' ? ['-c', 'check_for_update_on_startup=false'] : []);
       expect(Object.keys(received).filter((name) => name !== '__CF_USER_TEXT_ENCODING').sort()).toEqual(names);
       expect(Object.values(received)).not.toContain('/other');
       if (provider === 'claude') await expect(access(received.ANTHROPIC_CONFIG_DIR!)).rejects.toThrow();

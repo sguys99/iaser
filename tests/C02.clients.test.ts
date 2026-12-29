@@ -8,10 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { installClient } from '@iaser/runner';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { installClient, openClient } from '@iaser/runner';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // 전용 클라이언트의 설치. 진짜 배포본 대신 이 컴퓨터의 서버가 주는 작은 묶음을 임시 폴더에 받는다.
+
+const disk = vi.hoisted(() => ({ full: false }));
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  return { ...real, statfs: async (path: string) => ({ ...await real.statfs(path), ...(disk.full && { bavail: 1 }) }) };
+});
 
 const exec = promisify(execFile);
 const module_ = fileURLToPath(new URL('../apps/runner/src/clients.ts', import.meta.url));
@@ -49,7 +55,7 @@ async function pack(version: string): Promise<Buffer> {
   return readFile(join(dir, 'x.tgz'));
 }
 const pin = (version = '1') => ({ version, url, sha512: createHash('sha512').update(served.body).digest('base64'), bin: 'bin/codex' });
-const versions = () => readdir(join(root, 'clients/codex'));
+const versions = async () => (await readdir(join(root, 'clients/codex'))).filter((name) => !name.endsWith('.tried'));
 const run = async (file: string) => (await exec(file)).stdout.trim();
 
 test('해시가 맞는 배포본을 소유자 전용 폴더에 한 번만 받고, 설치 스크립트를 돌리지 않는다', async () => {
@@ -77,7 +83,30 @@ test('해시가 다르거나, 끊기거나, 없거나, 실행 파일이 없으�
     await refused({});
   }
   served.mode = 'all';
+  const { count } = served;
+  disk.full = true;
+  cleanups.push(() => { disk.full = false; });
+  await refused({});
+  expect(served.count, '공간이 모자라면 받기 시작하지 않는다').toBe(count);
+  disk.full = false;
   expect(await run((await installClient(root, 'codex', good)).file)).toBe('1');
+});
+
+test('받다가 멈추면 30초 안에 끊는다', async () => {
+  served.mode = 'hang';
+  const real = setTimeout;
+  const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((work: () => void, ms = 0) => real(work, ms === 30_000 ? 300 : ms)) as typeof setTimeout);
+  cleanups.push(() => spy.mockRestore());
+  await expect(installClient(root, 'codex', pin())).rejects.toThrow('NOT_SENT');
+  expect(await versions()).toEqual([]);
+});
+
+test('실행기는 기다리지 않고 뒤에서 한 번만 받고, 받은 뒤에는 그것을 쓴다', async () => {
+  const open = () => openClient(root, 'codex', pin()).then(({ file }) => file, (error: Error) => error.message);
+  expect(await Promise.all([open(), open()])).toEqual(['NOT_SENT', 'NOT_SENT']);
+  await expect.poll(open).toBe(join(root, 'clients/codex/1/bin/codex'));
+  expect(served.count).toBe(1);
+  expect(await readdir(join(root, 'clients/codex'))).toEqual(['1']);
 });
 
 const install = () => spawn(process.execPath, ['--input-type=module', '-e',

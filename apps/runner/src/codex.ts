@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process';
 import type { Cost, ErrorCode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
 import { CODEX_OPTIONS, confirmLogin, readCodexAccount } from './accounts.ts';
-import { installClient } from './clients.ts';
+import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
 import { checkOpen, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
@@ -87,7 +87,14 @@ function config({ workspace, temp, gitDirs, tools }: Scope, release: string) {
     shell_environment_policy: { exclude: ['GIT_DIR'], set: { HOME: temp, TMPDIR: temp, TMPPREFIX: join(temp, 'zsh'), GIT_CONFIG_GLOBAL: '/dev/null' } },
     allow_login_shell: false,
     web_search: 'disabled',
-    features: { apps: false, plugins: false, hooks: false, multi_agent: false, goals: false, shell_snapshot: false, image_generation: false },
+    // features의 multi_agent만으로는 모델 목록이 정한 하위 에이전트 도구가 꺼지지 않는다.
+    agents: { enabled: false },
+    tools: { experimental_request_user_input: { enabled: false } },
+    features: {
+      apps: false, plugins: false, hooks: false, multi_agent: false, goals: false, shell_snapshot: false, image_generation: false,
+      browser_use: false, browser_use_external: false, in_app_browser: false, computer_use: false, remote_plugin: false, tool_suggest: false,
+      skill_mcp_dependency_install: false, workspace_dependencies: false, model_catalog_lookup: false, sleep_tool: false,
+    },
   };
 }
 
@@ -109,7 +116,7 @@ async function drive({ client, scope, instruction, cancelled, record, ...run }: 
   // App Server는 격리 밖에서 git status를 불러 저장소 설정의 필터를 실행한다. 필터가 사본의 스크립트면 모델이 고친 코드가 격리 밖에서
   // 돈다. App Server의 git만 저장소를 찾지 못하게 하고, 격리된 명령에는 GIT_DIR을 넘기지 않는다.
   // HOME을 그대로 주면 지시문의 `$이름`이 사용자의 ~/.agents/skills를 불러온다. 로그인은 HOME이 아니라 CODEX_HOME에 있다.
-  const { file, dir: release } = await installClient(root, 'codex');
+  const { file, dir: release } = await openClient(root, 'codex');
   await checkOpen(root, [release]);
   const child = run.spawn(file, [...CODEX_OPTIONS, 'app-server'], client.home, { GIT_DIR: '/dev/null', HOME: client.home });
   const server = connect(child, (method, params) => {

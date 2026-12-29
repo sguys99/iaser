@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { accountIds, checkAccount, listAccounts, loginAccount, privateDir } from './accounts.ts';
+import type { Provider } from '@iaser/contract';
+import { accountIds, checkAccount, listAccounts, loginAccount, pinnedSubject, privateDir } from './accounts.ts';
+import { installClient } from './clients.ts';
 import { holdRunner, poke, runDaemon } from './daemon.ts';
 import { install, uninstall } from './launchd.ts';
 import { keychain, register, STATUS_TEXT, type Config } from './server.ts';
@@ -63,6 +65,9 @@ async function ask(question: string, hidden = false): Promise<string> {
 
 const say = (line: string) => console.log(line);
 const root = join(homedir(), '.iaser');
+/** 전용 클라이언트가 없으면 알리고 바로 받는다. */
+const prepare = (provider: Provider) =>
+  installClient(root, provider, undefined, () => say(`iaser 전용 ${provider}를 받습니다. 약 150MB이며 처음이거나 확인한 버전이 바뀌었을 때만 받습니다.`));
 
 async function readConfig(): Promise<Config | undefined> {
   try {
@@ -91,19 +96,25 @@ async function main([command, ...args]: string[]): Promise<number> {
     const accounts = await listAccounts(root);
     const ids = await accountIds(root);
     if (ids.length === 0) say('이 Mac에 계정이 없습니다.');
+    const prepared = new Set<Provider>();
     for (const id of ids) {
       const account = accounts.find((each) => each.id === id);
+      // 로그인한 적이 없는 계정은 클라이언트 없이도 상태를 안다.
+      if (account && !account.released && !prepared.has(account.provider) && await pinnedSubject(root, id)) {
+        prepared.add(account.provider);
+        await prepare(account.provider).catch(({ message }: Error) => say(ERRORS[message] ?? ERRORS.NOT_SENT!));
+      }
       const [status, login] = account?.released ? [STATUS_TEXT.released] : await checkAccount(root, id).then(
         (checked) => [STATUS_TEXT[checked.status], checked.login],
-        ({ message }: Error) => [message === 'FOLDER_NOT_PRIVATE' ? ERRORS[message] : STATUS_TEXT.unconfirmed],
+        ({ message }: Error) => [message === 'FOLDER_NOT_PRIVATE' ? ERRORS[message] : message === 'NOT_SENT' ? '전용 클라이언트가 없어 확인하지 못함' : STATUS_TEXT.unconfirmed],
       );
       say([account?.alias, account?.provider, login, status, id].filter(Boolean).join('  '));
     }
   } else if (command === 'login' && args.length === 1) {
     const found = (await listAccounts(root)).filter(({ id, alias, released }) => !released && (id === args[0] || alias === args[0]));
     if (found.length !== 1) throw new Error(found.length ? 'ALIAS_NOT_UNIQUE' : 'ACCOUNT_NOT_FOUND');
-    const { id, alias } = found[0]!;
-    say('iaser 전용 공식 클라이언트를 확인합니다. 처음이면 약 150MB를 받습니다.');
+    const { id, alias, provider } = found[0]!;
+    await prepare(provider);
     const result = await loginAccount(root, id, async (email) =>
       /^y(es)?$/i.test(await ask(`${alias} 계정을 ${email}로 고정할까요? 나중에 바꿀 수 없습니다. [y/N] `)));
     await poke(root);

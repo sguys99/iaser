@@ -14,14 +14,15 @@ const { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileS
 const { basename, join } = require('node:path');
 const codex = basename(process.argv[1]) === 'codex';
 const home = codex ? process.env.CODEX_HOME : process.env.CLAUDE_CONFIG_DIR;
-// 자동 업데이트를 끄는 공통 옵션은 뺀다.
-const args = process.argv.slice(process.argv[2] === '-c' ? 4 : 2).join(' ');
+// 앞에 붙는 공통 옵션은 따로 적는다.
+const options = process.argv[2] === '-c' ? process.argv.slice(2, 4) : [];
+const args = process.argv.slice(2 + options.length).join(' ');
 if (args === '--version') {
   console.log(existsSync(join(home, 'version')) ? readFileSync(join(home, 'version'), 'utf8') : codex ? 'codex-cli PIN_CODEX' : 'PIN_CLAUDE (Claude Code)');
   process.exit(0);
 }
 const file = (name) => join(home, name);
-appendFileSync(file('calls.jsonl'), JSON.stringify({ args, env: process.env }) + '\\n');
+appendFileSync(file('calls.jsonl'), JSON.stringify({ args, options, env: process.env }) + '\\n');
 const read = () => (existsSync(file('login.json')) ? JSON.parse(readFileSync(file('login.json'), 'utf8')) : null);
 const now = read();
 // turn.json이 이번 실행에서 할 일이다. sh는 모델 대신 작업 사본에서 돌리는 명령이다.
@@ -143,6 +144,6 @@ export async function fakeClients() {
     sent: async (id: string) => (await readFile(join(home(id), 'sent.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean)
       .map((line) => JSON.parse(line) as string),
     calls: async (id: string) => (await readFile(join(home(id), 'calls.jsonl'), 'utf8')).trim().split('\n')
-      .map((line) => JSON.parse(line) as { args: string; env: Record<string, string> }),
+      .map((line) => JSON.parse(line) as { args: string; options: string[]; env: Record<string, string> }),
   };
 }

@@ -4,7 +4,7 @@ import { delimiter, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { AccountStatus, Provider } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
-import { installClient } from './clients.ts';
+import { openClient } from './clients.ts';
 
 // 이 Mac의 계정 등록부. 계정마다 폴더 하나를 쓴다.
 //
@@ -174,7 +174,7 @@ const text = (value: unknown) => (typeof value === 'string' && value !== '' ? va
  * 스스로 정상 종료했을 때만 참이다. 묶음에서 빠져나간 프로세스가 출력을 쥐고 있어도 제한 시간이 지나면 기다리지 않는다.
  */
 async function ask({ root, account, home, env }: Client, args: string[], input = '', onLine: (line: string) => boolean = () => false) {
-  const { file } = await installClient(root, account.provider);
+  const { file } = await openClient(root, account.provider);
   return new Promise<boolean>((resolve) => {
     const child = spawn(file, args, { cwd: home, env, stdio: ['pipe', 'pipe', 'ignore'], detached: true });
     const kill = (signal: NodeJS.Signals) => {
@@ -285,7 +285,7 @@ export function maskLogin(email: string): string | undefined {
 }
 
 /** 고정한 주체. 없으면 undefined, 깨졌으면 null이다. 깨진 것을 없는 것으로 보면 다른 주체를 새로 고정하게 된다. */
-async function pinnedSubject(root: string, id: string): Promise<Subject | null | undefined> {
+export async function pinnedSubject(root: string, id: string): Promise<Subject | null | undefined> {
   const saved = await readJson(join(await accountDir(root, id), 'subject.json'));
   if (!saved) return saved;
   const [email, user, workspace] = [text(saved.email), text(saved.user), text(saved.workspace)];
@@ -321,7 +321,7 @@ export async function openAccount(root: string, id: string, parent = process.env
     return false;
   });
   // 격리는 이 버전에서만 확인했다.
-  if (!answer.split(' ').includes((await installClient(root, run.account.provider)).version)) throw new Error('NOT_SENT');
+  if (!answer.split(' ').includes((await openClient(root, run.account.provider)).version)) throw new Error('NOT_SENT');
   return run;
 }
 
@@ -337,7 +337,7 @@ export const loginError = (status: LocalStatus) =>
 
 /** 공식 클라이언트의 로그인을 이 터미널에 그대로 띄우고 끝나기를 기다린다. */
 async function official({ root, account, home, env }: Client, args: string[]) {
-  const { file } = await installClient(root, account.provider);
+  const { file } = await openClient(root, account.provider);
   return new Promise<boolean>((resolve) => {
     const child = spawn(file, args, { cwd: home, env, stdio: 'inherit' });
     child.on('error', () => resolve(false));

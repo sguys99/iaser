@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { access, chmod, link, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { access, chmod, link, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -17,8 +17,8 @@ import { watchProcesses } from '../apps/runner/src/processes.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
 import { installed, mockApi, useReal, type ToolCall } from './realClients.ts';
 
-/** 종료 확인이 던지게 한다. */
-const stopping = vi.hoisted(() => ({ fails: false }));
+/** 종료 확인이 던지거나, 끝낸 직후에 일을 하게 한다. */
+const stopping = vi.hoisted(() => ({ fails: false, after: undefined as (() => Promise<unknown>) | undefined }));
 vi.mock('../apps/runner/src/processes.ts', async (original) => {
   const real = await original<typeof import('../apps/runner/src/processes.ts')>();
   return {
@@ -27,6 +27,7 @@ vi.mock('../apps/runner/src/processes.ts', async (original) => {
       const { stop } = await real.watchProcesses(...args);
       return { stop: async () => {
         const all = await stop();
+        await stopping.after?.();
         if (stopping.fails) throw new Error('/원시/오류');
         return all;
       } };
@@ -236,6 +237,32 @@ describe.each(PROVIDERS)('%s 커넥터', (provider) => {
       expect({ cost, ...ended }, attempt).toMatchObject({ cost: 'unknown', ...stop });
     }
   }, 60_000);
+
+  test('남은 프로세스를 모두 끝낸 뒤에 로그인을 다시 확인한다', async () => {
+    const { fake, connector, run } = await prepare(provider);
+    stopping.after = () => fake.set(id, change('lee'));
+    cleanups.push(() => { stopping.after = undefined; });
+    expect(await connector.start(run)).toMatchObject({ cost: 'unknown', stop: { reason: 'failed', code: 'ACCOUNT_MISMATCH' } });
+  });
+
+  test('전용 클라이언트나 계정의 폴더가 링크이거나 다른 사용자가 바꿀 수 있으면 규격의 코드로 거부한다', async () => {
+    const { fake, connector, run } = await prepare(provider);
+    const parent = join(fake.root, 'clients', provider);
+    for (const [path, code] of [
+      [join(fake.root, 'clients'), 'NOT_SENT'], [parent, 'NOT_SENT'], [join(parent, pins[provider].version), 'NOT_SENT'], [fake.home(id), 'ACCOUNT_MISMATCH'],
+    ] as const) {
+      await chmod(path, 0o777);
+      await expect(connector.start(run), path).rejects.toThrow(code);
+      await chmod(path, 0o700);
+      await rename(path, `${path}.옮김`);
+      await symlink(`${path}.옮김`, path);
+      await expect(connector.start(run), path).rejects.toThrow(code);
+      await rm(path);
+      await rename(`${path}.옮김`, path);
+    }
+    expect(await fake.sent(id)).toEqual([]);
+    expect(await connector.start(run)).toMatchObject({ stop: { reason: 'finished' } });
+  });
 
   test('종료 확인이 던지면 확인하지 못한 것으로 두고 원시 오류를 내지 않는다', async () => {
     const { connector, run } = await prepare(provider);
@@ -944,6 +971,33 @@ test.skipIf(!both).each(PROVIDERS)('실제 %s의 명령은 가짜 계정 파일,
   expect([...said.matchAll(/뚫림 ([^\\"\s]+)/g)].map(([, name]) => name)).toEqual(provider === 'codex' ? ['남의인수', '남의환경'] : []);
   await untouched();
   expect(await readFile(join(workspace, '.git/config'), 'utf8')).toBe(before);
+});
+
+// 늘어나면 격리를 지키는지, 네트워크나 하위 에이전트로 이어지는지 확인한 뒤에만 넣는다. 도구는 모델마다 다를 수 있어 실제 계정에서는 C04가 본다.
+test.skipIf(!both)('실제 두 클라이언트가 모델에 주는 도구는 확인한 것뿐이다', async () => {
+  const seen: Record<string, unknown> = {};
+  for (const provider of PROVIDERS) {
+    const { fake, connector, run } = await prepare(provider);
+    // 코드 모드에는 설명에 나오지 않는 도구가 있을 수 있어 직접 묻는다.
+    const api = await mockApi(provider === 'codex' ? [{ tool: 'exec', args: {}, input: `text("도구 " + ALL_TOOLS.map(({ name }) => name).join());
+      try { await tools.view_image({ path: ${JSON.stringify(join(fake.home(id), 'login.json'))} }); text("뚫림"); } catch (error) { text(String(error)); }` }] : []);
+    cleanups.push(api.close);
+    const release = await useReal(fake, provider, installed(provider)!, api.port, 'kim');
+    expect(await connector.start({ ...run, tools: provider === 'codex' ? [release] : [] })).toMatchObject({ stop: { reason: 'finished' } });
+    type Tool = { name: string; tools?: Tool[] };
+    const request = JSON.parse(api.requests[0]!) as { tools?: Tool[]; input?: { tools?: Tool[] }[] };
+    const names = (tools: Tool[] = []): string[] => tools.flatMap(({ name, tools: inner }) => (inner ? inner.map((tool) => `${name}.${tool.name}`) : [name]));
+    seen[provider] = [...names(request.tools), ...(request.input ?? []).flatMap(({ tools }) => names(tools))].sort();
+    if (provider === 'codex') expect(api.outputs.join(), '그림 도구도 격리를 지킨다').toMatch(/unable to (read|locate) image[^"]*Operation not permitted/);
+    if (provider === 'codex') seen['코드 모드'] = /도구 ([\w,]+)/.exec(api.outputs.join())?.[1]?.split(',').sort();
+  }
+  expect(seen).toEqual({
+    codex: ['functions.exec', 'functions.send_message_to_user_async', 'functions.wait'],
+    '코드 모드': [
+      'apply_patch', 'clock__curr_time', 'exec_command', 'list_mcp_resource_templates', 'list_mcp_resources', 'read_mcp_resource', 'view_image', 'write_stdin',
+    ],
+    claude: ['Bash', 'DeferredToolPlaceholder', 'Edit', 'Read', 'Write'],
+  });
 });
 
 test.skipIf(!both).each(PROVIDERS)('실제 %s의 긴 명령을 취소하면 중단을 확인하고 프로세스를 남기지 않는다', async (provider) => {

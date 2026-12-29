@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Cost, ErrorCode } from '@iaser/contract';
-import { installClient } from './clients.ts';
+import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
 import { SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
@@ -52,7 +52,7 @@ const expected = (init: Fields, sessionId: string, { workspace }: Scope) =>
 
 async function drive({ client, scope, instruction, cancelled, record, ...run }: Drive) {
   const sessionId = randomUUID();
-  const { file: program } = await installClient(client.root, 'claude');
+  const { file: program } = await openClient(client.root, 'claude');
   // 인수에는 허용 경로가 드러나지 않게 파일로 준다. 실행 범위 밖에 두어 모델이 읽거나 고치지 못한다.
   const folder = await mkdtemp('/tmp/iaser-settings-');
   const remove = () => rm(folder, { recursive: true, force: true }).catch(() => undefined);
