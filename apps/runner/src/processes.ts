@@ -10,10 +10,10 @@ const STOP_TIMEOUT_MS = 5_000;
 export const MARKER = 'IASER_RUN';
 
 /** PATH에 심은 같은 이름의 프로그램을 믿지 않게 절대 경로로 부른다. */
-const lines = async (file: string, args: string[]) => {
-  // lsof는 읽지 못한 프로세스가 하나라도 있으면 답을 다 내고도 1로 끝난다.
-  const { stdout } = await exec(file, args, { maxBuffer: Infinity }).catch((error: { stdout?: string }) => {
-    if (error.stdout) return { stdout: error.stdout };
+export const lines = async (file: string, args: string[]) => {
+  // lsof는 읽지 못한 프로세스가 하나라도 있으면 답을 다 내고도 1로 끝난다. 신호로 끝났으면 답이 잘린 것이라 쓰지 않는다.
+  const { stdout } = await exec(file, args, { maxBuffer: Infinity }).catch((error: { stdout?: string; signal?: string | null }) => {
+    if (error.stdout && !error.signal) return { stdout: error.stdout };
     throw error;
   });
   return stdout.split('\n');

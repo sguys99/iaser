@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { type Provider } from '@iaser/contract';
 import { expect, describe, onTestFinished, test, vi } from 'vitest';
+import { lines as listed } from '../apps/runner/src/processes.ts';
 import { judge, measure, observe, practice, shape, whose, type Result, type Step } from './C04.measure.ts';
 import { claudeLogin, codexLogin } from './fakeClients.ts';
 
@@ -64,6 +65,12 @@ test('모르는 모양의 출력이 와도 도구가 죽지 않고, 한도 응�
   await new Promise((resolve) => child.on('close', resolve));
   expect(seen['Codex A']!.events['관찰 실패']).toBe(2);
   expect(seen['Codex A']!.values['account/rateLimits/read']).toEqual([{ round: 1, value: { rateLimits: { primary: { usedPercent: 3 } } } }]);
+});
+
+test('프로세스 목록을 내다가 신호로 끝난 ps의 잘린 답은 쓰지 않는다', async () => {
+  // 잘린 목록에 남은 프로세스가 빠져 있으면 모두 끝난 것으로 오해한다. lsof처럼 다 내고 1로 끝난 답은 쓴다.
+  await expect(listed('/bin/sh', ['-c', 'echo 1; exit 1'])).resolves.toEqual(['1', '']);
+  await expect(listed('/bin/sh', ['-c', 'echo 1; kill -INT $$; sleep 1'])).rejects.toThrow();
 });
 
 const prepare = async () => {
