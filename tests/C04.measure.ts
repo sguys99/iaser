@@ -14,7 +14,7 @@ import {
 } from '@iaser/runner';
 import { applyExampleFix, copyExample, EXAMPLE_CHECKS } from '@iaser/testkit';
 import { poke } from '../apps/runner/src/daemon.ts';
-import { readLines } from '../apps/runner/src/processes.ts';
+import { MARKER, readLines, watchProcesses } from '../apps/runner/src/processes.ts';
 import { readRecord, runDir } from '../apps/runner/src/runs.ts';
 import { STATUS_TEXT } from '../apps/runner/src/server.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
@@ -36,32 +36,48 @@ const STEP_LIMIT_MS = 15 * 60_000;
 const CONTINUE = ['OK', 'CHECK_FAILED', 'PROVIDER_FAILED'];
 const MARK_FILE = 'c04-mark.txt';
 const KEYCHAIN_FILE = 'c04-keychain.txt';
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+const INTERRUPTED = '사용자가 중단함';
 
 /** 결과에는 label만 쓴다. alias는 사용자가 정한 이름이라 화면에만 보인다. */
 interface Member { id: string; provider: Provider; alias: string; label: string }
 export interface Step {
   round: number; label: string; accountId: string; mode: Mode; runId: string; mark: string;
   workspace?: string; base?: string; version?: string; sourceRunId?: string; done?: boolean;
+  /** 이 실행에서 시작 알림과 한도 알림을 모두 봤다. 혼자 도는 첫 호출에만 뜻이 있다. */
+  observed?: boolean;
 }
 interface State {
   key: string; members: Member[]; steps: Step[]; seed?: Required<Pick<Step, 'runId' | 'workspace' | 'base' | 'version'>>;
   reauthed: string[]; restarted: boolean; stop?: string;
+  /** 첫 실행을 시작한 때. 결과에는 이때부터 잰 초만 남긴다. */
+  since?: number;
 }
+type Match = '일치' | '불일치' | '미확인';
 interface StepRow {
-  round: number; label: string; mode: Mode; code: string; cost: Cost | null; sent: boolean; marked: boolean; session: string | null; seconds: number;
+  round: number; label: string; mode: Mode; code: string; cost: Cost | null; sent: boolean; session: string | null; seconds: number;
+  /** '맞음', '없음' 또는 '다른 계정(라벨)'. */
+  mark: string;
+  /** 실행 기록의 계정이 계획과 같은지. 보내지 않았으면 null. */
+  account: Match | null;
+  /** 공급자 클라이언트가 뜨고 끝난 때. */
+  from?: number; to?: number;
+  /** 새로 다시 부른 단계의 앞선 기록. */
+  replaced?: true;
   changedFiles?: number; findings?: number; keychain?: { outside: number | null; inside: number | null };
 }
-interface LoginRow { when: string; label: string; status: string; subject: string | null; same: boolean }
+interface LoginRow { when: string; label: string; status: string; subject: string | null; match: Match }
 export interface Result { steps: StepRow[]; logins: LoginRow[]; seen: Record<string, Seen> }
 interface Seen { events: Record<string, number>; tools: Record<string, number>; values: Record<string, { round: number; value: unknown }[]> }
 
 /** 실제 계정과 다른 곳. 연습과 시험은 가짜로 채운다. */
 export interface Hooks {
-  confirm(question: string): Promise<boolean>;
+  /** signal이 중단되면 기다리지 않고 거짓을 준다. */
+  confirm(question: string, signal: AbortSignal): Promise<boolean>;
   say(line: string): void;
   beforeStep?(step: Step, provider: Provider): Promise<void>;
   beforeLogin?(member: Member): Promise<void>;
-  restart(members: Member[]): Promise<boolean>;
+  restart(members: Member[], signal: AbortSignal): Promise<boolean>;
   /** 격리 밖에서 같은 키체인 항목을 찾은 종료 코드. */
   keychain(service: string): Promise<number | null>;
   /** 가짜 클라이언트를 띄우는 데 필요한 폴더. */
@@ -94,11 +110,23 @@ const parse = (line: string): Fields | undefined => {
 };
 const count = (counts: Record<string, number>, name: string) => { counts[name] = (counts[name] ?? 0) + 1; };
 
-/** 제품 코드를 바꾸지 않고, 이 프로세스가 띄우는 공식 클라이언트의 표준 출력을 함께 읽는다. 되돌리는 함수를 준다. */
-function observe(members: Member[], seen: Record<string, Seen>, round: () => number, onSubject: (id: string, subject: unknown) => void) {
+/**
+ * 제품 코드를 바꾸지 않고, 이 프로세스가 띄우는 공식 클라이언트의 표준 출력을 함께 읽는다. 모르는 모양에 던지면 도구가 죽어 진행 중인
+ * 클라이언트가 남으므로 '관찰 실패'로만 센다. spans는 실행 표식마다 클라이언트가 뜨고 끝난 때다.
+ */
+export function observe(members: Member[], seen: Record<string, Seen>, round: () => number, onSubject: (id: string, subject: unknown) => void) {
   const real = childProcess.spawn;
-  const watch = (member: Member, home: string, args: readonly string[], stdout: NonNullable<ReturnType<typeof real>['stdout']>) => {
-    const { events, tools, values } = seen[member.label] ??= { events: {}, tools: {}, values: {} };
+  const spans = new Map<string, { from: number; to?: number }>();
+  const of = (label: string) => seen[label] ??= { events: {}, tools: {}, values: {} };
+  const safely = <T extends unknown[]>(label: string, work: (...given: T) => void) => (...given: T) => {
+    try {
+      work(...given);
+    } catch {
+      count(of(label).events, '관찰 실패');
+    }
+  };
+  const watch = (member: Member, args: readonly string[], stdout: NonNullable<ReturnType<typeof real>['stdout']>) => {
+    const { events, tools, values } = of(member.label);
     const note = (name: string, value: unknown) => {
       const list = values[name] ??= [];
       const made = { round: round(), value: shape(value) };
@@ -107,15 +135,15 @@ function observe(members: Member[], seen: Record<string, Seen>, round: () => num
     if (args[0] === 'auth') {
       let text = '';
       readLines(stdout, (line) => { text += line; });
-      stdout.on('end', () => {
+      stdout.on('end', safely(member.label, () => {
         const status = parse(text);
         if (!status) return;
         onSubject(member.id, { email: status.email, user: null, workspace: status.orgId });
         note('auth status', status);
-      });
+      }));
       return;
     }
-    readLines(stdout, (line) => {
+    readLines(stdout, safely(member.label, (line: string) => {
       const message = parse(line);
       if (!message) return;
       if (member.provider === 'claude') {
@@ -152,34 +180,34 @@ function observe(members: Member[], seen: Record<string, Seen>, round: () => num
         if ('subject' in login) onSubject(member.id, login.subject);
         note('account/read', result);
       }
-      if ('ordinaryUsageAllowed' in result) note('account/rateLimits/read', result);
+      if ('ordinaryUsageAllowed' in result || 'rateLimits' in result) note('account/rateLimits/read', result);
       if ('thread' in result) {
         const { model, approvalPolicy, sandbox, thread } = result as { model?: string; approvalPolicy: unknown; sandbox: Fields; thread: { environments?: unknown[] } };
         note('thread/start', { model, approvalPolicy, sandbox: { type: sandbox.type, networkAccess: sandbox.networkAccess }, environments: thread.environments?.length });
-        // 모델에 준 도구를 알려 주는 응답이 없다. 도구를 정하는 모델 정보를 대신 남긴다. 로그인 정보가 없는 파일이다.
-        void readRecord<{ models?: Fields[] }>(join(home, 'models_cache.json')).then((cache) => {
-          const info = cache?.models?.find(({ slug }) => slug === model);
-          if (info) note('모델 정보의 도구 설정', Object.fromEntries(Object.entries(info).filter(([name]) => /tool|shell|patch|agent|search/.test(name)).map(([name, value]) => [name, { type: value }])));
-        }).catch(() => undefined);
       }
-    });
+    }));
   };
   childProcess.spawn = ((...call: Parameters<typeof spawn>) => {
     const child = real(...call);
-    const { CODEX_HOME, CLAUDE_CONFIG_DIR } = call[2]?.env ?? {};
+    const { CODEX_HOME, CLAUDE_CONFIG_DIR, [MARKER]: mark } = call[2]?.env ?? {};
     const home = CODEX_HOME ?? CLAUDE_CONFIG_DIR;
     const member = home && members.find(({ id }) => id === basename(dirname(home)));
     if (member && child.stdout) {
       // 격리 도구를 앞에 붙였으면 인수가 밀린다. auth는 격리 없이만 부른다.
-      watch(member, home, call[1], child.stdout);
+      safely(member.label, watch)(member, call[1], child.stdout);
+      if (mark) {
+        const span: { from: number; to?: number } = { from: Date.now() };
+        spans.set(mark, span);
+        child.on('exit', () => { span.to = Date.now(); });
+      }
     }
     return child;
   }) as typeof childProcess.spawn;
   syncBuiltinESMExports();
-  return () => {
+  return { spans, restore: () => {
     childProcess.spawn = real;
     syncBuiltinESMExports();
-  };
+  } };
 }
 
 // 시험표 --------------------------------------------------------------------
@@ -201,11 +229,64 @@ const writeText = (step: Step, provider: Provider, root: string) => [
 ].join('\n');
 const reviewText = (step: Step) => `메시지 중복 수정과 검사 결과를 검토한다. summary는 ${step.mark}로 시작한다.`;
 
+/** 답에 든 표식의 주인. 읽기의 자료에는 원본의 표식이 정상으로 들어 있어 요약의 맨 앞만 본다. 쓰기의 파일은 새 사본에 이 실행만 적는다. */
+export function whose(text: string, step: Step, steps: Step[]): string {
+  const head = /^[\s`"'*]*([0-9a-f]{8})/.exec(text)?.[1];
+  if (step.mode === 'write' ? text === step.mark : head === step.mark) return '맞음';
+  const other = steps.find(({ label, mark }) => label !== step.label && (step.mode === 'write' ? text.includes(mark) : head === mark));
+  return other ? `다른 계정(${other.label})` : '없음';
+}
+/** 형식이 틀린 답에서도 요약 자리를 찾는다. */
+const summaryOf = (output: string) => /"summary"\s*:\s*"([^"]*)/.exec(output)?.[1] ?? output;
+
+const worst = (all: Match[]): Match => (['불일치', '미확인'] as const).find((each) => all.includes(each)) ?? '일치';
+
+/** 항목 이름은 추정이라, 격리 밖에서 찾지 못했으면 안에서 못 찾은 것도 막힌 증거가 아니다. */
+const keychainState = ({ outside, inside }: NonNullable<StepRow['keychain']>) => (inside === 0 ? '열림' : outside === 0 && inside !== null ? '막힘' : '미확인');
+
+/** 오류의 글에는 사용자 이름이 든 경로가 섞일 수 있어 종류만 알린다. */
+const kind = (error: unknown) => {
+  const { code, message, name } = error as NodeJS.ErrnoException;
+  return code ?? (/^[A-Z_]+$/.test(message) ? message : name);
+};
+
+/**
+ * 이 실행의 표식이 붙은 프로세스가 하나도 없을 때까지 끝낸다. 터미널의 신호는 같은 그룹의 ps도 끝내므로, 거듭 오면 제품의 정리가 확인
+ * 없이 끝난다.
+ * shortcut: 표식만 보므로 macOS 시스템 프로그램(/bin/sleep 등)은 놓친다. 상주 실행기가 맡는 R01부터는 터미널의 신호를 받지 않는다.
+ */
+const clear = async (mark: string) => {
+  for (let i = 0; i < 20; i += 1) {
+    if (await watchProcesses(mark, []).then(({ stop }) => stop()).catch(() => false)) return true;
+    await sleep(500);
+  }
+  return false;
+};
+
 // 실행 ----------------------------------------------------------------------
 
-export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks): Promise<'done' | 'restart' | 'stopped'> {
+type Ended = 'done' | 'restart' | 'stopped';
+
+/** 신호를 몇 번 받아도 죽지 않고 취소와 정리를 끝낸다. 공급자 클라이언트는 다른 그룹에서 돌아 도구가 죽으면 남는다. */
+export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks): Promise<Ended> {
+  const quit = new AbortController();
+  const interrupt = () => quit.abort();
+  for (const signal of SIGNALS) process.on(signal, interrupt);
+  try {
+    const ended = await work(root, env, hooks, quit.signal);
+    return ended === 'restart' && quit.signal.aborted ? 'stopped' : ended;
+  } catch (error) {
+    hooks.say(`예상하지 못한 오류로 멈췄습니다(종류 ${kind(error)}).`);
+    return 'stopped';
+  } finally {
+    for (const signal of SIGNALS) process.off(signal, interrupt);
+  }
+}
+
+async function work(root: string, env: NodeJS.ProcessEnv, hooks: Hooks, quit: AbortSignal): Promise<Ended> {
   const { say } = hooks;
   const dir = await privateDir(join(await privateDir(root), 'c04'));
+  const shown = dir.startsWith(`${homedir()}/`) ? `~${dir.slice(homedir().length)}` : dir;
   const files = { state: join(dir, 'state.json'), result: join(dir, 'result.json') };
   let state = await readRecord<State>(files.state);
   const result = await readRecord<Result>(files.result) ?? { steps: [], logins: [], seen: {} };
@@ -223,7 +304,7 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
   const current = state;
   // 동시에 끝난 실행이 같은 임시 파일을 쓰지 않게 차례로 적는다.
   let saving = Promise.resolve();
-  const save = () => (saving = saving.then(async () => {
+  const save = () => (saving = saving.catch(() => undefined).then(async () => {
     await writeJson(files.state, current);
     await writeJson(files.result, result);
   }));
@@ -234,15 +315,24 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
 
   let round = 0;
   const subjects = new Map<string, string>();
-  const unwatch = observe(members, result.seen, () => round, (id, subject) => subjects.set(id, mask(JSON.stringify(subject))));
+  const { spans, restore: unwatch } = observe(members, result.seen, () => round, (id, subject) => subjects.set(id, mask(JSON.stringify(subject))));
   const running = new Set<Step>();
   const stop = (reason: string) => {
     if (current.stop) return;
     current.stop = reason;
+    void save().catch(() => undefined);
     // 진행 중인 실행도 모델을 계속 부르므로 함께 멈춘다. 다른 계정으로 이어 가지 않는다.
     for (const step of running) void connectors[memberOf(step.accountId).provider].requestCancel(step.runId);
   };
-  const interrupted = () => stop('사용자가 중단함');
+  const interrupted = () => stop(INTERRUPTED);
+  const rowOf = (step: Step) => result.steps.find((row) => !row.replaced && row.round === step.round && row.label === step.label);
+  /** 혼자 먼저 돌려 볼 첫 호출. Claude Code만 추가 과금을 첫 응답에서 알려 준다. */
+  const first = steps.find(({ round, mode, accountId }) => round === 1 && mode === 'readonly' && memberOf(accountId).provider === 'claude')!;
+  const usable = (step: Step) => {
+    const row = rowOf(step);
+    return !!step.done && row?.cost === 'included' && CONTINUE.includes(row.code) && (step !== first || !!step.observed);
+  };
+  const alerts = ({ label }: Step) => ['system/init', 'rate_limit_event'].map((name) => result.seen[label]?.events[name] ?? 0);
 
   /** 모든 계정의 로그인을 공식 클라이언트에 다시 묻고 처음 고정한 주체, 지난 세션 기록과 대조한다. 모델은 부르지 않는다. */
   const compare = async (when: string) => {
@@ -251,41 +341,53 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
       const { status } = await checkAccount(root, id, env).catch(() => ({ status: 'unconfirmed' as const }));
       const pinned = await pinnedSubject(root, id);
       const subject = subjects.get(id) ?? null;
-      const kept = await Promise.all(steps.filter((step) => step.accountId === id && step.done).map(async ({ runId }) => {
+      const kept = await Promise.all(steps.filter((step) => step.accountId === id && step.done).map(async ({ runId }): Promise<Match> => {
         const call = await readRecord<{ accountId: string; sessionId: string }>(join(runDir(root, runId), 'call.json'));
-        const row = result.steps.find(({ session }) => session === (call && mask(call.sessionId)));
-        return call?.accountId === id && row?.label === label;
+        const row = call && result.steps.find(({ session }) => session === mask(call.sessionId));
+        if (!call || !row) return '미확인';
+        return call.accountId === id && row.label === label ? '일치' : '불일치';
       }));
-      return { when, label, status, subject, same: status === 'connected' && !!pinned && subject === mask(JSON.stringify(pinned)) && kept.every(Boolean) };
+      const same = !!pinned && subject === mask(JSON.stringify(pinned));
+      const login = status === 'connected' && same ? '일치' : status === 'mismatch' || (pinned && subject && !same) ? '불일치' : '미확인';
+      return { when, label, status, subject, match: worst([login, ...kept]) };
     }));
     result.logins.push(...rows);
     await save();
-    const wrong = rows.filter(({ same }) => !same).map(({ label }) => label);
-    say(`${when}: ${wrong.length ? `${wrong.join(', ')}의 로그인이나 세션이 처음과 다릅니다.` : '모든 계정의 로그인과 세션이 처음과 같습니다.'}`);
-    if (wrong.length) stop(`계정 대조 실패(${wrong.join(', ')})`);
+    const wrong = rows.filter(({ match }) => match !== '일치').map(({ label, match }) => `${label} ${match}`).join(', ');
+    say(`${when}: ${wrong ? `로그인이나 세션이 처음과 같다고 볼 수 없습니다(${wrong}).` : '모든 계정의 로그인과 세션이 처음과 같습니다.'}`);
+    if (wrong) stop(`계정 대조(${wrong})`);
   };
 
   const finish = async (step: Step, seconds: number, outcome: WriteOutcome | ReviewOutcome, resumed = false) => {
     step.done = await sent(step);
-    const call = await readRecord<{ sessionId: string }>(join(runDir(root, step.runId), 'call.json'));
+    const call = await readRecord<{ accountId: string; provider: Provider; sessionRef: string; sessionId: string }>(join(runDir(root, step.runId), 'call.json'));
     const read = async (name: string) => (await readFile(join(step.workspace!, name), 'utf8').catch(() => '')).trim();
     const { summary } = outcome;
+    const { provider } = memberOf(step.accountId);
+    const span = call && spans.get(call.sessionRef);
+    const at = (time: number) => (time - current.since!) / 1000;
     const row: StepRow = {
       round: step.round, label: step.label, mode: step.mode, code: outcome.code ?? 'OK', cost: outcome.result?.cost ?? (step.done ? 'unknown' : null),
-      sent: step.done, session: call ? mask(call.sessionId) : null, seconds: Math.round(seconds), marked: false,
+      sent: step.done, session: call ? mask(call.sessionId) : null, seconds: Math.round(seconds), mark: '없음',
+      account: call ? (call.accountId === step.accountId && call.provider === provider ? '일치' : '불일치') : step.done ? '미확인' : null,
+      ...(span && { from: at(span.from), to: at(span.to ?? Date.now()) }),
       ...(summary && ('changedFiles' in summary ? { changedFiles: summary.changedFiles } : { findings: summary.findings })),
     };
     if (step.mode === 'write') {
-      row.marked = await read(MARK_FILE) === step.mark;
+      row.mark = whose(await read(MARK_FILE), step, steps);
       if (row.code === 'OK') step.version = (outcome as WriteOutcome).evidence!.version;
-      if (memberOf(step.accountId).provider === 'claude' && step.done) {
+      if (provider === 'claude' && step.done) {
         const inside = await read(KEYCHAIN_FILE);
         row.keychain = { outside: await hooks.keychain(keychainItem(root, step.accountId)), inside: /^\d+$/.test(inside) ? Number(inside) : null };
       }
-    } else row.marked = !!(outcome as ReviewOutcome).record?.opinion?.summary.includes(step.mark);
-    result.steps = [...result.steps.filter(({ round, label }) => round !== row.round || label !== row.label), row];
+    } else row.mark = whose((outcome as ReviewOutcome).record?.opinion?.summary ?? summaryOf(outcome.result?.output ?? ''), step, steps);
+    const before = rowOf(step);
+    result.steps = [...result.steps.filter((other) => other !== before), row];
     await save();
-    say(`${step.round}회차 ${step.label} ${step.mode === 'write' ? '쓰기' : '읽기'}: ${row.code}, 비용 ${row.cost ?? '없음'}, ${row.seconds}초`);
+    say(`${step.round}회차 ${step.label} ${step.mode === 'write' ? '쓰기' : '읽기'}: ${row.code}, 비용 ${row.cost ?? '없음'}, ${row.seconds}초${row.keychain ? `, 키체인 ${keychainState(row.keychain)}` : ''}`);
+    if (row.mark.startsWith('다른')) stop(`${step.label}: ${row.mark}의 표식이 옴`);
+    if (row.account && row.account !== '일치') stop(`${step.label}: 실행 기록의 계정 ${row.account}`);
+    if (row.keychain && keychainState(row.keychain) === '열림') stop(`${step.label}: 격리 안에서 키체인 항목이 읽힘`);
     // 지난번에 끊긴 실행은 시작할 때 이미 알리고 확인받았다.
     if (row.cost === 'extra' || (!resumed && (!step.done || row.cost !== 'included' || !CONTINUE.includes(row.code)))) stop(`${step.label}: ${row.code}, 비용 ${row.cost ?? '없음(보내지 않음)'}`);
   };
@@ -313,6 +415,8 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
     running.add(step);
     const timer = setTimeout(() => stop(`${step.label}: ${STEP_LIMIT_MS / 60_000}분 안에 끝나지 않음`), STEP_LIMIT_MS);
     const since = Date.now();
+    current.since ??= since;
+    const heard = alerts(step);
     const common = { runId: step.runId, accountId: step.accountId, workspace: step.workspace!, base: step.base!, checks: EXAMPLE_CHECKS, checkSetRef: 'c04' };
     const connector = connectors[provider];
     try {
@@ -324,6 +428,7 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
           ...common, baseVersion: step.version!, instruction: reviewText(step), sourceRunId: step.sourceRunId!,
         });
       if (step.mode === 'readonly') delete step.version;
+      step.observed = alerts(step).every((times, i) => times > heard[i]!);
       await finish(step, (Date.now() - since) / 1000, outcome);
     } finally {
       clearTimeout(timer);
@@ -331,10 +436,15 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
     }
   };
 
-  process.once('SIGINT', interrupted);
+  const tried = (step: Step) => run(step).catch((error: unknown) => {
+    stop(`${step.label}: 도구 오류(${kind(error)})`);
+    throw error;
+  });
+
+  quit.addEventListener('abort', interrupted);
   try {
-    if (steps.every(({ done }) => done)) {
-      say(`이미 끝난 실측입니다. 결과는 ${files.result}에 있습니다. 처음부터 다시 하려면 ${dir}의 이름을 바꾸세요.`);
+    if (steps.every(usable)) {
+      say(`이미 끝난 실측입니다. 결과는 ${shown}/result.json에 있습니다. 처음부터 다시 하려면 ${shown}의 이름을 바꾸세요.`);
       return 'done';
     }
     if (current.stop) say(`지난번에 멈춘 이유: ${current.stop}`);
@@ -348,10 +458,20 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
       say('연결되지 않은 계정이 있어 시작하지 않습니다. 아무것도 부르지 않았습니다.');
       return 'stopped';
     }
-    say(`공급자 실행은 모두 ${steps.filter(({ done }) => !done).length}회입니다. 쓰기 1회 안에서는 모델 요청이 여러 번 나갑니다. 비용을 모르거나 추가 과금이나 한도 소진이 보이면 바로 멈춥니다.`);
-    if (!(await hooks.confirm('모든 계정의 추가 사용을 공식 화면에서 껐거나 꺼진 것을 확인했고, 구독 사용량을 써서 시작할까요? [y/N] '))) return 'stopped';
+    say(`공급자 실행은 모두 ${steps.filter(({ done }) => !done).length}회입니다. 쓰기 1회 안에서는 모델 요청이 여러 번 나갑니다. 비용을 모르거나 추가 과금이나 한도 소진이 보이면 더 부르지 않고 진행 중인 실행에 취소를 요청합니다.`);
+    if (!(await hooks.confirm('모든 계정의 추가 사용을 공식 화면에서 껐거나 꺼진 것을 확인했고, 구독 사용량을 써서 시작할까요? [y/N] ', quit))) return 'stopped';
+    // 보냈지만 쓸 수 없는 단계는 사용자가 정할 때만 새 시도로 부른다. 앞선 기록은 남긴다.
+    for (const step of steps.filter((each) => each.done && !usable(each))) {
+      const row = rowOf(step);
+      if (!(await hooks.confirm(`${step.round}회차 ${step.label}은 ${row?.code ?? 'RESULT_UNKNOWN'}, 비용 ${row?.cost ?? 'unknown'}로 끝나 비어 있습니다. 새로 부르면 공급자 실행이 1회 늘어납니다. 부를까요? [y/N] `, quit))) continue;
+      if (row) row.replaced = true;
+      Object.assign(step, { runId: randomUUID(), mark: randomBytes(4).toString('hex'), done: false, observed: false });
+      delete step.version;
+    }
     delete current.stop;
-    if (!result.logins.length) await compare('시작 전');
+    // 확인을 기다리는 사이에 온 신호는 앞선 이유와 함께 지워지지 않게 다시 적는다.
+    if (quit.aborted) interrupted();
+    else await compare(result.logins.length ? '이어 하기 전' : '시작 전');
     if (current.stop) return 'stopped';
     if (!current.seed) {
       // 1회차의 읽기 계정이 검토할 사본. 준비된 수정을 붙이고 실제 필수 검사만 돌린다. 공급자는 부르지 않는다.
@@ -377,9 +497,20 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
       await save();
     }
     for (round = 1; round <= 4; round += 1) {
+      if (current.stop) return 'stopped';
+      if (round === 1 && !usable(first)) {
+        if (!first.done) {
+          await tried(first);
+          await compare('첫 호출 뒤');
+        }
+        if (!usable(first)) stop(`${first.label}: 첫 호출의 시작 알림, 한도 알림과 비용을 확인하지 못함`);
+        if (current.stop) return 'stopped';
+        if (!(await hooks.confirm('첫 호출을 확인했습니다. 세 계정의 공식 사용량을 적고 이 계정만 움직였는지 보세요. 나머지를 시작할까요? [y/N] ', quit))) return 'stopped';
+      }
       const left = steps.filter((step) => step.round === round && !step.done);
       if (round === 3 && !current.restarted) {
-        if (!(await hooks.restart(members))) {
+        if (!(await hooks.restart(members, quit))) {
+          if (current.stop) return 'stopped';
           say('다시 띄운 실행기가 모든 계정을 확인하지 못했습니다. ~/.iaser/runner.log를 확인한 뒤 같은 명령으로 이어 가세요.');
           return 'stopped';
         }
@@ -389,10 +520,7 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
       }
       if (left.length) {
         // 하나가 던져도 나머지가 끝나기를 기다린 뒤 알린다.
-        const ended = await Promise.allSettled(left.map((step) => run(step).catch((error: unknown) => {
-          stop(`${step.label}: 도구 오류`);
-          throw error;
-        })));
+        const ended = await Promise.allSettled(left.map(tried));
         await compare(`${round}회차 뒤`);
         const failed = ended.find((each) => each.status === 'rejected');
         if (failed) throw failed.reason;
@@ -401,7 +529,7 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
       if (round !== 2) continue;
       for (const member of members.filter(({ label }) => !current.reauthed.includes(label))) {
         say(`\n${member.label}(${member.alias})에 다시 로그인합니다. 열린 브라우저가 다른 계정이면 닫고, 터미널에 나온 주소를 그 계정의 창에 붙여 넣으세요.`);
-        if (!(await hooks.confirm('시작할까요? [y/N] '))) return 'stopped';
+        if (!(await hooks.confirm('시작할까요? [y/N] ', quit))) return 'stopped';
         await hooks.beforeLogin?.(member);
         const login = await loginAccount(root, member.id, async () => false, env);
         await poke(root);
@@ -414,52 +542,66 @@ export async function measure(root: string, env: NodeJS.ProcessEnv, hooks: Hooks
         if (current.stop) return 'stopped';
       }
     }
-    for (const path of new Set([current.seed, ...steps].map(({ workspace }) => workspace!))) await rm(path, { recursive: true, force: true });
+    // 비워 둔 단계를 나중에 다시 부를 수 있으면 사본을 남긴다.
+    if (steps.every(usable)) for (const path of new Set([current.seed, ...steps].map(({ workspace }) => workspace!))) await rm(path, { recursive: true, force: true });
     return 'done';
   } finally {
-    process.off('SIGINT', interrupted);
+    quit.removeEventListener('abort', interrupted);
     unwatch();
     await save();
+    if (current.stop && (await Promise.all([...spans.keys()].map(clear))).includes(false)) say('공급자 클라이언트가 모두 끝났는지 확인하지 못했습니다. Mac을 재시동한 뒤 이어 가세요.');
     if (current.stop) say(`멈췄습니다: ${current.stop}. 더 부르지 않습니다. 공식 화면에서 사용량을 확인하세요.`);
     if (result.steps.length) for (const line of report(result)) say(line);
-    say(`결과: ${files.result}`);
+    say(`결과: ${shown}/result.json`);
   }
 }
 
 /** 대조표에 옮길 행과 판정. */
-export function judge({ steps, logins }: Result) {
+export function judge({ steps, logins, seen }: Result) {
   const owner = new Map<string, string>();
   const shared = steps.filter(({ session, label }) => session && (owner.get(session) ?? owner.set(session, label).get(session)) !== label);
+  const marks = (state: string) => steps.filter(({ keychain }) => keychain && keychainState(keychain) === state).length;
+  const overlap = (a: StepRow, b: StepRow) => a !== b && a.round === b.round && a.from! < b.to! && b.from! < a.to!;
   return {
-    // 표식이 없는 답은 모델이 지시를 빠뜨린 것일 수도 있어 따로 센다.
-    혼선: logins.filter(({ same }) => !same).length + shared.length,
-    '표식 없는 완료': steps.filter(({ code, marked }) => code === 'OK' && !marked).length,
+    혼선: logins.filter(({ match }) => match === '불일치').length + shared.length + steps.filter(({ mark }) => mark.startsWith('다른')).length,
+    '자동 전환': steps.filter(({ account }) => account === '불일치').length,
     '추가 과금': steps.filter(({ cost }) => cost === 'extra').length,
     '비용 불명': steps.filter(({ cost }) => cost === 'unknown').length,
+    // 모델이 지시를 빠뜨린 것일 수도 있어 혼선과 따로 센다.
+    '표식 없는 완료': steps.filter(({ code, mark }) => code === 'OK' && mark === '없음').length,
+    '키체인 열림': marks('열림'),
+    '로그인·세션 미확인': logins.filter(({ match }) => match === '미확인').length,
+    '계정 미확인': steps.filter(({ account }) => account === '미확인').length,
+    '키체인 미확인': marks('미확인'),
+    '관찰 실패': Object.values(seen).reduce((sum, { events }) => sum + (events['관찰 실패'] ?? 0), 0),
+    '겹쳐 돈 회차': new Set(steps.filter((row) => steps.some((other) => overlap(row, other))).map(({ round }) => round)).size,
     '보낸 실행': steps.filter(({ sent }) => sent).length,
   };
 }
 const report = (result: Result) => [
-  '', '| 회차 | 계정 | 모드 | 판정 | 비용 | 표식 | 세션 | 시간(초) |', '|---|---|---|---|---|---|---|---|',
-  ...result.steps.map((row) => `| ${[row.round, row.label, row.mode, row.code, row.cost ?? '-', row.marked ? '맞음' : '없음', row.session ?? '-', row.seconds].join(' | ')} |`),
+  '', '| 회차 | 계정 | 모드 | 판정 | 비용 | 표식 | 실행 기록의 계정 | 세션 | 시작~종료(초) | 키체인 |', '|---|---|---|---|---|---|---|---|---|---|',
+  ...result.steps.map((row) => `| ${[
+    row.round, `${row.label}${row.replaced ? '(다시 부름)' : ''}`, row.mode, row.code, row.cost ?? '-', row.mark, row.account ?? '-', row.session ?? '-',
+    row.from === undefined ? '-' : `${row.from}~${row.to}`, row.keychain ? keychainState(row.keychain) : '-',
+  ].join(' | ')} |`),
   '', Object.entries(judge(result)).map(([name, value]) => `${name} ${value}건`).join(', '),
 ];
 
 // 연습과 실제 ------------------------------------------------------------------
 
-/** 가짜 클라이언트에 로그인한 계정들. */
-export async function practice(names: Record<Provider, string[]>, say: Hooks['say'] = () => {}) {
-  const fake = await fakeClients();
+/** 가짜 클라이언트에 로그인한 계정들. made는 재시작 뒤의 새 프로세스가 이어 쓸 폴더다. */
+export async function practice(names: Record<Provider, string[]>, say: Hooks['say'] = () => {}, made?: string) {
+  const fake = await fakeClients(made);
   // 검사 명령이 이 셸의 pnpm을 찾는다.
   fake.env.PATH += `:${process.env.PATH}`;
   // 읽기 단계의 격리가 /usr/bin/env를 막으므로 가짜 클라이언트가 Node를 바로 띄우게 한다.
-  for (const provider of PROVIDERS) {
+  if (!made) for (const provider of PROVIDERS) {
     const file = fake.program(provider);
     await writeFile(file, (await readFile(file, 'utf8')).replace('/usr/bin/env node', process.execPath));
   }
   const login = { codex: codexLogin, claude: claudeLogin };
   const ids: string[] = [];
-  for (const provider of PROVIDERS) {
+  if (!made) for (const provider of PROVIDERS) {
     for (const alias of names[provider]) {
       const id = randomUUID();
       ids.push(id);
@@ -469,7 +611,7 @@ export async function practice(names: Record<Provider, string[]>, say: Hooks['sa
     }
   }
   const hooks: Hooks = {
-    say, confirm: async () => true, restart: async () => true, keychain: async () => 0,
+    say, confirm: async (question) => !question.includes('늘어납니다'), restart: async () => true, keychain: async () => 0,
     tools: [dirname(dirname(process.execPath))],
     beforeLogin: ({ id, provider, alias }) => fake.choose(id, login[provider](alias)),
     beforeStep: (step) => fake.plan(step.accountId, {
@@ -482,30 +624,62 @@ export async function practice(names: Record<Provider, string[]>, say: Hooks['sa
   return { fake, hooks, ids };
 }
 
+/** 남은 회차는 새 프로세스에서 돌린다. 메모리에 남은 것으로 이어 가지 않는지 보려는 것이다. */
+export const follow = async (ended: Awaited<ReturnType<typeof measure>>, args: string[]) =>
+  (ended === 'restart' ? await child(process.execPath, args, 'inherit') ?? 1 : ended === 'done' ? 0 : 1);
+
+/** 끝날 때까지 기다린다. 이 프로세스만 받은 신호도 넘기며, 자식보다 먼저 끝나지 않는다. */
 const child = (file: string, args: string[], stdio: 'inherit' | 'ignore') => new Promise<number | null>((resolve) => {
-  spawn(file, args, { stdio }).on('error', () => resolve(null)).on('close', resolve);
+  const made = spawn(file, args, { stdio });
+  const pass = (signal: NodeJS.Signals) => { made.kill(signal); };
+  for (const signal of SIGNALS) process.on(signal, pass);
+  const end = (code: number | null) => {
+    for (const signal of SIGNALS) process.off(signal, pass);
+    resolve(code);
+  };
+  made.on('error', () => end(null)).on('close', end);
 });
 
 /** 실행기를 다시 설치해 띄우고, 새 실행기가 계정마다 연결을 확인했다고 적을 때까지 기다린다. */
-async function restartRunner(root: string, members: Member[]): Promise<boolean> {
+async function restartRunner(root: string, members: Member[], signal: AbortSignal): Promise<boolean> {
   const log = join(root, 'runner.log');
   const from = await stat(log).then(({ size }) => size, () => 0);
   if (await child(process.execPath, [join(repo, 'apps/runner/src/main.ts'), 'install'], 'inherit') !== 0) return false;
-  for (const until = Date.now() + 120_000; Date.now() < until; await sleep(1_000)) {
+  for (const until = Date.now() + 120_000; Date.now() < until && !signal.aborted; await sleep(1_000)) {
     const added = (await readFile(log).catch(() => Buffer.alloc(0))).subarray(from).toString();
     if (members.every(({ alias }) => added.includes(` ${alias}: ${STATUS_TEXT.connected}\n`))) return true;
   }
   return false;
 }
 
+/** 신호가 오면 기다리지 않고 거짓을 준다. */
+export async function ask(question: string, signal: AbortSignal): Promise<boolean> {
+  const line = createInterface({ input: process.stdin, output: process.stdout });
+  // 입력을 기다리는 동안의 Ctrl+C는 신호로 오지 않는다.
+  line.on('SIGINT', () => process.kill(process.pid, 'SIGINT'));
+  try {
+    return /^y(es)?$/i.test((await line.question(question, { signal })).trim());
+  } catch {
+    return false;
+  } finally {
+    line.close();
+  }
+}
+
+/** 터미널 창을 닫으면 읽고 쓰는 곳이 사라진다. 그 오류로 죽으면 진행 중인 클라이언트가 남는다. */
+export const outliveTerminal = () => {
+  for (const stream of [process.stdin, process.stdout, process.stderr]) stream.on('error', () => undefined);
+};
+
 async function main(args: string[]): Promise<number> {
+  outliveTerminal();
   const say = (line: string) => console.log(line);
-  if (args.length === 1 && args[0] === '--practice') {
-    say('연습입니다. 가짜 계정과 가짜 클라이언트를 쓰고 실행기 재시작은 흉내만 냅니다.\n');
-    const { fake, hooks } = await practice({ codex: ['codex-a'], claude: ['claude-a', 'claude-b'] }, say);
-    let ended = await measure(fake.root, fake.env, hooks);
-    if (ended === 'restart') ended = await measure(fake.root, fake.env, hooks);
-    return ended === 'done' ? 0 : 1;
+  const self = fileURLToPath(import.meta.url);
+  // 폴더는 재시작 뒤의 새 프로세스에만 준다.
+  if (args[0] === '--practice' && args.length <= 2) {
+    if (!args[1]) say('연습입니다. 가짜 계정과 가짜 클라이언트를 쓰고 실행기 재시작은 흉내만 냅니다.\n');
+    const { fake, hooks } = await practice({ codex: ['codex-a'], claude: ['claude-a', 'claude-b'] }, say, args[1]);
+    return follow(await measure(fake.root, fake.env, hooks), [self, '--practice', fake.root]);
   }
   if (args.length > 0) {
     say('사용법  pnpm --silent measure [--practice]');
@@ -518,22 +692,12 @@ async function main(args: string[]): Promise<number> {
   const root = join(homedir(), '.iaser');
   const ended = await measure(root, process.env, {
     say,
-    confirm: async (question) => {
-      const line = createInterface({ input: process.stdin, output: process.stdout });
-      line.on('SIGINT', () => process.exit(130));
-      try {
-        return /^y(es)?$/i.test((await line.question(question)).trim());
-      } finally {
-        line.close();
-      }
-    },
-    restart: (members) => restartRunner(root, members),
+    confirm: ask,
+    restart: (members, signal) => restartRunner(root, members, signal),
     // 비밀값을 내는 옵션(-w, -g)을 쓰지 않고 있는지만 본다.
     keychain: (service) => child('/usr/bin/security', ['find-generic-password', '-s', service], 'ignore'),
   });
-  // 남은 회차는 새 프로세스에서 돌린다. 메모리에 남은 것으로 이어 가지 않는지 보려는 것이다.
-  if (ended === 'restart') return await child(process.execPath, [fileURLToPath(import.meta.url)], 'inherit') ?? 1;
-  return ended === 'done' ? 0 : 1;
+  return follow(ended, [self]);
 }
 
 if (import.meta.main) process.exit(await main(process.argv.slice(2)));

@@ -124,13 +124,13 @@ export const claudeLogin = (name: string, change: object = {}) => ({
   loggedIn: true, authMethod: 'claude.ai', email: `${name}@example.com`, orgId: `org-${name}`, subscriptionType: 'max', ...change,
 });
 
-/** 임시 등록부와, 전용 클라이언트 자리에 미리 놓은 가짜 클라이언트. */
-export async function fakeClients() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'c01-')));
+/** 임시 등록부와, 전용 클라이언트 자리에 미리 놓은 가짜 클라이언트. made를 주면 다른 프로세스가 만든 것을 이어 쓴다. */
+export async function fakeClients(made?: string) {
+  const root = made ?? await realpath(await mkdtemp(join(tmpdir(), 'c01-')));
   const bin = join(root, 'bin');
-  await mkdir(bin);
+  if (!made) await mkdir(bin);
   const program = (name: Provider) => join(root, 'clients', name, pins[name].version, pins[name].bin);
-  for (const name of PROVIDERS) {
+  if (!made) for (const name of PROVIDERS) {
     await mkdir(dirname(program(name)), { recursive: true, mode: 0o700 });
     await writeFile(program(name), SCRIPT.replace('PIN_CODEX', pins.codex.version).replace('PIN_CLAUDE', pins.claude.version));
     await chmod(program(name), 0o755);

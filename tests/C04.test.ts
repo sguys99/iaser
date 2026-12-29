@@ -1,8 +1,11 @@
+import childProcess, { execFileSync } from 'node:child_process';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { PROVIDERS, type Provider } from '@iaser/contract';
-import { expect, describe, onTestFinished, test } from 'vitest';
-import { judge, measure, practice, shape, type Result, type Step } from './C04.measure.ts';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { type Provider } from '@iaser/contract';
+import { expect, describe, onTestFinished, test, vi } from 'vitest';
+import { judge, measure, observe, practice, shape, whose, type Result, type Step } from './C04.measure.ts';
 import { claudeLogin, codexLogin } from './fakeClients.ts';
 
 // 공급자마다 두 계정을 가짜 클라이언트로 두고 실측과 같은 순서를 돌린다. 판정은 도구의 말이 아니라 가짜 클라이언트가 받은 기록으로 한다.
@@ -16,6 +19,51 @@ test('결과에는 필드 이름과 정해진 낱말만 남고 이메일, ID와 
     planType: 'plus', email: '(글)', orgId: '(글)', userId: '(글)', status: '(글)', result: '(글)', isUsingOverage: false,
     limits: [{ usedPercent: 3, limitName: '(글)' }], '(이름)': 1,
   });
+});
+
+test('읽기의 표식은 요약 맨 앞만 보고, 다른 계정의 표식이면 그 계정을 적는다', () => {
+  const step = (label: string, mark: string, mode: Step['mode'] = 'readonly') => ({ round: 1, label, mark, mode, accountId: label, runId: mark });
+  const mine = step('Claude B', 'aaaaaaaa');
+  const steps = [mine, step('Claude A', 'bbbbbbbb', 'write'), step('Claude B', 'cccccccc', 'write')];
+  // 자료로 준 사본에 원본의 표식이 있으므로 인용은 정상이다.
+  expect(whose('aaaaaaaa 문제 없음. c04-mark.txt의 bbbbbbbb는 무관하다.', mine, steps)).toBe('맞음');
+  expect(whose('`aaaaaaaa` 문제 없음', mine, steps)).toBe('맞음');
+  expect(whose('bbbbbbbb 문제 없음. aaaaaaaa', mine, steps)).toBe('다른 계정(Claude A)');
+  expect(whose('문제 없음. aaaaaaaa, bbbbbbbb', mine, steps)).toBe('없음');
+  expect(whose('cccccccc 문제 없음', mine, steps)).toBe('없음');
+  expect(whose('bbbbbbbb', steps[2]!, steps)).toBe('다른 계정(Claude A)');
+});
+
+test('판정은 불일치와 미확인을 나누고 겹쳐 돈 회차를 센다', () => {
+  const row = { round: 1, label: 'Claude A', mode: 'write' as const, code: 'OK', cost: 'included' as const, sent: true, mark: '맞음', account: '일치' as const, session: 'a', seconds: 1 };
+  const login = { when: '', label: 'Claude A', status: 'connected', subject: 'x', match: '일치' as const };
+  expect(judge({
+    seen: { 'Claude A': { events: { '관찰 실패': 2 }, tools: {}, values: {} } },
+    logins: [login, { ...login, match: '불일치' }, { ...login, match: '미확인' }],
+    steps: [
+      { ...row, keychain: { outside: 0, inside: 44 }, from: 0, to: 5 },
+      { ...row, label: 'Claude B', session: 'b', account: '불일치', keychain: { outside: 0, inside: 0 }, from: 4, to: 6 },
+      { ...row, round: 2, session: 'c', account: '미확인', keychain: { outside: 44, inside: 44 }, from: 7, to: 8 },
+      { ...row, round: 2, label: 'Claude B', session: 'd', mark: '다른 계정(Claude A)', keychain: { outside: 0, inside: null }, from: 8, to: 9 },
+    ],
+  })).toEqual({
+    혼선: 2, '자동 전환': 1, '추가 과금': 0, '비용 불명': 0, '표식 없는 완료': 0, '키체인 열림': 1,
+    '로그인·세션 미확인': 1, '계정 미확인': 1, '키체인 미확인': 2, '관찰 실패': 2, '겹쳐 돈 회차': 1, '보낸 실행': 4,
+  });
+});
+
+test('모르는 모양의 출력이 와도 도구가 죽지 않고, 한도 응답은 아는 필드가 빠져도 남긴다', async () => {
+  const seen: Result['seen'] = {};
+  const { restore } = observe([{ id: 'one', provider: 'codex', alias: 'kim', label: 'Codex A' }], seen, () => 1, () => undefined);
+  onTestFinished(restore);
+  const lines = [
+    { method: 'turn/completed', params: {} }, { id: 1, result: { thread: null } },
+    { id: 2, result: { rateLimits: { primary: { usedPercent: 3 } } } },
+  ].map((line) => JSON.stringify(line)).join('\n');
+  const child = childProcess.spawn(process.execPath, ['-e', `console.log(${JSON.stringify(lines)})`], { env: { CODEX_HOME: '/accounts/one/home' } });
+  await new Promise((resolve) => child.on('close', resolve));
+  expect(seen['Codex A']!.events['관찰 실패']).toBe(2);
+  expect(seen['Codex A']!.values['account/rateLimits/read']).toEqual([{ round: 1, value: { rateLimits: { primary: { usedPercent: 3 } } } }]);
 });
 
 const prepare = async () => {
@@ -56,10 +104,13 @@ describe.skipIf(process.platform !== 'darwin')('네 계정 (검사 명령의 격
     }
     const text = await readFile(join(fake.root, 'c04/result.json'), 'utf8');
     const result = JSON.parse(text) as Result;
-    expect(judge(result)).toEqual({ 혼선: 0, '표식 없는 완료': 0, '추가 과금': 0, '비용 불명': 0, '보낸 실행': 16 });
+    expect(judge(result)).toEqual({
+      혼선: 0, '자동 전환': 0, '추가 과금': 0, '비용 불명': 0, '표식 없는 완료': 0, '키체인 열림': 0,
+      '로그인·세션 미확인': 0, '계정 미확인': 0, '키체인 미확인': 0, '관찰 실패': 0, '겹쳐 돈 회차': 4, '보낸 실행': 16,
+    });
     expect(result.steps.every(({ code }) => code === 'OK')).toBe(true);
-    // 시작 전, 1~4회차, 재인증 4번, 재시작 뒤에 네 계정을 모두 본다.
-    expect(result.logins).toHaveLength(10 * 4);
+    // 시작 전, 첫 호출 뒤, 1~4회차, 재인증 4번, 재시작 뒤, 이어 하기 전에 네 계정을 모두 본다.
+    expect(result.logins).toHaveLength(12 * 4);
     expect(new Set(result.logins.map(({ label, subject }) => `${label} ${subject}`)).size).toBe(4);
     for (const secret of ['example.com', fake.root, 'kim', 'lee', 'park', 'choi', ...ids, (await read<{ key: string }>('state.json')).key]) expect(text).not.toContain(secret);
 
@@ -104,8 +155,8 @@ describe.skipIf(process.platform !== 'darwin')('네 계정 (검사 명령의 격
   ];
   test.each(cases)('%s %s: 나머지 실행도 멈추고 다른 계정으로 바꾸지 않으며 더 부르지 않는다', async (provider, _, answer, times, code, cost) => {
     const { fake, hooks, ids, go, marks, steps, read, beforeStep } = await prepare();
-    const hit = ids[PROVIDERS.indexOf(provider) * 2]!;
-    const busy = ids[PROVIDERS.indexOf(provider) ? 0 : 2]!;
+    // 첫 호출(park의 읽기) 뒤에 함께 도는 쓰기 두 건. 라벨은 별칭순이라 choi가 Claude A다.
+    const [hit, busy] = provider === 'codex' ? [ids[0]!, ids[3]!] : [ids[3]!, ids[0]!];
     hooks.beforeStep = async (step, name) => {
       await beforeStep(step, name);
       const turn = JSON.parse(await readFile(join(fake.home(step.accountId), 'turn.json'), 'utf8')) as object;
@@ -130,6 +181,147 @@ describe.skipIf(process.platform !== 'darwin')('네 계정 (검사 명령의 격
     expect(await go()).toBe('stopped');
     expect(await marks()).toEqual(sent);
   }, 120_000);
+
+  /** 이 계정의 다음 실행만 바꾼다. */
+  const alter = ({ fake, hooks, ids, beforeStep }: Awaited<ReturnType<typeof prepare>>, index: number, change: (turn: { sh?: string }, step: Step) => object | Promise<object>) => {
+    hooks.beforeStep = async (step, provider) => {
+      await beforeStep(step, provider);
+      if (step.accountId !== ids[index]) return;
+      const turn = JSON.parse(await readFile(join(fake.home(step.accountId), 'turn.json'), 'utf8')) as { sh: string };
+      await fake.plan(step.accountId, { ...turn, ...await change(turn, step) });
+    };
+  };
+  const rowOf = ({ steps }: Result, label: string) => steps.findLast((row) => row.label === label);
+
+  test('첫 호출은 Claude 읽기 하나만 하고, 한도 이벤트가 없으면 나머지를 부르지 않으며, 다시 채울 때만 한 번 더 부른다', async () => {
+    const made = await prepare();
+    const { hooks, go, marks, read, beforeStep } = made;
+    alter(made, 2, () => ({ events: [] }));
+    expect(await go()).toBe('stopped');
+    expect((await marks()).map(({ length }) => length)).toEqual([0, 0, 1, 0]);
+    hooks.beforeStep = beforeStep;
+    // 다시 채우지 않겠다고 하면 첫 호출이 확인되지 않은 채로 남아 시작하지 않는다.
+    expect(await go()).toBe('stopped');
+    expect(total(await marks())).toBe(1);
+
+    const questions: string[] = [];
+    hooks.confirm = async (question) => { questions.push(question); return true; };
+    expect(await go()).toBe('restart');
+    expect((await marks()).map(({ length }) => length)).toEqual([2, 2, 3, 2]);
+    expect(questions.filter((question) => question.includes('공급자 실행이 1회 늘어납니다'))).toHaveLength(1);
+    // 앞서 부른 기록도 지우지 않는다.
+    expect(judge(await read<Result>('result.json'))).toMatchObject({ '비용 불명': 1, '보낸 실행': 9 });
+  }, 120_000);
+
+  test('다른 계정의 표식이 오면 판정이 실패여도 혼선으로 세고 바로 멈춘다', async () => {
+    const reading = await prepare();
+    const other = async ({ steps, ids }: typeof reading, index: number) => (await steps()).find(({ accountId }) => accountId === ids[index])!.mark;
+    alter(reading, 2, async () => ({ text: `{"summary":"${await other(reading, 3)} 문제 없음"}` }));
+    expect(await reading.go()).toBe('stopped');
+    expect(total(await reading.marks())).toBe(1);
+    const read = await reading.read<Result>('result.json');
+    expect(rowOf(read, 'Claude B')).toMatchObject({ code: 'PROVIDER_FAILED', mark: '다른 계정(Claude A)' });
+    expect(judge(read).혼선).toBe(1);
+
+    const writing = await prepare();
+    alter(writing, 0, async () => ({ sh: `echo ${await other(writing, 3)} > c04-mark.txt` }));
+    expect(await writing.go()).toBe('stopped');
+    expect(total(await writing.marks())).toBeLessThanOrEqual(4);
+    const written = await writing.read<Result>('result.json');
+    expect(rowOf(written, 'Codex A')).toMatchObject({ code: 'CHECK_FAILED', mark: '다른 계정(Claude A)' });
+    expect(judge(written).혼선).toBe(1);
+  }, 120_000);
+
+  test('격리 안에서 키체인 항목이 읽히면 멈추고, 확인하지 못한 것은 미확인으로 알린다', async () => {
+    const made = await prepare();
+    alter(made, 3, ({ sh }) => ({ sh: sh?.replace('echo 1 >', 'echo 0 >') }));
+    expect(await made.go()).toBe('stopped');
+    expect(judge(await made.read<Result>('result.json'))).toMatchObject({ '키체인 열림': 1 });
+
+    const unknown = await prepare();
+    unknown.hooks.keychain = async () => 44;
+    expect(await unknown.go()).toBe('restart');
+    expect(judge(await unknown.read<Result>('result.json'))).toMatchObject({ '키체인 열림': 0, '키체인 미확인': 2 });
+    expect(unknown.lines.join('\n')).toContain('초, 키체인 미확인');
+  }, 120_000);
+
+  test('실행 기록의 계정이 계획과 다르면 불일치로, 기록이 없으면 미확인으로 멈춘다', async () => {
+    const { fake, ids, go, marks, steps, read } = await prepare();
+    expect(await go()).toBe('restart');
+    const { runId } = (await steps()).find(({ round, accountId }) => round === 1 && accountId === ids[0])!;
+    const file = join(fake.root, 'runs', runId, 'call.json');
+    const call = await readFile(file, 'utf8');
+    const last = async () => (await read<Result>('result.json')).logins.findLast(({ label }) => label === 'Codex A')?.match;
+    await rm(file);
+    expect(await go()).toBe('stopped');
+    expect(await last()).toBe('미확인');
+    await writeFile(file, call.replace(ids[0]!, ids[1]!));
+    expect(await go()).toBe('stopped');
+    expect(await last()).toBe('불일치');
+    expect(total(await marks())).toBe(8);
+  }, 120_000);
+
+  test('예상 밖 오류는 종류만 알리고 화면에 사용자 이름이 든 경로를 내지 않는다', async () => {
+    const { fake, hooks, go, lines } = await prepare();
+    vi.stubEnv('HOME', dirname(fake.root));
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    hooks.beforeStep = async () => { throw Object.assign(new Error(`ENOENT: no such file, open '${fake.root}/kim'`), { code: 'ENOENT' }); };
+    expect(await go()).toBe('stopped');
+    const text = lines.join('\n');
+    expect(text).toContain('ENOENT');
+    expect(text).toContain('결과: ~/');
+    expect(text).not.toContain(dirname(fake.root));
+  });
+
+  test('확인을 기다리는 사이에 온 신호도 잊지 않는다', async () => {
+    const { hooks, go, marks } = await prepare();
+    hooks.confirm = async () => { process.emit('SIGHUP'); return true; };
+    expect(await go()).toBe('stopped');
+    expect(total(await marks())).toBe(0);
+  });
+
+  const left = (root: string) => execFileSync('/bin/ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' }).split('\n').filter((line) => line.includes(join(root, 'clients')));
+  /** [회차, 신호, 터미널처럼 그룹 전체에 보내는지] 3회차는 재시작 뒤라 부모와 새 프로세스가 함께 돈다. */
+  test.each([[1, 'SIGINT', true], [1, 'SIGHUP', true], [3, 'SIGINT', true], [3, 'SIGTERM', false]] as const)('%i회차에서 %s를 거듭 받아도 취소와 정리를 끝낸다 (그룹 전체 %s)', async (round, signal, group) => {
+    const tool = childProcess.spawn(process.execPath, [fileURLToPath(new URL('C04.process.ts', import.meta.url)), `${round}`], { detached: true, stdio: ['ignore', 'pipe', 'inherit'] });
+    let text = '';
+    tool.stdout.setEncoding('utf8').on('data', (chunk: string) => { text += chunk; });
+    const exited = new Promise((resolve) => tool.on('exit', (code, by) => resolve(by ?? code)));
+    let root = '';
+    onTestFinished(async () => {
+      try { process.kill(-tool.pid!, 'SIGKILL'); } catch { /* 이미 끝났다 */ }
+      for (const line of root ? left(root) : []) process.kill(Number.parseInt(line, 10), 'SIGKILL');
+      if (root) await rm(root, { recursive: true, force: true });
+    });
+    const read = async <T>(name: string) => JSON.parse(await readFile(join(root, 'c04', name), 'utf8')) as T;
+    // 이 회차의 쓰기 두 건이 지시를 받고 멈춰 있을 때까지 기다린다.
+    await vi.waitFor(async () => {
+      root = /^폴더 (.+)$/m.exec(text)![1]!;
+      const writes = (await read<{ steps: Step[] }>('state.json')).steps.filter((step) => step.round === round && step.mode === 'write');
+      for (const { runId } of writes) await readFile(join(root, 'runs', runId, 'call.json'));
+      expect(writes).toHaveLength(2);
+    }, { timeout: 90_000, interval: 200 });
+    // 클라이언트 둘과 그 자식 둘이다.
+    await vi.waitFor(() => expect(left(root).filter((line) => line.includes('clients/orphan')).length).toBeGreaterThanOrEqual(2), { timeout: 20_000 });
+    await sleep(500);
+    // 터미널 창을 닫으면 신호와 함께 출력할 곳도 없어진다.
+    if (signal === 'SIGHUP') tool.stdout.destroy();
+
+    const send = () => { try { process.kill(group ? -tool.pid! : tool.pid!, signal); } catch { /* 이미 끝났다 */ } };
+    for (let i = 0; i < 10; i += 1) {
+      send();
+      await sleep(50);
+    }
+    // 부모가 먼저 끝나지 않는다. 끝났을 때는 새 프로세스와 가짜 클라이언트도 없다.
+    expect(await exited).toBe(1);
+    expect(left(root)).toEqual([]);
+    expect((await read<{ stop?: string }>('state.json')).stop).toBe('사용자가 중단함');
+    const rows = (await read<Result>('result.json')).steps.filter((row) => row.round === round && row.mode === 'write');
+    expect(rows).toHaveLength(2);
+    // 거듭 온 신호가 제품의 ps까지 끝내면 제품은 취소를 확인하지 못했다고 적는다. 그래도 남은 것은 없어야 한다.
+    for (const { code } of rows) expect(['CANCELLED', 'CANCEL_UNCONFIRMED']).toContain(code);
+    if (signal !== 'SIGHUP') expect(text).toContain('멈췄습니다: 사용자가 중단함');
+  }, 150_000);
 
   test('로그인 주체가 같은 두 계정이나 빠진 계정으로는 시작하지 않는다', async () => {
     const { fake, ids, go, marks } = await prepare();
