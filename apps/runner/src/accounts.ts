@@ -86,11 +86,11 @@ export async function readJson(path: string): Promise<Record<string, unknown> | 
   }
 }
 
-/** 쓰다 끊겨도 반쪽 파일이 남지 않게 옆에 쓴 뒤 옮긴다. */
+/** 쓰다 끊겨도 반쪽 파일이 남지 않게 옆에 써서 디스크까지 내린 뒤 옮긴다. */
 export async function writeJson(path: string, value: unknown): Promise<void> {
   const draft = `${path}.${process.pid}`;
   try {
-    await writeFile(draft, JSON.stringify(value), { mode: 0o600 });
+    await writeFile(draft, JSON.stringify(value), { mode: 0o600, flush: true });
     await rename(draft, path);
   } catch (error) {
     await rm(draft, { force: true });

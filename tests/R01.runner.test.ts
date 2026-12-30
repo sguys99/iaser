@@ -301,9 +301,12 @@ test('등록한 폴더만 실행하고, 링크로 바뀌었거나 모르는 참�
   await expect(folder('scope1')).rejects.toThrow('ACCESS_DENIED');
   const link = join(fake.root, '링크');
   await symlink(workspace, link);
-  await writeFile(join(fake.root, 'folders.json'), JSON.stringify({ scope1: workspace, scope2: link, scope3: '../x', scope4: join(fake.root, 'accounts'), scope5: '/없음' }));
-  expect(await folder('scope1')).toBe(workspace);
-  for (const ref of ['scope2', 'scope3', 'scope4', 'scope5', 'scope6', 'toString', '__proto__']) await expect(folder(ref), ref).rejects.toThrow('ACCESS_DENIED');
+  const at = (path: string, ...tools: string[]) => ({ workspace: path, tools });
+  await writeFile(join(fake.root, 'folders.json'), JSON.stringify({
+    scope1: at(workspace, '/usr/bin'), scope2: at(link), scope3: at('../x'), scope4: at(join(fake.root, 'accounts')), scope5: at('/없음'), scope6: workspace, scope7: at(workspace, link), scope8: at('/'),
+  }));
+  expect(await folder('scope1')).toEqual(at(workspace, '/usr/bin'));
+  for (const ref of ['scope2', 'scope3', 'scope4', 'scope5', 'scope6', 'scope7', 'scope8', 'scope9', 'toString', '__proto__']) await expect(folder(ref), ref).rejects.toThrow('ACCESS_DENIED');
   await writeFile(join(fake.root, 'folders.json'), '{');
   await expect(folder('scope1')).rejects.toThrow('ACCESS_DENIED');
 });

@@ -1,11 +1,43 @@
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { privateDir, readJson, writeJson } from './accounts.ts';
 import { MARKER, watchProcesses } from './processes.ts';
 import { sandboxPrefix, type Scope } from './scope.ts';
 import { workspaceVersion } from './version.ts';
 
 /** 프로젝트에 등록한 필수 검사. 셸을 거치지 않도록 인수 배열로 둔다. */
 export type CheckSet = readonly (readonly [string, ...string[]])[];
+
+const isCheckSet = (value: unknown): value is CheckSet => Array.isArray(value) && value.length > 0
+  && value.every((check) => Array.isArray(check) && check.length > 0 && check.every((word) => typeof word === 'string') && check[0] !== '');
+
+/**
+ * 필수 검사 목록을 이 Mac의 check-sets.json에 등록하고 checkSetRef를 돌려준다. 참조는 내용의 해시라 등록한 목록은 바뀌지 않는다.
+ * 서버에는 참조만 간다. 형식이 다르면 CHECKS_INVALID로 던진다.
+ */
+export async function addCheckSet(root: string, value: unknown): Promise<string> {
+  if (!isCheckSet(value)) throw new Error('CHECKS_INVALID');
+  const ref = `c:${createHash('sha256').update(JSON.stringify(value)).digest('hex')}`;
+  await privateDir(root);
+  await writeJson(join(root, 'check-sets.json'), { ...await checkSets(root), [ref]: value });
+  return ref;
+}
+
+/** 등록한 목록 전부. 깨졌으면 덮어쓰지 않게 던진다. */
+export async function checkSets(root: string): Promise<Record<string, unknown>> {
+  const sets = await readJson(join(root, 'check-sets.json'));
+  if (sets === null) throw new Error('FILE_BROKEN');
+  return sets ?? {};
+}
+
+/** 등록하지 않은 참조면 CHECK_MISSING으로 던진다. 기본 목록은 없다. */
+export async function findCheckSet(root: string, ref: string): Promise<CheckSet> {
+  const sets = await checkSets(root).catch(() => ({}) as Record<string, unknown>);
+  const found = Object.hasOwn(sets, ref) ? sets[ref] : undefined;
+  if (!isCheckSet(found)) throw new Error('CHECK_MISSING');
+  return found;
+}
 
 export type CheckRun = {
   command: string;

@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Provider } from '@iaser/contract';
-import { checkDir, clientPath, privateDir, readJson } from './accounts.ts';
+import { checkDir, clientPath, privateDir, readJson, writeJson } from './accounts.ts';
 import { MARKER, marked, orphans, running, stopAll } from './processes.ts';
 
 const exec = promisify(execFile);
@@ -29,7 +29,7 @@ export interface Scope {
   remove: () => Promise<void>;
 }
 
-const holds = (dir: string, path: string) => path === dir || path.startsWith(`${dir}/`);
+const holds = (dir: string, path: string) => dir === '/' || path === dir || path.startsWith(`${dir}/`);
 
 /** 열어 주면 홈이나 계정 폴더까지 드러나는 경로면 ACCESS_DENIED로 던진다. */
 export async function checkOpen(root: string, paths: readonly string[]): Promise<void> {
@@ -90,17 +90,73 @@ export async function cleanUp(root: string): Promise<boolean> {
   return stopped;
 }
 
-/**
- * scopeRef가 가리키는 작업 폴더. 이 Mac의 folders.json(`{"<scopeRef>": "<링크를 푼 절대 경로>"}`)에 있는 것만 실행한다.
- * 없거나, 깨졌거나, 등록한 뒤 다른 곳을 가리키는 링크로 바뀌었으면 ACCESS_DENIED로 던진다. 서버가 준 값을 경로로 쓰지 않는다.
- */
-export async function scopeFolder(root: string, scopeRef: string): Promise<string> {
+/** scopeRef 하나가 허용하는 범위. 경로는 모두 링크를 푼 절대 경로다. tools는 읽기만 허용할 도구 폴더다. */
+export interface Folder { workspace: string; tools: string[] }
+
+const isFolder = (value: unknown): value is Folder => {
+  const { workspace, tools } = (value ?? {}) as Partial<Record<keyof Folder, unknown>>;
+  return typeof workspace === 'string' && Array.isArray(tools) && [workspace, ...tools].every((path) => typeof path === 'string' && isAbsolute(path));
+};
+
+/** 등록한 폴더 전부. 깨졌으면 덮어쓰지 않게 던진다. */
+export async function listFolders(root: string): Promise<Record<string, unknown>> {
   const folders = await readJson(join(root, 'folders.json'));
-  const path = folders && Object.hasOwn(folders, scopeRef) ? folders[scopeRef] : undefined;
-  if (typeof path !== 'string' || !isAbsolute(path) || (await realpath(path).catch(() => undefined)) !== path) throw new Error('ACCESS_DENIED');
-  await checkOpen(root, [path]);
-  return path;
+  if (folders === null) throw new Error('FILE_BROKEN');
+  return folders ?? {};
 }
+
+/**
+ * scopeRef가 가리키는 작업 폴더와 도구 폴더. 이 Mac의 folders.json에 있는 것만 실행한다. 없거나, 깨졌거나, 등록한 뒤 다른 곳을 가리키는
+ * 링크로 바뀌었으면 ACCESS_DENIED로 던진다. 서버가 준 값을 경로로 쓰지 않는다.
+ */
+export async function scopeFolder(root: string, scopeRef: string): Promise<Folder> {
+  const folders = await listFolders(root).catch(() => ({}) as Record<string, unknown>);
+  const folder = Object.hasOwn(folders, scopeRef) ? folders[scopeRef] : undefined;
+  if (!isFolder(folder)) throw new Error('ACCESS_DENIED');
+  const paths = [folder.workspace, ...folder.tools];
+  for (const path of paths) if ((await realpath(path).catch(() => undefined)) !== path) throw new Error('ACCESS_DENIED');
+  await checkOpen(root, paths);
+  return folder;
+}
+
+/** 저장소가 아니라 온갖 자료가 모이는 폴더. 홈 바로 아래의 이름이다. */
+const WIDE = ['Desktop', 'Documents', 'Downloads', 'Library', 'Movies', 'Music', 'Pictures', 'Public'];
+
+/**
+ * 작업 폴더를 등록하고 새 scopeRef를 돌려준다. 링크는 풀어서 적는다. Git 저장소의 최상위 폴더가 아니거나 홈, 계정 폴더까지 드러나는
+ * 곳이면 FOLDER_REFUSED로 던진다. 같은 범위를 다시 등록하면 처음 참조를 돌려준다. 참조는 임의 값이라 경로를 알 수 없다.
+ */
+export async function addFolder(root: string, path: string, tools: readonly string[] = []): Promise<{ scopeRef: string } & Folder> {
+  await privateDir(root);
+  const refuse = (cause: unknown) => { throw new Error('FOLDER_REFUSED', { cause }); };
+  if (![path, ...tools].every(isAbsolute)) refuse('상대 경로');
+  const [workspace, ...readable] = await Promise.all([path, ...tools].map((each) => realpath(each))).catch(refuse) as [string, ...string[]];
+  const [home, store] = [await realpath(homedir()), await realpath(root)];
+  if (holds(store, workspace) || WIDE.some((name) => workspace === join(home, name))) refuse('넓은 폴더');
+  await checkOpen(root, [workspace, ...readable]).catch(refuse);
+  if ((await realpath(await gitAt(workspace, '--show-toplevel').catch(refuse) as string)) !== workspace) refuse('최상위 폴더가 아님');
+  const folders = await listFolders(root);
+  const folder: Folder = { workspace, tools: readable };
+  const known = Object.keys(folders).find((ref) => JSON.stringify(folders[ref]) === JSON.stringify(folder));
+  const scopeRef = known ?? randomUUID();
+  if (!known) await writeJson(join(root, 'folders.json'), { ...folders, [scopeRef]: folder });
+  return { scopeRef, ...folder };
+}
+
+/** 등록을 지운다. 폴더의 내용은 건드리지 않는다. 이미 실행 중인 시도는 멈추지 않는다. */
+export async function removeFolder(root: string, scopeRef: string): Promise<void> {
+  const folders = await listFolders(root);
+  if (!Object.hasOwn(folders, scopeRef)) throw new Error('FOLDER_NOT_FOUND');
+  await writeJson(join(root, 'folders.json'), Object.fromEntries(Object.entries(folders).filter(([ref]) => ref !== scopeRef)));
+}
+
+/** 작업 저장소의 설정을 읽지만 프로그램은 실행하지 않는 rev-parse만 부른다. */
+const gitAt = async (folder: string, ...args: string[]) => (await exec('git', ['rev-parse', '--path-format=absolute', ...args], {
+  cwd: folder, env: { PATH: clientPath(process.env.PATH), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
+})).stdout.trimEnd();
+
+/** 버전을 계산하는 기준 커밋. 모델은 `.git`을 고치지 못하므로 실행하는 동안 사용자만 바꿀 수 있다. */
+export const headCommit = (folder: string) => gitAt(folder, '--verify', 'HEAD^{commit}');
 
 /** 지웠으면 참이다. 지우지 못해도 던지지 않는다. 이미 확정한 결과를 덮으면 안 되고, 남은 폴더는 소유자만 읽는다. */
 async function remove(temp: string): Promise<boolean> {
@@ -116,10 +172,9 @@ const ownerOf = async (root: string) => `${await rootTag(root)}.${process.pid}`;
 
 export async function openScope(root: string, workspace: string, tools: readonly string[] = []): Promise<Scope> {
   const [folder, ...readable] = await Promise.all([workspace, ...tools].map((path) => realpath(path)));
-  const git = async (...args: string[]) => (await exec('git', ['rev-parse', '--path-format=absolute', ...args], {
-    cwd: folder, env: { PATH: clientPath(process.env.PATH), GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
-  })).stdout.trimEnd();
-  const gitDirs = [...new Set([join(folder!, '.git'), await realpath(await git('--absolute-git-dir')), await realpath(await git('--git-common-dir'))])];
+  const gitDirs = [...new Set([
+    join(folder!, '.git'), await realpath(await gitAt(folder!, '--absolute-git-dir')), await realpath(await gitAt(folder!, '--git-common-dir')),
+  ])];
   await checkOpen(root, [folder!, ...readable, ...gitDirs]);
   return { workspace: folder!, ...await makeTemp(root), owner: await ownerOf(root), gitDirs, tools: readable };
 }

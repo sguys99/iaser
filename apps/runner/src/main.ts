@@ -5,17 +5,25 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Provider } from '@iaser/contract';
 import { accountIds, checkAccount, listAccounts, loginAccount, pinnedSubject, privateDir } from './accounts.ts';
+import { addCheckSet, checkSets } from './checks.ts';
 import { installClient } from './clients.ts';
 import { holdRunner, poke, runDaemon } from './daemon.ts';
 import { install, uninstall } from './launchd.ts';
 import { ask } from './prompt.ts';
+import { addFolder, headCommit, listFolders, removeFolder, type Folder } from './scope.ts';
 import { keychain, noteText, register, STATUS_TEXT, type Config } from './server.ts';
+import { workspaceVersion } from './version.ts';
 
 const HELP = `사용법  pnpm --silent runner <명령>
 
   register <서버 주소> <공개 키>  등록 코드를 띄우고 이 Mac을 등록합니다
   accounts                        계정마다 로그인 주체를 확인합니다
   login <별칭 또는 계정 ID>       공식 클라이언트로 로그인하거나 다시 로그인합니다
+  folder add <경로> [도구 폴더…]  Git 저장소를 작업 폴더로 등록하고 참조(scopeRef)를 만듭니다. 경로는 모두 절대 경로입니다
+  folder list                     등록한 폴더와 지금 버전(baseVersion)을 봅니다
+  folder remove <scopeRef>        등록을 지웁니다. 파일은 그대로 둡니다
+  checks add <JSON 배열>          필수 검사 목록을 등록하고 참조(checkSetRef)를 만듭니다. 첫 번째가 오류 재현 명령입니다
+  checks list                     등록한 검사 목록을 봅니다
   run                             실행기를 이 터미널에서 띄웁니다
   install, uninstall              로그인할 때 실행기를 자동으로 띄우거나 그만둡니다
 `;
@@ -36,6 +44,10 @@ const ERRORS: Record<string, string> = {
   STILL_RUNNING: '실행기가 아직 끝나지 않았습니다. 잠시 뒤에 다시 하세요.',
   FOLDER_NOT_PRIVATE: '~/.iaser 안의 폴더가 링크이거나, 다른 사용자가 만들었거나 바꿀 수 있습니다. 확인한 뒤 다시 하세요.',
   NOT_REGISTERED: '등록하지 않은 Mac입니다. register를 먼저 실행하세요.',
+  FOLDER_REFUSED: '등록하지 않았습니다. Git 저장소의 최상위 폴더를 절대 경로로 넣으세요. 홈, 데스크탑·문서 같은 기본 폴더, ~/.iaser와 이름에 괄호나 *가 든 폴더는 등록하지 않습니다.',
+  FOLDER_NOT_FOUND: '등록하지 않은 참조입니다. folder list로 확인하세요.',
+  CHECKS_INVALID: `검사 목록의 형식이 다릅니다. 명령마다 인수 배열로 적습니다. 예: '[["pnpm","test"],["pnpm","run","typecheck"]]'`,
+  FILE_BROKEN: '~/.iaser의 folders.json이나 check-sets.json이 깨졌습니다. 확인하고 고친 뒤 다시 하세요.',
   ACCOUNT_NOT_FOUND: '이 Mac에 그 계정이 없습니다. 브라우저에서 추가했다면 실행기를 띄운 뒤 다시 하세요.',
   ACCOUNT_BUSY: '이 계정으로 실행하거나 로그인하는 중입니다. 끝난 뒤 다시 하세요.',
   ALIAS_NOT_UNIQUE: '별칭이 같은 계정이 여럿입니다. accounts에 나온 계정 ID를 쓰세요.',
@@ -102,6 +114,29 @@ async function main([command, ...args]: string[]): Promise<number> {
     else if (result === 'duplicate') say('다른 계정에 이미 연결한 로그인입니다. 다른 계정으로 로그인하세요.');
     else say(`${alias}: ${STATUS_TEXT[result]}${result === 'connected' ? noteText(await checkAccount(root, id).then(({ note }) => note, () => undefined)) : ''}`);
     return result === 'connected' ? 0 : 1;
+  } else if (command === 'folder' && args[0] === 'add' && args[1]) {
+    const { scopeRef, workspace, tools } = await addFolder(root, args[1], args.slice(2));
+    say(`등록했습니다. scopeRef ${scopeRef}`);
+    say(`폴더  ${workspace}`);
+    for (const tool of tools) say(`읽기만 허용  ${tool}`);
+    say('아직 신뢰한 것이 아닙니다. 브라우저에서 이 프로젝트의 폴더를 ‘신뢰함’으로 바꿔야 실행합니다. 경로는 서버로 보내지 않습니다.');
+  } else if (command === 'folder' && args[0] === 'list' && args.length === 1) {
+    const folders = Object.entries(await listFolders(root)) as [string, Folder][];
+    if (folders.length === 0) say('등록한 폴더가 없습니다.');
+    for (const [scopeRef, { workspace, tools }] of folders) {
+      const version = await headCommit(workspace).then((base) => workspaceVersion(workspace, base)).catch(() => '버전을 만들지 못함');
+      say([scopeRef, workspace, version, ...(tools.length > 0 ? [`도구 ${tools.join(' ')}`] : [])].join('  '));
+    }
+  } else if (command === 'folder' && args[0] === 'remove' && args.length === 2) {
+    await removeFolder(root, args[1]!);
+    say('등록을 지웠습니다. 이 참조로는 더 실행하지 않습니다.');
+  } else if (command === 'checks' && args[0] === 'add' && args.length === 2) {
+    const value = await Promise.resolve(args[1]!).then(JSON.parse).catch(() => undefined) as unknown;
+    say(`등록했습니다. checkSetRef ${await addCheckSet(root, value)}`);
+  } else if (command === 'checks' && args[0] === 'list' && args.length === 1) {
+    const sets = Object.entries(await checkSets(root));
+    if (sets.length === 0) say('등록한 검사 목록이 없습니다.');
+    for (const [ref, set] of sets) say(`${ref}  ${JSON.stringify(set)}`);
   } else if (command === 'run' && args.length === 0) {
     const config = await readConfig();
     if (!config) throw new Error('NOT_REGISTERED');
