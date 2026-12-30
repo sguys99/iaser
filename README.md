@@ -42,11 +42,12 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/C03.test.ts` | 읽기 전용 검토의 자료, 의견 형식, 완료 판정과 두 겹의 격리 시험. 실제 클라이언트를 돌리는 조건은 C02와 같다 |
 | `pnpm exec vitest run tests/C04.test.ts` | 네 계정의 동시 실행, 재인증, 재시작, 한도·비용 신호 뒤의 중단과 Ctrl+C 뒤의 정리 시험. 가짜 클라이언트를 쓰며 macOS가 아니면 대부분 건너뛴다 |
 | `pnpm exec vitest run tests/R01.loop.test.ts` | 실행 순환의 전송 한 번, 단절, 재시작, 취소, 대기 해제 시험. 서버 대역과 가짜 클라이언트를 쓰며 macOS가 아니면 등록과 거부만 본다 |
+| `pnpm exec vitest run tests/R01.fault.test.ts` | 연결 단절, 실행기의 강제 종료(SIGKILL), 두 실행기의 경합과 깨진 기록 시험. 전송 횟수를 가짜 공급자가 받은 지시로 센다. macOS에서만 돈다 |
 | `pnpm --silent measure --practice` | C04 실측 도구의 연습. 가짜 계정으로 돈다. `--practice`를 빼면 **실제 구독 사용량을 쓴다**. 순서는 [C04 안내](docs/c04-accounts.md)에 있다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
-DB 시험(B02~B04, C01.db, R01.db, R01.loop.db)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
+DB 시험(B02~B04, C01.db, R01.db, R01.loop.db, R01.fault.db)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
 ## Mac 실행기
 

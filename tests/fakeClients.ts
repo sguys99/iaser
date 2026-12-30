@@ -29,6 +29,8 @@ const now = read();
 const plan = () => (existsSync(file('turn.json')) ? JSON.parse(readFileSync(file('turn.json'), 'utf8')) : {});
 const answer = () => plan().text ?? '모든 검사를 통과했습니다.';
 let workspace;
+// hold-send가 있는 동안에는 떠 있지만 지시를 아직 받지 않은 것이다.
+const hold = () => { while (existsSync(file('hold-send'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); };
 const act = (cwd, done) => {
   const { sh, hang, die } = plan();
   if (sh) spawnSync('/bin/sh', ['-c', sh], { cwd });
@@ -78,6 +80,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
     }
     const turn = (change) => console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { id: 't', status: 'completed', error: null, ...change } } }));
     if (method === 'turn/start') {
+      hold();
       appendFileSync(file('sent.jsonl'), JSON.stringify(params.input[0].text) + '\\n');
       console.log(JSON.stringify({ id, result: { turn: { id: 't' } } }));
       // 실행 중에 오는 알림.
@@ -106,6 +109,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
 } else if (process.argv[2] === '-p') {
   const value = (name) => process.argv[process.argv.indexOf(name) + 1];
   const say = (event) => console.log(JSON.stringify({ session_id: value('--session-id'), ...event }));
+  hold();
   appendFileSync(file('sent.jsonl'), JSON.stringify(readFileSync(0, 'utf8')) + '\\n');
   say({ type: 'system', subtype: 'init', cwd: process.cwd(), permissionMode: value('--permission-mode'), apiKeySource: 'none', mcp_servers: [], tools: value('--tools').split(',').filter(Boolean), ...plan().init });
   for (const event of plan().events || [{ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'five_hour', isUsingOverage: false } }]) say(event);

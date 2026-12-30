@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Provider, State, StepInput } from '@iaser/contract';
+import type { Provider } from '@iaser/contract';
 import { addCheckSet, addFolder, findCheckSet, listFolders, removeFolder, scopeFolder } from '@iaser/runner';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { startRuns, type Runs } from '../apps/runner/src/loop.ts';
 import { FIX, loopSetup } from './loopSetup.ts';
+import { standIn as openStandIn } from './standIn.ts';
 
 // 순환을 서버의 작은 대역과 함께 돌린다. 실제 DB와 도는 시험은 R01.loop.db.test.ts에 있다.
 
@@ -20,105 +20,7 @@ afterEach(async () => {
   await set.remove();
 });
 
-interface Run { runId: string; input: StepInput; state: State; code?: string; seq: number; epoch: number; cost: string; approval?: { id: string; cost: string } }
-
-/** 규격 5장의 상태 전이 가운데 순환이 만나는 것만 흉내 낸다. */
-function standIn() {
-  const runs = new Map<string, Run>();
-  const events = new Map<string, { body: string; answer: object }>();
-  const state = {
-    calls: [] as { op: string; body: Record<string, unknown> }[],
-    /** 연산마다 처리한 뒤 답을 버릴 횟수. */
-    lose: {} as Record<string, number>,
-    down: false, refuseDispatch: false, denied: new Set<string>(), blocked: undefined as string | undefined, billing: 'included',
-    /** 연산을 처리하기 바로 전에 부른다. */
-    before: undefined as ((op: string, run?: Run) => unknown) | undefined,
-  };
-  const move = (run: Run, to: State, code?: string) => { Object.assign(run, { state: to, code, seq: run.seq + 1 }); };
-  const status = (run: Run) => ({ seq: run.seq, state: run.state, ...(run.code && { code: run.code }) });
-  const handle = (op: string, body: Record<string, unknown>): object | unknown[] | number => {
-    if (op === 'next_steps') return [...runs.values()].filter((run) => run.state === 'queued').map(({ input }) => input.stepId);
-    if (op === 'requeue_waiting') {
-      const found = [...runs.values()].filter((run) => run.input.accountId === body.p_account_id && run.state === 'waiting' && run.code === body.p_code);
-      for (const run of found) move(run, 'queued');
-      return found.length;
-    }
-    const { id } = body;
-    if (op === 'resolve') {
-      const run = [...runs.values()].find(({ input }) => input.stepId === body.stepId)!;
-      if (state.denied.has(run.input.stepId)) return { id, code: 'ACCESS_DENIED' };
-      return { id, runId: run.runId, attempt: 1, ...status(run), ...(run.state === 'queued' && { input: run.input }) };
-    }
-    const run = runs.get(String(body.runId))!;
-    const reject = (code: string) => ({ id, code, state: run.state, seq: run.seq });
-    if (op === 'lookup') {
-      return { id, ...status(run), events: [], ...(['reconciling', 'cancel_pending'].includes(run.state) && { lookupSeq: run.seq }), ...(run.state === 'dispatching' && { cost: run.cost }) };
-    }
-    if (op === 'claim') {
-      if (state.blocked) return reject(state.blocked);
-      if (run.state === 'queued') { move(run, 'claimed'); run.epoch += 1; }
-      else if (run.state !== 'claimed') return reject('STALE_INPUT');
-      return { id, ...status(run), epoch: run.epoch, leaseUntil: new Date(Date.now() + 60_000).toISOString(), ...(run.approval && { approvalId: run.approval.id }) };
-    }
-    if (op === 'dispatch') {
-      if (run.state === 'dispatching') return state.refuseDispatch ? reject('STALE_INPUT') : { id, ...status(run) };
-      if (run.state !== 'claimed') return reject('STALE_INPUT');
-      const cost = [body.cost, state.billing].includes('extra') ? 'extra' : body.cost === 'included' && state.billing === 'included' ? 'included' : 'unknown';
-      if (cost !== 'included' && !(run.approval && run.approval.id === body.approvalId && run.approval.cost === cost)) {
-        move(run, 'waiting', cost === 'extra' ? 'EXTRA_COST' : 'COST_UNKNOWN');
-        return { id, ...status(run) };
-      }
-      run.cost = cost;
-      move(run, 'dispatching');
-      return { id, ...status(run) };
-    }
-    const text = JSON.stringify({ ...body, id: undefined });
-    const past = events.get(String(body.eventId));
-    if (past) return past.body === text ? { ...past.answer, id } : reject('ID_CONFLICT');
-    if (!['claimed', 'dispatching', 'running', 'reconciling', 'cancel_pending'].includes(run.state)) return reject('ALREADY_FINISHED');
-    if (op === 'progress') move(run, run.state === 'cancel_pending' ? 'cancel_pending' : 'running');
-    else if (op === 'cancelResult') move(run, 'cancelled');
-    else if (op === 'result') {
-      const { verified, failed } = body.summary as { verified: boolean; failed?: number };
-      move(run, verified ? 'succeeded' : 'failed', verified ? undefined : failed ? 'CHECK_FAILED' : 'PROVIDER_FAILED');
-    } else if (body.code === 'TIMEOUT') move(run, run.state === 'cancel_pending' ? 'cancel_pending' : 'reconciling', 'TIMEOUT');
-    else if (body.code !== 'RESULT_UNKNOWN') {
-      const waits = run.state === 'claimed' && ['AUTH_EXPIRED', 'ACCOUNT_MISMATCH', 'QUOTA_EXHAUSTED'].includes(String(body.code));
-      move(run, waits ? 'waiting' : body.code === 'NOT_SENT' && run.state === 'cancel_pending' ? 'cancelled' : 'failed', String(body.code));
-    }
-    const answer = { id, ...status(run), ...(op === 'result' && { merge: 'held' }) };
-    events.set(String(body.eventId), { body: text, answer });
-    return answer;
-  };
-  const client = {
-    rpc: async (op: string, body: Record<string, unknown> = {}) => {
-      if (state.down) return { data: null, error: { message: 'Error: OFFLINE' } };
-      await state.before?.(op, runs.get(String(body.runId)));
-      state.calls.push({ op, body });
-      const data = structuredClone(handle(op, body));
-      if (state.lose[op]) {
-        state.lose[op] -= 1;
-        return { data: null, error: { message: 'Error: OFFLINE' } };
-      }
-      return { data, error: null };
-    },
-  } as unknown as SupabaseClient;
-  return {
-    client, state, move,
-    submit: (input: Partial<StepInput> & Pick<StepInput, 'accountId' | 'scopeRef' | 'baseVersion'>): Run => {
-      const run: Run = {
-        runId: randomUUID(), state: 'queued', seq: 1, epoch: 0, cost: 'included',
-        input: {
-          projectId: randomUUID(), windowId: randomUUID(), taskId: randomUUID(), stepId: randomUUID(), inputVersion: 1, provider: 'codex', mode: 'write',
-          location: 'mac', deviceId, checkSetRef: set.checkSetRef, deadline: new Date(Date.now() + 3_600_000).toISOString(), instruction: '고쳐 줘', ...input,
-        },
-      };
-      runs.set(run.runId, run);
-      return run;
-    },
-    sent: (op: string) => state.calls.filter((call) => call.op === op).map(({ body }) => body),
-  };
-}
+const standIn = () => openStandIn({ deviceId, checkSetRef: set.checkSetRef });
 
 async function start(server: ReturnType<typeof standIn>) {
   const logs: string[] = [];

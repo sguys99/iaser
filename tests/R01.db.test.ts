@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ERROR_CODES, isRejection, isResponse, parseRequest, type Operation, type RequestOf, type ResponseOf } from '@iaser/contract';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
   add, addAccount, addFolder, approve, as, claim as claimMac, closeClients, createUser, ok, ready, registerBrowser, signInMfa, skipped, sql, startPairing, type User,
 } from './supabase.ts';
@@ -397,4 +398,215 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
     expect(await call('confirmStopped', confirm(5))).toMatchObject({ state: 'closed_unknown', seq: 6 });
     expect((await refuse('retry', { runId: run.runId, inputVersion: 1 })).code).toBe('ALREADY_FINISHED');
   });
+
+  /** 사용자 잠금을 쥔 채 요청을 차례로 줄 세운 뒤 놓는다. 잠금은 온 순서대로 풀리므로 어느 쪽이 먼저인지 정해진다. */
+  const inOrder = async <T,>(...asks: (() => PromiseLike<T>)[]): Promise<T[]> => {
+    const lock = `hashtextextended('${user.id}', 0)`;
+    const locks = (granted: boolean) => `from pg_locks where locktype = 'advisory' and ${granted ? '' : 'not '}granted and ((classid::bigint << 32) | objid::bigint) = ${lock}`;
+    const holder = sql(`begin; select pg_advisory_xact_lock(${lock}); select pg_sleep(60); commit;`).catch(() => undefined);
+    await expect.poll(() => sql(`select count(*) ${locks(true)}`), { timeout: 20_000, interval: 50 }).toBe('1');
+    const answers: Promise<T>[] = [];
+    try {
+      for (const ask of asks) {
+        answers.push(Promise.resolve(ask()));
+        await expect.poll(() => sql(`select count(*) ${locks(false)}`), { timeout: 20_000, interval: 50 }).toBe(String(answers.length));
+      }
+    } finally {
+      await sql(`select pg_cancel_backend(pid) ${locks(true)}`);
+      await holder;
+    }
+    return Promise.all(answers);
+  };
+
+  test('취소, 중지, 해제, 정지, 신뢰와 권한 철회, 수정이 호출 허용과 겹치면 먼저 확정한 쪽을 따른다', async () => {
+    type Case = [name: string, block: (to: Target, runId: string, input: Body<'submit'>) => PromiseLike<unknown>, first: string, later: string, undo?: () => PromiseLike<unknown>];
+    const cases: Case[] = [
+      ['취소', (_, runId) => post('cancel', { runId, inputVersion: 1 }), 'cancelled', 'cancel_pending'],
+      ['긴급 중지', () => browser.rpc('emergency_stop'), 'claimed', 'cancel_pending STOP_ACTIVE', () => browser.rpc('release_stop')],
+      ['계정 해제', (to) => browser.rpc('release_account', { p_account_id: to.accountId }), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
+      ['일시 정지', (to) => browser.rpc('pause_account', { p_account_id: to.accountId, p_paused: true }), 'claimed', 'dispatching'],
+      ['신뢰 철회', (to) => browser.rpc('trust_folder', { p_folder_id: to.folderId, p_trusted: false }), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
+      ['권한 철회', (to) => browser.from('project_accounts').delete().eq('project_id', to.projectId), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
+      ['수정', (_, _runId, input) => post('submit', { ...input, inputVersion: 2 }), 'superseded', 'dispatching'],
+    ];
+    for (const [name, block, first, later, undo] of cases) {
+      for (const blocked of [true, false]) {
+        const to = await setUp(target.deviceId);
+        const input = instruction(to);
+        const { runId } = await call('submit', input);
+        const epoch = await claim(runId, to);
+        const ask = () => post('dispatch', { runId, epoch, cost: 'included' });
+        const stop = () => block(to, runId, input);
+        const answers = await inOrder<unknown>(...(blocked ? [stop, ask] : [ask, stop]));
+        const answer = answers[blocked ? 1 : 0] as { state?: string; code?: string };
+        const label = `${name} ${blocked ? '먼저' : '나중'}`;
+        // 허용은 상태가 dispatching이고 코드가 없는 답뿐이다. 그 뒤의 조회에는 바뀐 상태가 보여 실행기가 보내지 않는다.
+        expect(answer.state === 'dispatching' && !answer.code, label).toBe(!blocked);
+        expect(await state(runId), label).toBe(blocked ? first : later);
+        expect(await sql(`select count(*) from public.run_events where run_id = '${runId}' and state = 'dispatching'`), label).toBe(blocked ? '0' : '1');
+        expect((await call('lookup', { runId, afterSeq: 0 })).cost, label).toBe(!blocked && later === 'dispatching' ? 'included' : undefined);
+        await undo?.();
+      }
+    }
+  }, 180_000);
+
+  test('두 실행기가 함께 선점하고 호출해도 선점과 허용은 하나이고, 만료된 쪽의 요청과 보고는 새 선점을 바꾸지 않는다', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const runId = await start();
+      const claims = await Promise.all(Array.from({ length: 6 }, () => post('claim', { runId, deviceId: target.deviceId }))) as { epoch?: number; code?: string }[];
+      expect(claims.filter(({ epoch }) => epoch === 1)).toHaveLength(1);
+      expect(claims.filter(({ code }) => code === 'STALE_INPUT')).toHaveLength(5);
+      // 만료 바로 전에는 그대로고, 만료되면 되찾은 쪽만 유효하다.
+      const lease = `(select lease_until from public.runs where id = '${runId}')`;
+      await settle(`${lease} - interval '1 microsecond'`);
+      expect(await state(runId)).toBe('claimed');
+      await settle(lease);
+      expect(await claim(runId)).toBe(2);
+      const asks = await Promise.all([1, 2, 1, 2, 2].map((epoch) => post('dispatch', { runId, epoch, cost: 'included' }))) as { state: string; code?: string }[];
+      expect(asks.filter(({ state: now, code }) => now === 'dispatching' && !code)).toHaveLength(1);
+      expect(asks[0]!.code ?? asks[2]!.code).toBeDefined();
+      const late = { runId, epoch: 1, ...event(), sessionRef: randomUUID() };
+      for (const [op, body] of [['progress', { phase: 'edit' }], ['result', result()], ['error', { code: 'PROVIDER_FAILED' }], ['cancelResult', { outcome: 'stopped' }]] as const) {
+        expect(await refuse(op, { ...late, ...body }), op).toMatchObject({ code: 'STALE_INPUT', state: 'dispatching' });
+      }
+      expect(await sql(`select state || ' ' || epoch || ' ' || (session_ref is null) from public.runs where id = '${runId}'`)).toBe('dispatching 2 true');
+    }
+  });
+
+  test('같은 사건이 한꺼번에 여러 번 와도 한 번만 적고, 서로 다른 결과가 겹치면 하나만 남긴다', async () => {
+    const run = await dispatched();
+    const session = { sessionRef: randomUUID() };
+    // 결과가 진행보다 먼저 온다.
+    const progress = { ...run, ...event(), ...session, phase: 'edit' };
+    const passed = { ...run, ...event(), ...session, ...result() };
+    const same = await Promise.all(Array.from({ length: 6 }, () => call('result', passed)));
+    expect(new Set(same.map(({ seq, state: now }) => `${seq} ${now}`))).toEqual(new Set(['4 succeeded']));
+    expect(await refuse('progress', progress)).toMatchObject({ code: 'ALREADY_FINISHED', state: 'succeeded', seq: 4 });
+    expect([await events(run.runId), await sql(`select count(*) from public.result_summaries where run_id = '${run.runId}'`)]).toEqual(['4', '1']);
+
+    const other = await dispatched();
+    const mine = { ...other, sessionRef: randomUUID() };
+    const answers = await Promise.all([written, { ...written, passed: 1, failed: 1, verified: false }].flatMap((summary) =>
+      [1, 2].map(() => post('result', { ...mine, ...event(), ...result(summary) })))) as { merge?: string; state: string }[];
+    expect(answers.filter(({ merge }) => merge === 'held')).toHaveLength(1);
+    expect(new Set(answers.map(({ state: now }) => now)).size).toBe(1);
+    expect(await sql(`select count(*) || ' ' || bool_and(verified = (r.state = 'succeeded')) from public.result_summaries s join public.runs r on r.id = s.run_id where r.id = '${other.runId}'`)).toBe('1 true');
+  });
+
+  test('다른 사용자, 다른 Mac, 로그아웃하거나 해제한 Mac은 보고하거나 보지 못하고, 브라우저의 일은 Mac이 하지 못한다', async () => {
+    const run = await dispatched();
+    const other = await createUser();
+    const stranger = as(other.session.access_token);
+    await registerBrowser(stranger, '다른 사용자');
+    const [strangerMac, spare, left, gone] = [await addMac(other.user, stranger), await addMac(), await addMac(), await addMac()];
+    await sql(`delete from auth.sessions s using public.devices d where d.session_id = s.id and d.id = '${left.id}'`);
+    expect((await browser.rpc('revoke_device', { p_device_id: gone.id })).error).toBeNull();
+    const unregistered = as((await signInMfa(user)).access_token);
+
+    const session = { sessionRef: randomUUID() };
+    const reports: [Operation, object][] = [
+      ['progress', { ...run, ...event(), ...session, phase: 'edit' }], ['result', { ...run, ...event(), ...session, ...result() }],
+      ['error', { ...run, ...event(), code: 'NOT_SENT' }], ['cancelResult', { ...run, ...event(), outcome: 'stopped' }],
+    ];
+    const decisions: [Operation, object][] = [['confirmStopped', { runId: run.runId, inputVersion: 1, lookupSeq: 3 }], ['retry', { runId: run.runId, inputVersion: 1 }]];
+    const denied = { id: expect.any(String), code: 'ACCESS_DENIED' };
+    const outsiders: [string, SupabaseClient][] = [
+      ['다른 사용자의 브라우저', stranger], ['다른 사용자의 Mac', strangerMac.client], ['로그아웃한 Mac', left.client], ['해제한 Mac', gone.client], ['등록하지 않은 세션', unregistered],
+    ];
+    for (const [name, client] of outsiders) {
+      for (const [op, body] of [...reports, ...decisions, ['lookup', { runId: run.runId, afterSeq: 0 }] as const]) expect(await refuse(op, body, client), `${name} ${op}`).toEqual(denied);
+      expect((await client.rpc('requeue_waiting', { p_account_id: target.accountId, p_code: 'AUTH_EXPIRED' })).error?.message, name).toMatch(/^(DEVICE_NOT_ALLOWED|ACCOUNT_NOT_FOUND)$/);
+      expect((await client.rpc('trust_folder', { p_folder_id: target.folderId, p_trusted: false })).error?.message, name).toMatch(/^(DEVICE_NOT_ALLOWED|FOLDER_NOT_FOUND)$/);
+    }
+    for (const [op, body] of reports) for (const client of [spare.client, browser]) expect(await refuse(op, body, client), op).toEqual(denied);
+    for (const [op, body] of decisions) for (const client of [spare.client, mac]) expect(await refuse(op, body, client), op).toEqual(denied);
+    for (const [op, body] of [...reports, ...decisions]) expect((await as(null).rpc(op, body)).error?.code, op).toBe('42501');
+    for (const [rpc, body] of [['requeue_waiting', { p_account_id: target.accountId, p_code: 'AUTH_EXPIRED' }], ['trust_folder', { p_folder_id: target.folderId, p_trusted: false }]] as const) {
+      expect((await as(null).rpc(rpc, body)).error?.code, rpc).toBe('42501');
+    }
+    expect([await state(run.runId), await events(run.runId)]).toEqual(['dispatching', '3']);
+    for (const client of [mac, browser]) {
+      expect((await client.from('runs').update({ looked_up_seq: 3 }).eq('id', run.runId)).error?.code).toBe('42501');
+      expect((await client.from('result_summaries').insert({ run_id: run.runId })).error?.code).toBe('42501');
+    }
+    expect(ok(await stranger.from('runs').select('id').eq('id', run.runId))).toEqual([]);
+  });
+
+  test('새 시도는 처음과 같은 조건을 다시 보고, 중지·정지·기한과 새 버전을 건너뛰지 못한다', async () => {
+    const to = await setUp(target.deviceId);
+    const input = instruction(to);
+    const { runId } = await call('submit', input);
+    await call('error', { runId, epoch: await claim(runId, to), ...event(), code: 'CHECK_MISSING' });
+    const again = async () => (await refuse('retry', { runId, inputVersion: 1 })).code;
+    ok(await browser.rpc('emergency_stop'));
+    expect(await again()).toBe('STOP_ACTIVE');
+    expect((await browser.rpc('release_stop')).error).toBeNull();
+    for (const paused of [true, false]) {
+      expect((await browser.rpc('pause_account', { p_account_id: to.accountId, p_paused: paused })).error).toBeNull();
+      if (paused) expect(await again()).toBe('ACCOUNT_PAUSED');
+    }
+    await sql(`update public.step_inputs set deadline = clock_timestamp() where step_id = '${input.stepId}'`);
+    expect(await again()).toBe('TIMEOUT');
+    await sql(`update public.step_inputs set deadline = clock_timestamp() + interval '1 hour' where step_id = '${input.stepId}'`);
+    await call('submit', { ...input, inputVersion: 2 });
+    expect(await again()).toBe('STALE_INPUT');
+    expect(await sql(`select count(*) from public.runs where step_id = '${input.stepId}'`)).toBe('2');
+  });
+});
+
+/** 시험의 검출력. R01이 더한 서버의 방어를 하나씩 깨고 맡은 시험이 실패하는지 본다. */
+const MUTANTS: Mutant[] = [
+  ['공통 잠금', '호출 허용과 겹치면', 'handle', 'perform private.lock_user();', ''],
+  ['중지 뒤의 호출', '호출 허용과 겹치면', 'accept_dispatch', 'private.stopped()', 'false'],
+  ['비용 조건은 호출 중에만', '호출 허용과 겹치면', 'lookup', `v_run.state = 'dispatching' and`, ''],
+  ['선점한 시도만 호출', '두 실행기가 함께', 'accept_dispatch', `p_run.state <> 'claimed' or`, ''],
+  ['호출의 선점 번호', '두 실행기가 함께', 'accept_dispatch', 'or p.epoch <> p_run.epoch', ''],
+  ['보고의 선점 번호', '두 실행기가 함께', 'accept_report', `(p_body ->> 'epoch')::integer <> p_run.epoch or`, ''],
+  ['같은 사건의 재전송', '같은 사건이 한꺼번에', 'accept_report', 'if found and v_report.digest = v_digest then', 'if false then'],
+  ['끝난 시도의 보고', '같은 사건이 한꺼번에', 'accept_report', `not v_called and not (p_op = 'error' and p_run.state = 'claimed')`, 'false'],
+  ['보고와 결정의 등록 기기', '다른 사용자, 다른 Mac', 'handle', 'private.current_device_id(v_kind)', `coalesce(private.current_device_id(v_kind), private.current_device_id())`],
+  ['시도의 소유자', '다른 사용자, 다른 Mac', 'handle', 'and r.user_id = auth.uid()', ''],
+  ['지정된 Mac', '다른 사용자, 다른 Mac', 'handle', `and (v_kind = 'browser' or i.device_id = v_device_id)`, ''],
+  ['대기 해제는 그 Mac만', '호출 전의 인증·계정·한도', 'requeue_waiting', 'and a.device_id = v_device_id', ''],
+  ['대기 해제의 등록 기기', '호출 전의 인증·계정·한도', 'requeue_waiting', `current_device_id('mac')`, 'current_device_id()'],
+  ['대기 해제의 사유', '호출 전의 인증·계정·한도', 'requeue_waiting', 'and r.code = p_code', ''],
+  ['대기 해제와 중지', '호출 전의 인증·계정·한도', 'requeue_waiting', 'private.stopped() or', ''],
+  ['대기 해제와 계정 상태', '호출 전의 인증·계정·한도', 'requeue_waiting', 'or private.account_block(p_account_id) is not null', ''],
+  ['대기 해제의 권한', '호출 전의 인증·계정·한도', 'requeue_waiting', 'if private.run_allowed(v_run) then', 'if true then'],
+  ['호출 전에 없는 사유', '호출 전의 인증·계정·한도', 'accept_report', `or not v_called and v_error in ('COST_UNKNOWN', 'EXTRA_COST', 'TIMEOUT', 'CANCEL_UNCONFIRMED', 'RESULT_UNKNOWN')`, ''],
+  ['호출한 뒤에는 기다리지 않음', '미전송은 실행한 흔적이', 'accept_report', `not v_called and v_error in ('AUTH_EXPIRED'`, `v_error in ('AUTH_EXPIRED'`],
+  ['흔적이 있는 미전송', '미전송은 실행한 흔적이', 'accept_report', `v_session is not null or exists (select 1 from public.run_events e where e.run_id = p_run.id and e.state = 'running')`, 'false'],
+  ['바뀐 사본의 새 시도', '미전송은 실행한 흔적이', 'accept_retry', `p_run.code in ('VERSION_CHANGED', 'WRITE_DETECTED')`, 'false'],
+  ['다시 온 선점 번호', '다시 온 선점 요청에는', 'handle', 'v_request.epoch is distinct from v_run.epoch', 'false'],
+  ['신뢰하지 않은 저장소', '신뢰함으로 등록하지', 'can_run', 'f.trusted_at is null', 'false'],
+  ['신뢰는 브라우저만', '신뢰함으로 등록하지', 'trust_folder', `current_device_id('browser')`, 'current_device_id()'],
+  ['신뢰의 소유자', '신뢰함으로 등록하지', 'trust_folder', 'and f.user_id = auth.uid()', ''],
+  ['신뢰를 거둔 뒤의 시도', '신뢰함으로 등록하지', 'trust_folder', 'if v_folder.trusted_at is not null then', 'if true then'],
+  ['세션 고정', '진행과 결과를 한 번만', 'accept_report', 'or p_run.session_ref is not null and v_session is distinct from p_run.session_ref', ''],
+  ['다른 내용의 같은 사건', '진행과 결과를 한 번만', 'accept_report', 'if found and v_report.digest = v_digest then', 'if found then'],
+  ['결과의 입력 대조', '진행과 결과를 한 번만', 'accept_report', `((p_body ->> 'inputVersion')::integer, p_body ->> 'checkSetRef') is distinct from (i.input_version, i.check_set_ref::text)`, 'false'],
+  ['결과의 모드', '진행과 결과를 한 번만', 'accept_report', `(v_summary ? 'unchanged') <> (i.mode = 'readonly')`, 'false'],
+  ['검사한 버전', '통과 근거가 모자란', 'accept_report', `p_body ->> 'version' <> p_body ->> 'checkedVersion' or`, ''],
+  ['읽기 전용의 버전', '통과 근거가 모자란', 'accept_report', `or i.mode = 'readonly' and p_body ->> 'version' <> i.base_version`, ''],
+  ['검사 없는 통과', '통과 근거가 모자란', 'accept_report', `(v_summary ->> 'passed')::integer = 0 or`, ''],
+  ['빠진 검사', '통과 근거가 모자란', 'accept_report', `or v_summary -> 'passed' <> v_summary -> 'required'`, ''],
+  ['검증하지 않은 통과', '통과 근거가 모자란', 'accept_report', `when not (v_summary ->> 'verified')::boolean then`, 'when false then'],
+  ['조회 구간의 보고', '결과를 모르면 조회', 'accept_report', `or (p_body ->> 'lookupSeq')::integer <> p_run.seq`, ''],
+  ['확인할 수 있는 구간', '결과를 모르면 조회', 'accept_confirm_stopped', 'not private.stop_confirmable(p_run)', 'false'],
+  ['확인한 구간의 번호', '결과를 모르면 조회', 'accept_confirm_stopped', 'or p."lookupSeq" <> p_run.seq', ''],
+  ['새 시도는 하나', '결과를 모르면 조회', 'accept_retry', 'elsif v_next.id is not null then', 'elsif false then'],
+  ['모르는 시도의 재실행', '결과를 모르면 조회', 'accept_retry', `p_run.state not in ('failed', 'closed_unknown')`, 'false'],
+  ['취소한 시도의 진행', '취소를 요청한 시도는', 'accept_report', `case when v_cancelled then 'cancel_pending' else 'running' end`, `'running'`],
+  ['취소한 단계의 새 시도', '취소를 요청한 시도는', 'accept_retry', `e.state = 'cancel_pending'`, 'false'],
+  ['로그아웃만 한 Mac', '해제한 Mac에서', 'stop_confirmable', 'and d.revoked_at is not null', 'and not exists (select 1 from auth.sessions s where s.id = d.session_id)'],
+  ['새 시도와 중지', '새 시도는 처음과', 'accept_retry', 'private.stopped()', 'false'],
+  ['새 시도와 계정 상태', '새 시도는 처음과', 'accept_retry', 'v_block is not null', 'false'],
+  ['새 시도와 기한', '새 시도는 처음과', 'accept_retry', 'i.deadline <= clock_timestamp()', 'false'],
+  ['새 시도와 새 버전', '새 시도는 처음과', 'accept_retry', 'or exists (select 1 from public.runs r where r.step_id = p_run.step_id and r.input_version > p_run.input_version)', ''],
+  ['오류의 조회 번호', '새 연산의 필드와', 'request_error', `(v_body ? 'lookupSeq') <> (v_body ->> 'code' = 'RESULT_UNKNOWN')`, 'false'],
+  ['요약의 필드', '새 연산의 필드와', 'request_error', 'not private.fields_match(v_summary, v_body)', 'false'],
+];
+
+describe.skipIf(!ready || process.env.MUTANT)('방어를 깨면 시험이 실패한다', () => {
+  test.each(MUTANTS)('%s', (...mutant) => expectFunctionCaught('R01.db', ...mutant), 120_000);
 });
