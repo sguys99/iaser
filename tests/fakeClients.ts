@@ -36,10 +36,15 @@ const act = (cwd, done) => {
   done(hang);
 };
 if (/login|status|app-server/.test(args)) while (existsSync(file('hold'))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+// flaky가 있으면 이번 조회만 답하지 않고 끝난다.
+if (/status|app-server/.test(args) && existsSync(file('flaky'))) {
+  rmSync(file('flaky'));
+  process.exit(3);
+}
 if (now && now.hang && /status|app-server/.test(args)) {
   // npm으로 설치한 클라이언트처럼 실제 프로그램을 자식으로 띄운다.
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit', detached: now.hang === 'escape' });
-  writeFileSync(file('pids.json'), JSON.stringify([process.pid, child.pid]));
+  writeFileSync(file('pids.json'), JSON.stringify([...(existsSync(file('pids.json')) ? JSON.parse(readFileSync(file('pids.json'), 'utf8')) : []), process.pid, child.pid]));
 } else if (args === 'login' || args === 'auth login --claudeai') {
   if (!existsSync(file('next.json'))) process.exit(1);
   renameSync(file('next.json'), file('login.json'));
@@ -60,7 +65,7 @@ if (now && now.hang && /status|app-server/.test(args)) {
     const login = (running && plan().login) || read();
     if (login && login.raw !== undefined) return void process.stdout.write(login.raw + '\\n', () => process.exit(1));
     if (method === 'initialize') console.log(JSON.stringify({ id, result: { codexHome: (login && login.codexHome) || home } }));
-    if (method === 'account/rateLimits/read') console.log(JSON.stringify({ id, result: { ordinaryUsageAllowed: true, rateLimits: {}, ...plan().limits } }));
+    if (method === 'account/rateLimits/read') console.log(JSON.stringify({ id, result: { ordinaryUsageAllowed: true, rateLimits: { credits: { hasCredits: false, unlimited: false, balance: null } }, ...plan().limits } }));
     if (method === 'thread/start') {
       const { cwd, approvalPolicy, config } = params;
       const readonly = config.permissions.iaser.extends === ':read-only';
@@ -75,6 +80,8 @@ if (now && now.hang && /status|app-server/.test(args)) {
     if (method === 'turn/start') {
       appendFileSync(file('sent.jsonl'), JSON.stringify(params.input[0].text) + '\\n');
       console.log(JSON.stringify({ id, result: { turn: { id: 't' } } }));
+      // 실행 중에 오는 알림.
+      for (const event of plan().notify || []) console.log(JSON.stringify(event));
       act(workspace, (hang) => {
         for (const text of [...(plan().before || []), answer()]) console.log(JSON.stringify({ method: 'item/completed', params: { item: { type: 'agentMessage', text } } }));
         if (!hang) turn(plan().turn);

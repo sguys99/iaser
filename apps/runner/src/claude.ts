@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { readLines } from './processes.ts';
 import { endClient, localConnector, type Drive } from './runs.ts';
-import { SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
+import { makeTemp, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
 /** 읽기 전용 단계의 자료는 지시문에 담으므로 도구를 하나도 주지 않는다. */
 const TOOLS = { write: ['Bash', 'Edit', 'Read', 'Write'], readonly: [] } as const satisfies Record<Mode, readonly string[]>;
@@ -51,17 +51,21 @@ const expected = (mode: Mode, init: Fields, sessionId: string, { workspace }: Sc
   && Array.isArray(init.mcp_servers) && init.mcp_servers.length === 0
   && Array.isArray(init.tools) && [...init.tools as string[]].sort().join() === TOOLS[mode].join();
 
-async function drive({ mode, client, scope, instruction, cancelled, record, ...run }: Drive) {
+async function drive({ mode, client, scope, instruction, cancelled, record, started, ...run }: Drive) {
   const sessionId = randomUUID();
   const { file: program } = await openClient(client.root, 'claude');
   // 인수에는 허용 경로가 드러나지 않게 파일로 준다. 실행 범위 밖에 두어 모델이 읽거나 고치지 못한다.
   // 읽기 전용 단계에는 읽거나 고칠 도구가 없고, 바깥 격리가 임시 폴더 말고는 /tmp를 막는다.
-  const folder = await mkdtemp(mode === 'readonly' ? join(scope.temp, 'settings-') : '/tmp/iaser-settings-');
-  const remove = () => rm(folder, { recursive: true, force: true }).catch(() => undefined);
+  const own = mode === 'write' ? await makeTemp(client.root, 'settings-') : undefined;
+  const folder = own?.temp ?? join(scope.temp, 'settings');
+  const remove = async () => own?.remove();
   const file = join(folder, 'settings.json');
+  let allowed: Cost;
   try {
+    if (!own) await mkdir(folder, { mode: 0o700 });
     await writeFile(file, JSON.stringify(settings(mode, scope)), { mode: 0o600 });
-    await record(sessionId);
+    // 추가 사용으로 넘어갈지는 호출 전에 알 수 없다. 로그인이 구독인 것까지만 확인했고, 나머지는 서버의 계정 과금 설정으로 판정한다.
+    allowed = await record(sessionId, 'included');
   } catch (error) {
     await remove();
     throw error;
@@ -75,6 +79,8 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
   let code: ErrorCode | undefined;
   let ready = false;
   let result: Fields | undefined;
+  const denied = new Set<string>();
+  const deny = (name: unknown) => denied.add(/^\w{1,64}$/.test(String(name)) ? String(name) : '알 수 없음');
   const refuse = (reason: ErrorCode) => {
     code = reason;
     child.kill('SIGKILL');
@@ -89,13 +95,15 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
     if (event.type === 'system' && event.subtype === 'init') {
       ready = expected(mode, event, sessionId, scope);
       if (!ready) refuse('ACCESS_DENIED');
+      else started();
     }
+    if (event.type === 'system' && event.subtype === 'permission_denied') deny(event.tool_name);
     if (event.type === 'system' && event.subtype === 'api_retry' && event.error === 'authentication_failed') code ??= 'AUTH_EXPIRED';
     if (event.type === 'rate_limit_event') {
       const info = (event.rate_limit_info ?? {}) as Fields;
       if (info.isUsingOverage === true) {
         seen = 'extra';
-        refuse('EXTRA_COST');
+        if (allowed !== 'extra') refuse('EXTRA_COST');
       } else if (seen !== 'extra') {
         // 한 번이라도 모르는 값이 오면 구독으로 두지 않는다.
         seen = info.isUsingOverage === false && typeof info.rateLimitType === 'string' && seen !== 'unknown' ? 'included' : 'unknown';
@@ -120,15 +128,16 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
     const cost = seen ?? 'unknown';
 
     const output = typeof result?.result === 'string' ? result.result : '';
+    const names = denied.size > 0 && { denied: [...denied] };
     const evidence = `exit ${exitCode}, ${String(result?.terminal_reason ?? 'no result')}`;
-    if (ready && exitCode === 0 && result?.terminal_reason === 'completed' && result.is_error === false && cost !== 'extra') {
-      return { cost, output, stop: { reason: 'finished' as const, evidence } };
+    if (ready && exitCode === 0 && result?.terminal_reason === 'completed' && result.is_error === false && code !== 'EXTRA_COST') {
+      return { cost, ...names, output, stop: { reason: 'finished' as const, evidence } };
     }
-    if (cancelled.aborted) return { cost, output, stop: { reason: 'cancelled' as const, evidence } };
+    if (cancelled.aborted) return { cost, ...names, output, stop: { reason: 'cancelled' as const, evidence } };
     if (result?.api_error === 'usage_limit_reached') code = 'QUOTA_EXHAUSTED';
     // 스스로 끝낸 것도 아니고 결과도 없으면 어디까지 했는지 모른다.
     if (!result && !code) throw new Error('RESULT_UNKNOWN');
-    return { cost, output, stop: { reason: 'failed' as const, evidence, ...(code && { code }) } };
+    return { cost, ...names, output, stop: { reason: 'failed' as const, evidence, ...(code && { code }) } };
   } finally {
     await endClient(child, ['SIGKILL']);
     await remove();

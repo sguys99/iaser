@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
-import { CODEX_OPTIONS, confirmLogin, readCodexAccount } from './accounts.ts';
+import { CODEX_OPTIONS, confirmLogin, INCLUDED_PLANS, readCodexAccount } from './accounts.ts';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { readLines } from './processes.ts';
@@ -11,8 +11,14 @@ import { checkOpen, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const INTERRUPT_TIMEOUT_MS = 10_000;
-/** 좌석이나 개인 구독으로 사용량이 포함되는 요금제. 나머지는 사용량 과금이거나 확인하지 못했다. self_serve_business_prolite는 5시간 한도가 없는 Business 좌석으로 추정한다(2026-12-30 사용자 승인). */
-const INCLUDED_PLANS: unknown[] = ['free', 'go', 'plus', 'pro', 'prolite', 'promax', 'team', 'business', 'self_serve_business_prolite', 'edu'];
+/**
+ * 나와도 되는 `item/started`의 종류. 다른 종류가 나오면 끄려던 도구가 켜진 것이므로 바로 끝낸다. 이름은 codex-cli 0.179.0의 형식 정의
+ * (`codex app-server generate-ts --experimental`의 ThreadItem)에서 확인했다. 실측에는 앞의 둘과 commandExecution만 나왔다(C04).
+ */
+const ITEMS: Record<Mode, unknown[]> = {
+  readonly: ['userMessage', 'agentMessage', 'reasoning', 'plan', 'contextCompaction'],
+  write: ['userMessage', 'agentMessage', 'reasoning', 'plan', 'contextCompaction', 'commandExecution', 'fileChange', 'imageView'],
+};
 
 type Fields = Record<string, unknown>;
 type Message = { id?: number | string; method?: string; params?: Fields; result?: Fields; error?: unknown };
@@ -62,6 +68,8 @@ function connect(child: ChildProcess, onEvent: (method: string, params: Fields) 
         done(value);
       };
       waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
+      // 이미 끝난 프로세스에 물으면 제한 시간까지 기다리지 않는다.
+      closed.catch(settle(reject));
       send({ id, method, params });
     }),
   };
@@ -116,8 +124,37 @@ function isolated(mode: Mode, started: Fields, { workspace, temp }: Scope): bool
         && Array.isArray(roots) && roots.every((path) => path === workspace || path === temp));
 }
 
-async function drive({ mode, client, scope, instruction, cancelled, record, ...run }: Drive, root: string) {
+const word = (value: unknown) => (/^\w{1,64}$/.test(String(value)) ? String(value) : '알 수 없음');
+
+/** 크레딧을 쓸 수 있으면 참, 쓸 수 없으면 거짓, 알려 주지 않으면 undefined. */
+function hasCredits(limits: Fields | undefined): boolean | undefined {
+  const credits = limits?.credits as Fields | null | undefined;
+  if (credits?.hasCredits === true || credits?.unlimited === true) return true;
+  return credits?.hasCredits === false && credits.unlimited === false ? false : undefined;
+}
+
+/**
+ * account/rateLimits/read의 답으로 보는 비용. 포함 사용량이 남아 있어도 크레딧이 있으면 실행하는 사이에 한도를 넘어 자동으로 쓸 수
+ * 있으므로 extra다. 크레딧이 없다고 알려 주지 않으면 unknown이다. 실측한 정상 좌석은 둘 다 거짓으로 알려 준다(C04).
+ */
+function costOf(plan: unknown, answer: Fields): Cost | 'QUOTA_EXHAUSTED' {
+  const all = [answer.rateLimits, ...Object.values(answer.rateLimitsByLimitId ?? {})] as (Fields | undefined)[];
+  const credits = all.map(hasCredits);
+  if (credits.includes(true)) return 'extra';
+  if (answer.ordinaryUsageAllowed === false || all.some((limits) => limits?.spendControlReached === true)) return 'QUOTA_EXHAUSTED';
+  return answer.ordinaryUsageAllowed === true && credits[0] === false && INCLUDED_PLANS.includes(plan) ? 'included' : 'unknown';
+}
+
+/** 실행 중의 account/rateLimits/updated. 바뀐 값만 오므로 비었으면 그대로인 것이다. */
+const limitCode = (limits: Fields | undefined): ErrorCode | undefined =>
+  (hasCredits(limits) ? 'EXTRA_COST' : limits?.rateLimitReachedType || limits?.spendControlReached === true ? 'QUOTA_EXHAUSTED' : undefined);
+
+async function drive({ mode, client, scope, instruction, cancelled, record, started: onStart, ...run }: Drive, root: string) {
   let output = '';
+  /** 허용된 비용 조건. 한도를 처음 읽기 전에 온 알림은 그 답에 들어 있으므로 보지 않는다. */
+  let allowed: Cost | undefined;
+  /** 실행기가 스스로 끝낸 까닭. */
+  let refused: { code: ErrorCode; evidence: string } | undefined;
   let finish!: (turn: Fields) => void;
   const completed = new Promise<Fields>((resolve) => { finish = resolve; });
   // App Server는 격리 밖에서 git status를 불러 저장소 설정의 필터를 실행한다. 필터가 사본의 스크립트면 모델이 고친 코드가 격리 밖에서
@@ -126,10 +163,17 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
   const { file, dir: release } = await openClient(root, 'codex');
   await checkOpen(root, [release]);
   const child = run.spawn(file, [...CODEX_OPTIONS, 'app-server'], client.home, { GIT_DIR: '/dev/null', HOME: client.home });
+  const refuse = (code: ErrorCode, evidence: string) => {
+    refused ??= { code, evidence };
+    child.kill('SIGKILL');
+  };
   const server = connect(child, (method, params) => {
     const item = (params.item ?? {}) as Fields;
     if (method === 'item/completed' && item.type === 'agentMessage') output = String(item.text);
     if (method === 'turn/completed') finish(params.turn as Fields);
+    if (method === 'item/started' && !ITEMS[mode].includes(item.type)) refuse('ACCESS_DENIED', `item ${word(item.type)}`);
+    const code = method === 'account/rateLimits/updated' && allowed && allowed !== 'extra' ? limitCode(params.rateLimits as Fields | undefined) : undefined;
+    if (code) refuse(code, 'rate limits updated');
   });
   try {
     const { codexHome } = await server.call('initialize', {
@@ -140,22 +184,20 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
     // 앞서 대조한 것은 다른 프로세스다. 지시를 받을 바로 이 프로세스의 로그인을 다시 본다.
     const login = await server.call('account/read', { refreshToken: false });
     await confirmLogin(root, client, () => Promise.resolve(readCodexAccount(login)));
-    if (!INCLUDED_PLANS.includes((login.account as Fields).planType)) throw new Error('COST_UNKNOWN');
-    const limits = await server.call('account/rateLimits/read', {});
-    if (limits.ordinaryUsageAllowed === false) {
-      const credits = (limits.rateLimits as Fields | undefined)?.credits as Fields | null | undefined;
-      throw new Error(credits?.hasCredits || credits?.unlimited ? 'EXTRA_COST' : 'QUOTA_EXHAUSTED');
-    }
-    if (limits.ordinaryUsageAllowed !== true) throw new Error('COST_UNKNOWN');
+    const plan = (login.account as Fields).planType;
+    const expected = costOf(plan, await server.call('account/rateLimits/read', {}));
+    if (expected === 'QUOTA_EXHAUSTED') throw new Error(expected);
 
     const started = await server.call('thread/start', {
       cwd: scope.workspace, approvalPolicy: 'never', config: config(mode, scope, release), ...(mode === 'readonly' && { environments: [] }),
     });
     if (!isolated(mode, started, scope)) throw new Error('ACCESS_DENIED');
     const threadId = String((started.thread as Fields).id);
-    await record(threadId);
+    allowed = expected;
+    allowed = await record(threadId, expected);
 
     const { turn } = await server.call('turn/start', { threadId, input: [{ type: 'text', text: instruction }] });
+    onStart();
     const interrupt = () => {
       server.call('turn/interrupt', { threadId, turnId: (turn as Fields).id }).catch(() => undefined);
       setTimeout(() => child.kill('SIGKILL'), INTERRUPT_TIMEOUT_MS).unref();
@@ -165,11 +207,18 @@ async function drive({ mode, client, scope, instruction, cancelled, record, ...r
     const { status, error } = await Promise.race([completed, server.closed]);
     // 실행 중에 포함 사용량을 넘겼으면 크레딧을 썼을 수 있다.
     const after = await server.call('account/rateLimits/read', {}).catch(() => undefined);
-    const cost: Cost = after?.ordinaryUsageAllowed === true ? 'included' : 'unknown';
+    // 완료 알림이 바로 뒤따라와도 거부한 실행은 완료가 아니다. 한도에 닿기만 하고 끝난 일은 버리지 않는다.
+    if (refused && !(refused.code === 'QUOTA_EXHAUSTED' && status === 'completed')) throw new Error(refused.code);
+    const spent = after && costOf(plan, after);
+    const cost: Cost = !spent || spent === 'QUOTA_EXHAUSTED' ? 'unknown' : spent;
     const info = (error as Fields | null)?.codexErrorInfo;
     const code: ErrorCode | undefined = info === 'usageLimitExceeded' ? 'QUOTA_EXHAUSTED' : info === 'unauthorized' ? 'AUTH_EXPIRED' : undefined;
     const reason = status === 'completed' ? 'finished' as const : status === 'interrupted' && cancelled.aborted ? 'cancelled' as const : 'failed' as const;
     return { cost, output, stop: { reason, evidence: `turn ${String(status)}`, ...(code && { code }) } };
+  } catch (error) {
+    // 기록하기 전이면 localConnector가 이 결과를 버리고 보내지 않은 것으로 답한다.
+    if (!refused) throw error;
+    return { cost: refused.code === 'EXTRA_COST' ? 'extra' as const : 'unknown' as const, output, stop: { reason: 'failed' as const, ...refused } };
   } finally {
     child.stdin!.end();
     await endClient(child, ['SIGTERM', 'SIGKILL']);

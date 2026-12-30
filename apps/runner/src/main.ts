@@ -9,7 +9,7 @@ import { installClient } from './clients.ts';
 import { holdRunner, poke, runDaemon } from './daemon.ts';
 import { install, uninstall } from './launchd.ts';
 import { ask } from './prompt.ts';
-import { keychain, register, STATUS_TEXT, type Config } from './server.ts';
+import { keychain, noteText, register, STATUS_TEXT, type Config } from './server.ts';
 
 const HELP = `사용법  pnpm --silent runner <명령>
 
@@ -37,6 +37,7 @@ const ERRORS: Record<string, string> = {
   FOLDER_NOT_PRIVATE: '~/.iaser 안의 폴더가 링크이거나, 다른 사용자가 만들었거나 바꿀 수 있습니다. 확인한 뒤 다시 하세요.',
   NOT_REGISTERED: '등록하지 않은 Mac입니다. register를 먼저 실행하세요.',
   ACCOUNT_NOT_FOUND: '이 Mac에 그 계정이 없습니다. 브라우저에서 추가했다면 실행기를 띄운 뒤 다시 하세요.',
+  ACCOUNT_BUSY: '이 계정으로 실행하거나 로그인하는 중입니다. 끝난 뒤 다시 하세요.',
   ALIAS_NOT_UNIQUE: '별칭이 같은 계정이 여럿입니다. accounts에 나온 계정 ID를 쓰세요.',
   NOT_SENT: '공식 클라이언트를 받지 못했거나 iaser가 확인한 배포본과 다릅니다. 네트워크와 디스크 여유 공간을 확인하고 다시 하세요.',
   USAGE: HELP,
@@ -84,7 +85,7 @@ async function main([command, ...args]: string[]): Promise<number> {
         await prepare(account.provider).catch(({ message }: Error) => say(ERRORS[message] ?? ERRORS.NOT_SENT!));
       }
       const [status, login] = account?.released ? [STATUS_TEXT.released] : await checkAccount(root, id).then(
-        (checked) => [STATUS_TEXT[checked.status], checked.login],
+        (checked) => [STATUS_TEXT[checked.status] + noteText(checked.note), checked.login],
         ({ message }: Error) => [message === 'FOLDER_NOT_PRIVATE' ? ERRORS[message] : message === 'NOT_SENT' ? '전용 클라이언트가 없어 확인하지 못함' : STATUS_TEXT.unconfirmed],
       );
       say([account?.alias, account?.provider, login, status, id].filter(Boolean).join('  '));
@@ -99,7 +100,7 @@ async function main([command, ...args]: string[]): Promise<number> {
     await poke(root);
     if (result === 'cancelled') say('로그인을 마치지 않았습니다.');
     else if (result === 'duplicate') say('다른 계정에 이미 연결한 로그인입니다. 다른 계정으로 로그인하세요.');
-    else say(`${alias}: ${STATUS_TEXT[result]}`);
+    else say(`${alias}: ${STATUS_TEXT[result]}${result === 'connected' ? noteText(await checkAccount(root, id).then(({ note }) => note, () => undefined)) : ''}`);
     return result === 'connected' ? 0 : 1;
   } else if (command === 'run' && args.length === 0) {
     const config = await readConfig();

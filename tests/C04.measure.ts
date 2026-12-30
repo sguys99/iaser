@@ -191,7 +191,8 @@ export function observe(members: Member[], seen: Record<string, Seen>, round: ()
   };
   childProcess.spawn = ((...call: Parameters<typeof spawn>) => {
     const child = real(...call);
-    const { CODEX_HOME, CLAUDE_CONFIG_DIR, [MARKER]: mark } = call[2]?.env ?? {};
+    const { CODEX_HOME, CLAUDE_CONFIG_DIR, [MARKER]: marker } = call[2]?.env ?? {};
+    const mark = marker?.split('.')[0];
     const home = CODEX_HOME ?? CLAUDE_CONFIG_DIR;
     const member = home && members.find(({ id }) => id === basename(dirname(home)));
     if (member && child.stdout) {

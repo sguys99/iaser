@@ -1,10 +1,12 @@
 import { execFile } from 'node:child_process';
-import { access, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { access, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Provider } from '@iaser/contract';
-import { clientPath } from './accounts.ts';
+import { checkDir, clientPath, privateDir, readJson } from './accounts.ts';
+import { MARKER, marked, orphans, running, stopAll } from './processes.ts';
 
 const exec = promisify(execFile);
 
@@ -18,6 +20,8 @@ export interface Scope {
   workspace: string;
   /** 이 실행만 쓰는 임시 폴더. */
   temp: string;
+  /** `<등록부 표시>.<실행기의 프로세스 번호>`. 프로세스의 표식에 붙여, 비정상 종료 뒤 누가 남긴 것인지 가린다. */
+  owner: string;
   /** 읽기만 허용하는 Git 폴더. 연결된 worktree면 본 저장소의 `.git`도 들어 있다. */
   gitDirs: string[];
   /** 읽기만 허용하는 도구 폴더. */
@@ -37,15 +41,78 @@ export async function checkOpen(root: string, paths: readonly string[]): Promise
   }
 }
 
-/** 지우지 못해도 던지지 않는다. 이미 확정한 결과를 덮으면 안 되고, 남은 폴더는 소유자만 읽는다. */
-async function remove(temp: string): Promise<void> {
+/** 같은 Mac에서 다른 폴더로 도는 실행기(시험, 실측 도구)와 구분한다. */
+const rootTag = async (root: string) => createHash('sha256').update(await realpath(root)).digest('hex').slice(0, 8);
+
+const TEMP_NAME = /^iaser-(settings-)?\w{6}$/;
+
+/**
+ * 이 실행기의 임시 폴더. 만든 실행기의 프로세스 번호를 temps/<폴더 이름>에 적어 비정상 종료 뒤 치울 수 있게 한다. 이름에 넣으면 길어져
+ * Claude Code의 소켓 경로가 상한을 넘고, 막아 둔 /tmp로 되돌아가 임시 파일을 쓰지 못한다. macOS의 tmpdir()도 길어 쓰지 않는다.
+ */
+export async function makeTemp(root: string, kind: '' | 'settings-' = ''): Promise<{ temp: string; remove: () => Promise<void> }> {
+  const temps = await privateDir(join(root, 'temps'));
+  const temp = await realpath(await mkdtemp(`/tmp/iaser-${kind}`));
+  const note = join(temps, basename(temp));
+  const clear = async () => {
+    if (await remove(temp)) await rm(note, { force: true }).catch(() => undefined);
+  };
+  await writeFile(note, String(process.pid), { mode: 0o600 }).catch(async (error: unknown) => {
+    await clear();
+    throw error;
+  });
+  return { temp, remove: clear };
+}
+
+/**
+ * 비정상 종료한 실행기가 남긴 프로세스와 임시 폴더를 치운다. 실행기를 띄우고 첫 실행을 시작하기 전에 한 번 부른다. 모두 끝냈으면 참이다.
+ * 같은 등록부를 쓰던 실행기의 표시가 있고 그 실행기가 이미 끝난 것만 대상이다. 번호가 다른 프로세스에 다시 쓰였으면 살아 있는 것으로 보고
+ * 둔다. 자기 번호와 같은 표시는 아직 아무것도 시작하지 않았으므로 지난 실행기의 것이다.
+ */
+export async function cleanUp(root: string): Promise<boolean> {
+  const tag = await rootTag(root);
+  const dead = (pid: number) => pid > 0 && (pid === process.pid || !running(pid));
+  const temps = await privateDir(join(root, 'temps'));
+  const left: { dir: string; note: string }[] = [];
+  for (const name of (await readdir(temps)).filter((each) => TEMP_NAME.test(each))) {
+    const note = join(temps, name);
+    if (!dead(Number(await readFile(note, 'utf8')))) continue;
+    const dir = join('/tmp', name);
+    // 재시작하면 /tmp가 비고, 다른 사용자가 같은 이름을 만들 수 있다.
+    if (await checkDir(dir).then(() => true, () => false)) left.push({ dir: await realpath(dir), note });
+    else await rm(note, { force: true });
+  }
+  const mark = new RegExp(` ${MARKER}=[0-9a-f-]{36}\\.${tag}\\.(\\d+)(?= |$)`);
+  const stopped = await stopAll(async () => [
+    ...await marked((line) => dead(Number(mark.exec(line)?.[1] ?? 0))), ...await orphans(left.map(({ dir }) => dir)),
+  ]);
+  if (stopped) for (const { dir, note } of left) if (await remove(dir)) await rm(note, { force: true });
+  return stopped;
+}
+
+/**
+ * scopeRef가 가리키는 작업 폴더. 이 Mac의 folders.json(`{"<scopeRef>": "<링크를 푼 절대 경로>"}`)에 있는 것만 실행한다.
+ * 없거나, 깨졌거나, 등록한 뒤 다른 곳을 가리키는 링크로 바뀌었으면 ACCESS_DENIED로 던진다. 서버가 준 값을 경로로 쓰지 않는다.
+ */
+export async function scopeFolder(root: string, scopeRef: string): Promise<string> {
+  const folders = await readJson(join(root, 'folders.json'));
+  const path = folders && Object.hasOwn(folders, scopeRef) ? folders[scopeRef] : undefined;
+  if (typeof path !== 'string' || !isAbsolute(path) || (await realpath(path).catch(() => undefined)) !== path) throw new Error('ACCESS_DENIED');
+  await checkOpen(root, [path]);
+  return path;
+}
+
+/** 지웠으면 참이다. 지우지 못해도 던지지 않는다. 이미 확정한 결과를 덮으면 안 되고, 남은 폴더는 소유자만 읽는다. */
+async function remove(temp: string): Promise<boolean> {
   const clear = () => rm(temp, { recursive: true, force: true });
-  await clear().catch(async () => {
+  return clear().catch(async () => {
     // 명령이 권한을 거둔 폴더. 폴더만 되돌린다. 파일은 바깥과 이어진 하드 링크일 수 있다.
     await exec('/usr/bin/find', [temp, '-type', 'd', '-exec', '/bin/chmod', 'u+rwx', '{}', ';']);
     await clear();
-  }).catch(() => undefined);
+  }).then(() => true, () => false);
 }
+
+const ownerOf = async (root: string) => `${await rootTag(root)}.${process.pid}`;
 
 export async function openScope(root: string, workspace: string, tools: readonly string[] = []): Promise<Scope> {
   const [folder, ...readable] = await Promise.all([workspace, ...tools].map((path) => realpath(path)));
@@ -54,17 +121,15 @@ export async function openScope(root: string, workspace: string, tools: readonly
   })).stdout.trimEnd();
   const gitDirs = [...new Set([join(folder!, '.git'), await realpath(await git('--absolute-git-dir')), await realpath(await git('--git-common-dir'))])];
   await checkOpen(root, [folder!, ...readable, ...gitDirs]);
-  // macOS의 tmpdir()은 길다. 소켓 경로가 상한을 넘으면 Claude Code가 막아 둔 /tmp로 되돌아가 임시 파일을 쓰지 못한다.
-  const temp = await realpath(await mkdtemp('/tmp/iaser-'));
-  return { workspace: folder!, temp, gitDirs, tools: readable, remove: () => remove(temp) };
+  return { workspace: folder!, ...await makeTemp(root), owner: await ownerOf(root), gitDirs, tools: readable };
 }
 
 /** 읽기 전용 단계의 범위. 자료는 지시문에 담아 보내므로 작업 사본도 `.git`도 열지 않고 빈 임시 폴더에서 돌린다. */
 export async function openReviewScope(root: string, tools: readonly string[] = []): Promise<Scope> {
   const readable = await Promise.all(tools.map((path) => realpath(path)));
   await checkOpen(root, readable);
-  const temp = await realpath(await mkdtemp('/tmp/iaser-'));
-  return { workspace: temp, temp, gitDirs: [], tools: readable, remove: () => remove(temp) };
+  const made = await makeTemp(root);
+  return { workspace: made.temp, ...made, owner: await ownerOf(root), gitDirs: [], tools: readable };
 }
 
 const SANDBOX = '/usr/bin/sandbox-exec';

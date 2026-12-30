@@ -9,9 +9,9 @@ import { clientPath, writeJson } from './accounts.ts';
 import type { CheckRun } from './checks.ts';
 import type { Connector, ConnectorResult } from './connector.ts';
 import { isGuide, withGuide } from './guide.ts';
-import { readRecord, runDir } from './runs.ts';
+import { readRecord, recoverRun, runDir } from './runs.ts';
 import { readWorkspace, touchedSince, type Change, type Committed } from './version.ts';
-import { toCode, type WriteStep } from './writeStep.ts';
+import { stopCode, toCode, type WriteStep } from './writeStep.ts';
 
 export type ReviewSummary = Extract<RequestOf<'result'>['summary'], { findings: number }>;
 
@@ -44,6 +44,8 @@ export interface ReviewOutcome {
   summary?: ReviewSummary;
   record?: ReviewRecord;
   result?: ConnectorResult;
+  /** WriteOutcome과 같다. */
+  cause?: unknown;
 }
 
 /** 자료의 상한. 넘으면 자르지 않고 멈춘다. 일부만 보고 통과하지 않게 한다. Codex는 지시문을 1,048,576자까지 받는다. */
@@ -199,13 +201,13 @@ export function parseReview(output: string, paths: readonly string[]): Review | 
 
 /**
  * 읽기 전용 단계 하나를 끝까지 돌린다. 버전과 검사 기록 대조 → 자료 정제 → 공급자 실행 → 종료 확인 → 의견 회수 → 앞뒤 파일 대조.
- * 검토를 마쳤는지는 실행기가 확인한 사실로만 정한다. 모델이 통과라고 말해도 근거로 쓰지 않는다. 규격에 없는 오류는 그대로 던진다.
+ * 검토를 마쳤는지는 실행기가 확인한 사실로만 정한다. 모델이 통과라고 말해도 근거로 쓰지 않는다. 자료를 만든 뒤에 step.permit을 부른다.
  */
 export async function runReviewStep(root: string, connector: Connector, step: ReviewStep): Promise<ReviewOutcome> {
   const { base, baseVersion, checks, checkSetRef, sourceRunId, instruction, ...run } = step;
-  const workspace = await realpath(run.workspace);
   let result: ConnectorResult | undefined;
   try {
+    const workspace = await realpath(run.workspace);
     const source = runDir(root, sourceRunId);
     const saved = await readRecord<{ changesRef: string; version: string; ignored: string[] }>(join(source, 'changes.json'));
     const checksFile = join(root, 'checks', `${basename(source)}.json`);
@@ -232,8 +234,8 @@ export async function runReviewStep(root: string, connector: Connector, step: Re
     // 보내는 글 전부를 마지막으로 본다.
     if (removeSecrets(prompt) !== prompt) throw new Error('ACCESS_DENIED');
     result = await connector.start({ ...run, workspace, mode: 'readonly', instruction: prompt });
-    if (result.stop.reason === 'cancelled') return { code: 'CANCELLED', result };
-    if (result.stop.reason === 'failed') return { code: result.stop.code ?? 'PROVIDER_FAILED', result };
+    const code = stopCode(result);
+    if (code) return { code, result };
 
     // 버전을 만들 수 없게 바뀐 것도 바뀐 것이다.
     const after = await readWorkspace(workspace, base).catch(() => undefined);
@@ -249,18 +251,40 @@ export async function runReviewStep(root: string, connector: Connector, step: Re
       opinion,
     };
     await writeJson(join(runDir(root, run.runId), 'review.json'), record);
-    const code = !unchanged ? 'WRITE_DETECTED' as const : !opinion ? 'PROVIDER_FAILED' as const : undefined;
-    return {
-      ...(code && { code }),
-      // 형식에 맞는 의견이 없으면 건수를 모르므로 요약도 없다.
-      ...(opinion && {
-        summary: {
-          verified: !code, unchanged, findings: opinion.findings.length, blocking: opinion.findings.filter(({ blocking }) => blocking).length, merge: 'held' as const,
-        },
-      }),
-      record, result,
-    };
+    return judge(record, result);
   } catch (error) {
-    return { code: toCode(error), result };
+    return { ...toCode(error, result !== undefined), result };
+  }
+}
+
+function judge(record: ReviewRecord, result: ConnectorResult): ReviewOutcome {
+  const { facts: { unchanged }, opinion } = record;
+  const code = !unchanged ? 'WRITE_DETECTED' as const : !opinion ? 'PROVIDER_FAILED' as const : undefined;
+  return {
+    ...(code && { code }),
+    // 형식에 맞는 의견이 없으면 건수를 모르므로 요약도 없다.
+    ...(opinion && {
+      summary: {
+        verified: !code, unchanged, findings: opinion.findings.length, blocking: opinion.findings.filter(({ blocking }) => blocking).length, merge: 'held' as const,
+      },
+    }),
+    record, result,
+  };
+}
+
+/**
+ * 실행기가 도중에 죽은 검토를 끝낸다. 공급자를 다시 부르지 않는다. 실행 앞뒤의 대조까지 마쳐 review.json이 있으면 그 판정을 쓰고, 없으면
+ * 실행하는 사이에 파일이 바뀌었는지 알 수 없으므로 CHECK_MISSING으로 끝낸다. NOT_SENT와 RESULT_UNKNOWN은 recoverRun과 같다.
+ */
+export async function recoverReviewStep(root: string, connector: Connector, runId: string): Promise<ReviewOutcome> {
+  try {
+    const result = await recoverRun(root, connector, runId);
+    if (typeof result === 'string') return { code: result };
+    const code = stopCode(result);
+    if (code) return { code, result };
+    const record = await readRecord<ReviewRecord>(join(runDir(root, runId), 'review.json'));
+    return record?.facts?.sessionRef === result.sessionRef ? judge(record, result) : { code: 'CHECK_MISSING', result };
+  } catch (cause) {
+    return { code: 'RESULT_UNKNOWN', cause };
   }
 }

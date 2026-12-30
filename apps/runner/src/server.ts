@@ -201,7 +201,7 @@ export async function register(
 }
 
 const RECHECK_MS = 10 * 60_000;
-export type Checks = Map<string, { status: LocalStatus; at: number }>;
+export type Checks = Map<string, { status: LocalStatus; at: number; note?: string }>;
 
 /**
  * 서버의 계정 목록을 이 Mac에 맞추고 연결 상태를 보고한다. 등록이 끝났으면 false다.
@@ -213,7 +213,8 @@ export async function sync(
   const accounts = await fetchAccounts(client, deviceId);
   if (!accounts) return false;
   const live = accounts.filter((account) => !account.released_at);
-  const failed = (alias: string, { message }: Error) => log(`${alias}: 처리하지 못했습니다(${/^[A-Z_]+$/.test(message) ? message : 'LOCAL_FAILED'}).`);
+  const failed = (alias: string, { message }: Error, note?: string) =>
+    log(`${alias}: 처리하지 못했습니다(${/^[A-Z_]+$/.test(message) ? message : 'LOCAL_FAILED'}).${noteText(note)}`);
   const each = async (alias: string, work: () => Promise<void>) => work().catch((error: Error) => failed(alias, error));
 
   for (const id of await accountIds(root)) {
@@ -234,14 +235,16 @@ export async function sync(
       const fresh = last && last.status !== 'unconfirmed' && last.status === account.status && Date.now() - last.at < RECHECK_MS;
       const result = await saveAccount(root, account).then(() => (fresh ? undefined : checkAccount(root, account.id, parent))).catch((error: Error) => {
         // 이 Mac에서 처리하지 못한 계정도 서버에 확인 실패로 알려 새 지시를 막는다.
-        if (last?.status !== 'unconfirmed') failed(account.alias, error);
-        return { status: 'unconfirmed' as const, login: undefined };
+        const cause = error.message === 'NOT_SENT' && error.cause instanceof Error ? error.cause.message : '';
+        const note = /^[A-Z_\d]+$/.test(cause) ? cause : undefined;
+        if (last?.status !== 'unconfirmed' || (note && note !== last.note)) failed(account.alias, error, note);
+        return { status: 'unconfirmed' as const, login: undefined, note: note ?? last?.note, logged: true };
       });
       if (!result || result.status === 'released') return;
-      const { status, login } = result;
+      const { status, login, note } = result;
       await send(client, 'report_account', { p_account_id: account.id, p_status: status, p_login: login });
-      checks.set(account.id, { status, at: Date.now() });
-      if (last?.status !== status) log(`${account.alias}: ${STATUS_TEXT[status]}`);
+      checks.set(account.id, { status, at: Date.now(), note });
+      if (last?.status !== status || (note !== last.note && !('logged' in result))) log(`${account.alias}: ${STATUS_TEXT[status]}${'logged' in result ? '' : noteText(note)}`);
     });
   }
   return true;
@@ -254,4 +257,27 @@ export const STATUS_TEXT: Record<LocalStatus, string> = {
   not_subscription: '구독 로그인이 아님(API 키 등). 실행하지 않음',
   unconfirmed: '로그인한 계정을 확인하지 못함. 실행하지 않음',
   released: '해제함',
+};
+
+const NOTES: Record<string, string> = {
+  TIMEOUT: '공식 클라이언트가 30초 안에 답하지 않음',
+  NOT_STARTED: '공식 클라이언트를 띄우지 못함',
+  NO_ANSWER: '공식 클라이언트가 답하지 않고 끝남',
+  BAD_ANSWER: '답의 형식이 다름',
+  REFUSED: '공식 클라이언트가 조회를 거부함',
+  WRONG_HOME: '다른 설정 폴더로 답함',
+  NO_WORKSPACE: '이메일이나 작업 공간을 알려 주지 않음',
+  SUBJECT_BROKEN: '고정한 주체의 기록이 깨짐',
+  SUBJECT_INCOMPLETE: '고정한 주체와 견줄 값이 빠짐',
+  NO_SPACE: '디스크 여유 공간이 1GB보다 적음',
+  HASH_MISMATCH: '받은 배포본의 해시가 다름',
+  CONNECT_FAILED: '배포본을 받을 서버에 연결하지 못함',
+  STALLED: '배포본을 받다가 멈춤',
+  INSTALL_FAILED: '받은 배포본을 풀거나 옮기지 못함',
+};
+/** 기록에 덧붙일 까닭. 모르는 낱말(EXIT_1, SIGKILL, HTTP_404 등)은 그대로 적는다. */
+export const noteText = (note?: string) => {
+  if (!note) return '';
+  if (note.startsWith('PLAN_')) return ` 요금제 ${note.slice(5)}은(는) 사용량이 포함되는지 확인하지 못해 실행할 때마다 비용 승인이 필요합니다.`;
+  return ` 이유: ${NOTES[note] ?? note}.`;
 };

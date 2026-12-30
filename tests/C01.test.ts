@@ -253,9 +253,10 @@ describe.each(['codex', 'claude'] as const)('%s 로그인 주체', (provider) =>
     const alive = () => pids.filter((pid) => { try { return process.kill(pid, 0); } catch { return false; } });
     try {
       expect(answer).toBe('ACCOUNT_MISMATCH');
-      expect(pids).toHaveLength(2);
+      // 답하지 않으면 한 번만 다시 묻는다.
+      expect(pids).toHaveLength(4);
       // 빠져나간 자식은 묶음 밖이라 끝낼 수 없다.
-      await expect.poll(alive, { timeout: 3_000 }).toEqual(hang === 'escape' ? [pids[1]] : []);
+      await expect.poll(alive, { timeout: 3_000 }).toEqual(hang === 'escape' ? [pids[1], pids[3]] : []);
     } finally {
       for (const pid of alive()) process.kill(pid, 'SIGKILL');
     }

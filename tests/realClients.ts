@@ -90,7 +90,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
 }).on('close', () => child.stdin.end());
 createInterface({ input: child.stdout }).on('line', (line) => {
   const { id, method } = JSON.parse(line);
-  const answers = { 'account/read': ${JSON.stringify({ requiresOpenaiAuth: true, ...codexLogin(name) })}, 'account/rateLimits/read': { ordinaryUsageAllowed: true, rateLimits: {} } };
+  const answers = { 'account/read': ${JSON.stringify({ requiresOpenaiAuth: true, ...codexLogin(name) })}, 'account/rateLimits/read': { ordinaryUsageAllowed: true, rateLimits: { credits: { hasCredits: false, unlimited: false, balance: null } } } };
   const result = method === undefined && answers[asked.get(id)];
   console.log(result ? JSON.stringify({ id, result }) : line);
 });

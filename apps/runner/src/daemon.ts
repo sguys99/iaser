@@ -1,9 +1,9 @@
 import { rm } from 'node:fs/promises';
 import { createConnection, createServer, type Server } from 'node:net';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import { privateDir } from './accounts.ts';
+import { lockFile, privateDir } from './accounts.ts';
+import { cleanUp } from './scope.ts';
 import { connect, sync, type Checks, type Config, type TokenStore } from './server.ts';
 
 const POLL_MS = 60_000;
@@ -21,23 +21,11 @@ export const poke = (root: string) =>
     socket.on('error', () => resolve(false));
   });
 
-/** 프로세스가 어떻게 끝나든 운영체제가 푸는 잠금. Node에 flock이 없어 SQLite의 파일 잠금을 쓴다. 저장하는 내용은 없다. */
-function lock(root: string): DatabaseSync {
-  const file = new DatabaseSync(join(root, 'runner.lock'), { timeout: 0 });
-  try {
-    file.exec('BEGIN EXCLUSIVE');
-    return file;
-  } catch (error) {
-    file.close();
-    // 5는 SQLITE_BUSY다.
-    throw (error as { errcode?: number }).errcode === 5 ? new Error('ALREADY_RUNNING') : error;
-  }
-}
-
 /** 실행기를 한 Mac에 하나만 띄운다. 둘이 같은 갱신 토큰을 쓰면 로그인이 끊긴다. 이미 있으면 ALREADY_RUNNING으로 던진다. */
 export async function holdRunner(root: string, onPoke = () => {}): Promise<Server> {
   await privateDir(root);
-  const held = lock(root);
+  const held = lockFile(join(root, 'runner.lock'));
+  if (!held) throw new Error('ALREADY_RUNNING');
   // 잠금을 쥐었으므로 남아 있는 소켓은 비정상 종료한 실행기의 것이다.
   await rm(socketPath(root), { force: true });
   return new Promise<Server>((resolve, reject) => {
@@ -111,6 +99,7 @@ export async function runDaemon(options: {
   let unsubscribe: (() => Promise<void>) | undefined;
   let offline = false;
   try {
+    if (!(await cleanUp(root).catch(() => false))) log('지난 실행기가 남긴 프로세스나 임시 폴더를 모두 치우지 못했습니다.');
     while (!signal?.aborted) {
       pending = false;
       if (recheck) checks.clear();

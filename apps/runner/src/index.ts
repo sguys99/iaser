@@ -6,5 +6,7 @@ export * from './codex.ts';
 export * from './connector.ts';
 export * from './guide.ts';
 export * from './reviewStep.ts';
+export { discardRun, recoverRun } from './runs.ts';
+export { cleanUp, scopeFolder } from './scope.ts';
 export * from './version.ts';
 export * from './writeStep.ts';

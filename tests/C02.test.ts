@@ -495,7 +495,7 @@ test('Claude Code가 구독 사용 여부를 알리지 않으면 비용을 모�
 
 test.runIf(!mac)('macOS가 아니면 검사 명령을 가둘 수 없어 쓰기 단계를 시작하지 않는다', async () => {
   const { fake, write } = await prepare('codex');
-  await expect(write()).rejects.toThrow('ENOENT');
+  expect(await write()).toMatchObject({ code: 'NOT_SENT', cause: { code: 'ENOENT' } });
   expect(await fake.sent(id)).toEqual([]);
 });
 
@@ -603,7 +603,7 @@ describe.skipIf(!mac)('쓰기 단계 (macOS에서만)', () => {
     expect({ code, summary }).toEqual({ code: 'VERSION_CHANGED', summary: undefined });
     const second = await prepare('codex');
     await second.fake.plan(id, { sh: 'mkdir -p 하위/.git' });
-    await expect(second.write()).rejects.toThrow('하위 저장소');
+    expect(await second.write()).toMatchObject({ code: 'PROVIDER_FAILED', cause: { message: expect.stringContaining('하위 저장소') } });
   });
 
   test('모델이 고친 검사 파일과 버전에 들지 않는 의존성의 변경이 로컬 변경 목록에 드러난다', async () => {
@@ -641,11 +641,11 @@ describe.skipIf(!mac)('쓰기 단계 (macOS에서만)', () => {
     if (provider === 'claude') await missing((await readFile(join(workspace, '메모.txt'), 'utf8')).trim());
   });
 
-  test('검사의 종료 확인이 던지면 결과를 모르는 것으로 둔다', async () => {
+  test('재현 명령의 종료 확인이 던지면 보내지 않는다', async () => {
     const { fake, connector, step } = await prepare('codex');
     stopping.fails = true;
     cleanups.push(() => { stopping.fails = false; });
-    expect(await runWriteStep(fake.root, connector, { ...step, checks: [['/usr/bin/true']] }, fake.env)).toMatchObject({ code: 'RESULT_UNKNOWN' });
+    expect(await runWriteStep(fake.root, connector, { ...step, checks: [['/usr/bin/true']] }, fake.env)).toMatchObject({ code: 'NOT_SENT', cause: { message: 'RESULT_UNKNOWN' } });
     expect(await fake.sent(id)).toEqual([]);
   });
 

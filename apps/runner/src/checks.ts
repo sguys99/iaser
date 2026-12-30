@@ -16,21 +16,32 @@ export type CheckRun = {
   output: string;
 };
 
+/** 검사 도중에 취소돼 남은 프로세스까지 끝냈다. */
+export const CANCELLED = 'CANCELLED';
+
 // shortcut: 실행 시간 제한이 없어 멈춘 검사를 계속 기다린다. R03에서 작업 시간 한도를 정하면 넣는다.
-async function run(command: readonly string[], cwd: string, env: NodeJS.ProcessEnv, dirs: string[]) {
+async function run(command: readonly string[], cwd: string, env: NodeJS.ProcessEnv, scope: Scope | null, signal?: AbortSignal) {
   const mark = randomUUID();
+  const dirs = scope ? [scope.workspace, scope.temp] : [];
   const processes = await watchProcesses(mark, dirs);
   return new Promise<{ exitCode: number | null; output: string }>((resolve, reject) => {
     const [file, ...args] = command;
-    const child = spawn(file!, args, { cwd, env: { ...env, [MARKER]: mark }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(file!, args, { cwd, env: { ...env, [MARKER]: scope ? `${mark}.${scope.owner}` : mark }, stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks: Buffer[] = [];
     let stopped: Promise<boolean> | undefined;
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.on('error', reject);
+    const cancel = () => {
+      stopped ??= processes.stop().catch(() => false);
+      stopped.then((all) => reject(new Error(all ? CANCELLED : 'RESULT_UNKNOWN')), reject);
+    };
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener('abort', cancel);
     // 뒤에 남은 자식이 출력을 쥐고 있으면 close가 오지 않는다.
     child.on('exit', () => {
-      stopped = processes.stop().catch(() => false);
+      signal?.removeEventListener('abort', cancel);
+      stopped ??= processes.stop().catch(() => false);
       stopped.then((all) => {
         if (!all) reject(new Error('RESULT_UNKNOWN'));
       }, reject);
@@ -57,15 +68,17 @@ export async function runChecks(options: {
   scope: Scope | null;
   /** 검사 하나가 끝날 때마다 부른다. */
   onCheck?: (check: CheckRun) => Promise<void>;
+  /** 중단되면 돌던 검사를 끝내고 CANCELLED로 던진다. */
+  signal?: AbortSignal;
 }): Promise<{ version: string; checks: CheckRun[] }> {
-  const { workspace, base, checks, env, scope, onCheck } = options;
+  const { workspace, base, checks, env, scope, onCheck, signal } = options;
   if (checks.length === 0) throw new Error('CHECK_MISSING');
   const prefix = scope ? await sandboxPrefix(scope) : [];
-  const dirs = scope ? [scope.workspace, scope.temp] : [];
   const version = await workspaceVersion(workspace, base);
   const records: CheckRun[] = [];
   for (const check of checks) {
-    const result = await run([...prefix, ...check], workspace, env, dirs);
+    if (signal?.aborted) throw new Error(CANCELLED);
+    const result = await run([...prefix, ...check], workspace, env, scope, signal);
     if ((await workspaceVersion(workspace, base)) !== version) throw new Error('VERSION_CHANGED');
     const record = { command: check.join(' '), version, ...result };
     records.push(record);
