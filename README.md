@@ -1,6 +1,6 @@
 # iaser(이어서)
 
-여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04), 계정 등록(C01), 쓰기 단계의 커넥터(C02), 읽기 전용 검토(C03)까지 있고 서버의 지시를 받아 실행하지는 않는다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
+여러 Codex·Claude Code 계정에 지시하고, 수정·검사·검토를 한 작업창에서 이어 가는 도구다. 지금은 개발 기반(B01~B04), 계정 등록(C01), 쓰기 단계의 커넥터(C02), 읽기 전용 검토(C03), 서버의 지시를 받아 실행하고 보고하는 순환(R01)까지 있다. 지시하는 화면과 단계 사이의 자동 인계는 아직 없다. 범위와 진행 상황은 [기본계획서](docs/basic-plan.md)와 [작업계획서](docs/tasks.md)에 있다.
 
 ## 설치
 
@@ -41,11 +41,12 @@ pnpm exec playwright install chromium
 | `pnpm exec vitest run tests/C02.clients.test.ts` | 전용 클라이언트의 내려받기와 설치 시험. 이 컴퓨터의 서버와 임시 폴더만 쓴다 |
 | `pnpm exec vitest run tests/C03.test.ts` | 읽기 전용 검토의 자료, 의견 형식, 완료 판정과 두 겹의 격리 시험. 실제 클라이언트를 돌리는 조건은 C02와 같다 |
 | `pnpm exec vitest run tests/C04.test.ts` | 네 계정의 동시 실행, 재인증, 재시작, 한도·비용 신호 뒤의 중단과 Ctrl+C 뒤의 정리 시험. 가짜 클라이언트를 쓰며 macOS가 아니면 대부분 건너뛴다 |
+| `pnpm exec vitest run tests/R01.loop.test.ts` | 실행 순환의 전송 한 번, 단절, 재시작, 취소, 대기 해제 시험. 서버 대역과 가짜 클라이언트를 쓰며 macOS가 아니면 등록과 거부만 본다 |
 | `pnpm --silent measure --practice` | C04 실측 도구의 연습. 가짜 계정으로 돈다. `--practice`를 빼면 **실제 구독 사용량을 쓴다**. 순서는 [C04 안내](docs/c04-accounts.md)에 있다 |
 | `pnpm exec playwright test e2e/B01.spec.ts` | 작업 ID 하나의 화면 시험. 웹을 새로 빌드해 `http://localhost:4173`에 띄운다 |
 | `pnpm run build` | 웹만 빌드. 실행기와 CLI는 Node가 `.ts`를 바로 실행하므로 빌드하지 않고, 데스크톱은 위 명령으로 따로 빌드한다 |
 
-DB 시험(B02~B04, C01.db, R01.db)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
+DB 시험(B02~B04, C01.db, R01.db, R01.loop.db)은 GitHub Actions의 `db` 작업이 임시 Supabase를 띄워 돌린다. 개발용 Mac에서는 Supabase와 Docker를 띄우지 않는다. CI에서 시험을 건너뛰면 실패한다.
 
 ## Mac 실행기
 
@@ -56,6 +57,9 @@ pnpm --silent runner register https://프로젝트.supabase.co sb_publishable_�
 pnpm --silent runner install                                                  # 로그인할 때마다 실행기를 자동으로 띄움
 pnpm --silent runner login 코덱스-개발                                          # 공식 클라이언트로 로그인하거나 다시 로그인
 pnpm --silent runner accounts                                                 # 계정마다 지금 로그인한 주체를 확인
+pnpm --silent runner folder add /절대/경로                                       # Git 저장소를 작업 폴더로 등록하고 scopeRef를 받음
+pnpm --silent runner folder list                                              # 등록한 폴더와 지금 버전(baseVersion)
+pnpm --silent runner checks add '[["pnpm","test"]]'                           # 필수 검사 목록을 등록하고 checkSetRef를 받음
 pnpm --silent runner uninstall                                                # 실행기를 멈추고 자동 실행을 끔
 ```
 
@@ -64,6 +68,8 @@ pnpm --silent runner uninstall                                                # 
 - `~/.iaser/accounts` 안의 폴더가 링크이거나 다른 사용자가 바꿀 수 있으면 그 계정은 실행하지 않는다.
 - 처음 로그인할 때 확인한 주체를 고정한다. 다른 계정으로 다시 로그인하면 그 계정은 실행하지 않는다. 다른 계정을 쓰려면 해제하고 새로 추가한다.
 - iaser 갱신 토큰은 로그인 키체인의 `app.iaser.runner` 항목에 둔다. 서버에는 `d•••@example.com`처럼 가린 식별자와 연결 상태만 보낸다.
+- 등록한 폴더도 브라우저에서 신뢰해야 실행한다. 폴더 경로와 검사 명령은 서버로 보내지 않는다. 검사 목록의 첫 번째는 고치기 전에 실패해야 하는 오류 재현 명령이다.
+- 검사가 저장소 밖의 도구를 쓰면 `folder add` 뒤에 그 폴더의 절대 경로를 이어 적어 읽기만 허용한다.
 - 해제하면 공식 클라이언트로 로그아웃한다. 대화 기록이 든 `home` 폴더는 지우지 않으므로 필요 없으면 직접 지운다.
 - 공개 키를 바꿨으면 `uninstall`, 새 키로 `register`, `install` 순으로 실행한다. 등록이 살아 있으면 키만 바꾸고 계정과 로그인은 그대로 둔다.
 - 등록이 끝난 Mac을 `register`로 다시 등록하면 이 Mac의 기존 계정이 모두 해제되고 공식 클라이언트에서 로그아웃된다. 계정이 남아 있으면 먼저 확인을 받는다.
@@ -173,7 +179,7 @@ commit;
 | 폴더 | 내용 | 가져올 수 있는 것 |
 |---|---|---|
 | `packages/contract` | [커넥터 계약](docs/connector-contract.md)의 형식과 요청 검사, 보내기 전 비밀값 제거. 웹·Node·Deno 공용 | 없음 |
-| `apps/runner` | Mac 실행기. 계정 등록부와 로그인 주체 대조, 서버 연결과 상주, 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
+| `apps/runner` | Mac 실행기. 계정 등록부와 로그인 주체 대조, 서버 연결과 상주, 실행 순환, 커넥터 인터페이스, 작업 사본 버전, 필수 검사 실행 | `contract` |
 | `apps/cli` | `iaser` 명령. 실행기와 별도 프로세스 | `contract` |
 | `apps/web` | React 웹과 PWA. 색·글자 토큰, 로고, 아이콘은 `design/`의 원본을 그대로 쓴다. 글꼴은 npm 패키지에서 빌드에 넣어 외부 요청이 없다 | `contract`, `design/system/tokens.css`, `design/assets/logo` |
 | `apps/desktop` | Tauri 2 macOS 앱. `apps/web`의 빌드 결과를 화면으로 쓴다. 실행기와 별도 프로세스이고 Tauri 권한은 비어 있다 | `apps/web/dist` |
