@@ -113,8 +113,8 @@ describe.skipIf(!ready)(`실행 순환 (${ready ? '임시 Supabase' : skipped})`
 
     const write = await submit(writer);
     await expect.poll(() => state(write), soon).toBe('succeeded');
-    const version = await sql(`select r::text from public.runs r where id = '${write}'`).then((row) => /h:[0-9a-f]{64}/.exec(row)?.[0]);
-    expect(version).toBeTruthy();
+    const version = await sql(`select version from public.result_summaries where run_id = '${write}'`);
+    expect(version).toMatch(/^h:/);
     const review = await submit(reviewer, { provider: 'claude', mode: 'readonly', baseVersion: version });
     await expect.poll(() => state(review), soon).toBe('succeeded');
     expect([await set.fake.sent(writer), await set.fake.sent(reviewer)].map(({ length }) => length)).toEqual([1, 1]);
