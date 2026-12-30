@@ -9,7 +9,8 @@
 
 -- 사용자가 브라우저에서 '신뢰함'으로 등록한 참조. Mac의 folders.json에서 폴더 하나를 가리키며 경로는 서버가 모른다. 비어 있으면 신뢰하지
 -- 않는다. 그 전에 연결한 폴더도 모두 신뢰하지 않음에서 시작한다. insert와 update 권한을 주지 않아 trust_folder로만 바뀐다.
-alter table public.project_folders add column scope_ref public.opaque_ref;
+-- 브라우저가 폴더를 더할 때도 열의 검사가 돈다. opaque_ref는 API 역할이 부를 수 없는 has_secret을 쓰므로 비밀값은 trust_folder가 본다.
+alter table public.project_folders add column scope_ref text check (scope_ref ~ '^[0-9A-Za-z:_-]{1,80}$');
 -- 같은 참조가 두 줄이면 한 줄의 신뢰를 거둬도 다른 줄로 실행된다.
 alter table public.project_folders add unique (project_id, device_id, scope_ref);
 
@@ -714,7 +715,7 @@ begin
   if not found then
     raise exception 'FOLDER_NOT_FOUND';
   end if;
-  update public.project_folders f set scope_ref = p_scope_ref where f.id = p_folder_id;
+  update public.project_folders f set scope_ref = p_scope_ref::public.opaque_ref where f.id = p_folder_id;
   perform private.audit_user(case when p_scope_ref is null then 'distrust_folder' else 'trust_folder' end, p_folder_id, 'OK');
   if v_old.scope_ref is not distinct from p_scope_ref then
     return;
