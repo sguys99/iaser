@@ -318,7 +318,8 @@ describe.each(PROVIDERS)('%s 커넥터', (provider) => {
     for (const path of [workspace, await realpath(workspace), join(repo, 'node_modules')]) expect(args).not.toContain(path);
     // Claude Code는 세션 ID를 인수로만 받는다(커넥터 계약 1.1절).
     if (provider === 'codex') expect(args).not.toContain(sessionId);
-    expect(await settings(), '설정 파일을 남기지 않는다').toEqual(before);
+    // /tmp는 동시에 도는 다른 시험도 쓴다. 이 실행이 남긴 것이면 기다려도 사라지지 않는다.
+    await vi.waitFor(async () => expect((await settings()).filter((name) => !before.includes(name)), '설정 파일을 남기지 않는다').toEqual([]), { timeout: 10_000 });
   });
 });
 

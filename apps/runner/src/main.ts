@@ -2,14 +2,13 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
-import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { Provider } from '@iaser/contract';
 import { accountIds, checkAccount, listAccounts, loginAccount, pinnedSubject, privateDir } from './accounts.ts';
 import { installClient } from './clients.ts';
 import { holdRunner, poke, runDaemon } from './daemon.ts';
 import { install, uninstall } from './launchd.ts';
+import { ask } from './prompt.ts';
 import { keychain, register, STATUS_TEXT, type Config } from './server.ts';
 
 const HELP = `사용법  pnpm --silent runner <명령>
@@ -42,27 +41,6 @@ const ERRORS: Record<string, string> = {
   NOT_SENT: '공식 클라이언트를 받지 못했거나 iaser가 확인한 배포본과 다릅니다. 네트워크와 디스크 여유 공간을 확인하고 다시 하세요.',
   USAGE: HELP,
 };
-
-/** 비밀번호와 코드는 화면에 되비치지 않는다. */
-async function ask(question: string, hidden = false): Promise<string> {
-  if (!process.stdin.isTTY) throw new Error('USAGE');
-  // readline은 자기가 아는 질문만 다시 그린다. 따로 쓴 질문은 지워진다.
-  if (hidden) process.stdout.write(question);
-  const output = new Writable({
-    write(chunk, _encoding, done) {
-      if (!hidden) process.stdout.write(chunk as Buffer);
-      done();
-    },
-  });
-  const line = createInterface({ input: process.stdin, output, terminal: true });
-  line.on('SIGINT', () => process.exit(130));
-  try {
-    return (await line.question(hidden ? '' : question)).trim();
-  } finally {
-    line.close();
-    if (hidden) process.stdout.write('\n');
-  }
-}
 
 const say = (line: string) => console.log(line);
 const root = join(homedir(), '.iaser');

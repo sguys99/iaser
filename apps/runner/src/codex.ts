@@ -11,7 +11,7 @@ import { checkOpen, SERVICE_DIRS, SYSTEM_DIRS, type Scope } from './scope.ts';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const INTERRUPT_TIMEOUT_MS = 10_000;
-/** 좌석이나 개인 구독으로 사용량이 포함되는 요금제. 나머지는 사용량 과금이거나 확인하지 못했다. self_serve_business_prolite는 5시간 한도가 없는 Business 좌석이다(2026-12-30 사용자 승인). */
+/** 좌석이나 개인 구독으로 사용량이 포함되는 요금제. 나머지는 사용량 과금이거나 확인하지 못했다. self_serve_business_prolite는 5시간 한도가 없는 Business 좌석으로 추정한다(2026-12-30 사용자 승인). */
 const INCLUDED_PLANS: unknown[] = ['free', 'go', 'plus', 'pro', 'prolite', 'promax', 'team', 'business', 'self_serve_business_prolite', 'edu'];
 
 type Fields = Record<string, unknown>;

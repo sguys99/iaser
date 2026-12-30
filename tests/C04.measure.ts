@@ -508,7 +508,7 @@ async function work(root: string, env: NodeJS.ProcessEnv, hooks: Hooks, quit: Ab
         }
         if (!usable(first)) stop(`${first.label}: 첫 호출의 시작 알림, 한도 알림과 비용을 확인하지 못함`);
         if (current.stop) return 'stopped';
-        if (!(await hooks.confirm('첫 호출을 확인했습니다. 세 계정의 공식 사용량을 적고 이 계정만 움직였는지 보세요. 나머지를 시작할까요? [y/N] ', quit))) return 'stopped';
+        if (!(await hooks.confirm('첫 호출을 확인했습니다. 추가 과금이 없는지 공식 화면에서 보세요. 나머지를 시작할까요? [y/N] ', quit))) return 'stopped';
       }
       const left = steps.filter((step) => step.round === round && !step.done);
       if (round === 3 && !current.restarted) {
