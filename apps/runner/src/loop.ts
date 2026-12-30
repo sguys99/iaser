@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import type { ErrorCode, Mode, Provider, Rejection, ResponseOf, State, StepInput } from '@iaser/contract';
+import { MODES, PROVIDERS, type ErrorCode, type Mode, type Provider, type Rejection, type ResponseOf, type State, type StepInput } from '@iaser/contract';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkAccount, privateDir, UUID, writeJson } from './accounts.ts';
 import { findCheckSet } from './checks.ts';
@@ -72,6 +72,12 @@ interface Live {
   done?: Promise<void>;
 }
 
+/** 읽은 기록으로 이어 갈 수 있는지 본다. 모자란 것을 믿고 돌면 순환 전체가 멈춘다. */
+const usable = (job: Partial<Job> | null | undefined, runId: string): job is Job => job?.runId === runId && Number.isInteger(job.epoch)
+  && Array.isArray(job.reports) && job.reports.every((report) => typeof (report as Report | null)?.body?.eventId === 'string')
+  && MODES.includes(job.mode!) && PROVIDERS.includes(job.provider!) && typeof job.calledAt === 'number' && typeof job.deadline === 'string'
+  && typeof job.step?.accountId === 'string' && typeof job.step.workspace === 'string';
+
 const event = () => ({ eventId: randomUUID() });
 const errorReport = (code: string, session: object = {}): Report => ({ op: 'error', body: { ...event(), ...session, code } });
 
@@ -132,8 +138,8 @@ export async function startRuns({
   for (const name of await readdir(dir)) {
     const id = basename(name, '.json');
     if (!UUID.test(id)) continue;
-    const job = await readRecord<Job>(join(dir, name));
-    if (job?.runId === id) jobs.set(id, { ...job, retryAt: undefined });
+    const job = await readRecord<Partial<Job> | null>(join(dir, name));
+    if (usable(job, id)) jobs.set(id, { ...job, retryAt: undefined });
     else tell(id, '남은 기록이 깨져 이어 가지 못합니다.');
   }
 
@@ -190,16 +196,18 @@ export async function startRuns({
     const { runId, epoch } = job;
     const call = await readRecord<{ sessionRef?: string }>(join(runDir(root, runId), 'call.json'));
     const about = { runId, epoch, ...(call?.sessionRef && { sessionRef: call.sessionRef }) };
-    job.retryAt = Date.now() + HOLD_MS;
     let now = await look(runId, 3);
     if (now.state === 'dispatching' || now.state === 'running') {
       await request(client, 'error', { ...about, ...event(), code }, 3);
       now = await look(runId, 3);
     }
     const lookupSeq = 'lookupSeq' in now ? now.lookupSeq : undefined;
+    const told = lookupSeq === undefined || lookupSeq === job.toldSeq;
+    if (!told) await request(client, 'error', { ...about, ...event(), code: 'RESULT_UNKNOWN', lookupSeq }, 3);
+    // 끝까지 알렸을 때만 쉰다. 중간에 끊기면 다음 차례에 기록을 보고 다시 알린다.
     job.triedSeq = lookupSeq;
-    if (lookupSeq === undefined || lookupSeq === job.toldSeq) return;
-    await request(client, 'error', { ...about, ...event(), code: 'RESULT_UNKNOWN', lookupSeq }, 3);
+    job.retryAt = Date.now() + HOLD_MS;
+    if (told) return;
     job.toldSeq = lookupSeq;
     await keep(job);
     tell(runId, '결과를 확인하지 못했습니다. 다시 실행하지 않고 사용자의 종료 확인을 기다립니다.');
@@ -422,7 +430,10 @@ export async function startRuns({
     await Promise.all([...lives].map(([runId, live]) => watch(runId, live)));
     await Promise.all([...jobs.values()].map((job) => attend(job).catch(() => undefined)));
     for (const stepId of await nextSteps(client)) backlog.add(stepId);
-    for (const stepId of backlog) if (!stopping) await offer(stepId);
+    // 한 단계가 실패해도 뒤의 단계는 처리한다.
+    const failures: unknown[] = [];
+    for (const stepId of backlog) if (!stopping) await offer(stepId).catch((error: unknown) => failures.push(error));
+    if (failures.length > 0) throw failures[0];
   }
 
   const loop = (async () => {

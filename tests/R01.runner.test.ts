@@ -3,12 +3,13 @@ import { once } from 'node:events';
 import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PROVIDERS, type Cost, type Provider } from '@iaser/contract';
 import {
   checkAccount, claudeConnector, cleanUp, codexConnector, confirmVersion, discardRun, loginAccount, openClient, recoverReviewStep, recoverRun, recoverWriteStep, releaseAccount,
-  runWriteStep, saveAccount, scopeFolder, type ConnectorRun, type WriteStep,
+  runWriteStep, saveAccount, scopeFolder, writeJson, type ConnectorRun, type WriteStep,
 } from '@iaser/runner';
 import { copyExample } from '@iaser/testkit';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -222,6 +223,18 @@ test('Claude의 거부된 도구는 이름만 남긴다', async () => {
   await fake.plan(id, { events: [denied('Bash'), denied('Bash'), denied('cat SECRET')], result: { permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'SECRET' } }] } });
   expect(await connector.start(run)).toMatchObject({ denied: ['Bash', '알 수 없음'], stop: { reason: 'finished' } });
   expect(await readFile(file('result.json'), 'utf8')).not.toContain('SECRET');
+});
+
+test('같은 기록을 한꺼번에 적어도 실패하거나 반쪽이 보이지 않는다', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'iaser-json-'));
+  cleanups.push(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'job.json');
+  for (let round = 0; round < 20; round += 1) {
+    await Promise.all(Array.from({ length: 8 }, (_, at) => writeJson(path, { at, text: 'x'.repeat(at * 5_000) })));
+    const { at, text } = JSON.parse(await readFile(path, 'utf8')) as { at: number; text: string };
+    expect(text).toHaveLength(at * 5_000);
+  }
+  expect(await readdir(dir)).toEqual(['job.json']);
 });
 
 // C04에서 쓰기 실행마다 거부된 Bash의 모양. 네 번 모두 zsh에만 있는 `${(f)이름}`을 썼다.

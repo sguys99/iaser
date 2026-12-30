@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { chmod, link, lstat, mkdir, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -86,9 +87,9 @@ export async function readJson(path: string): Promise<Record<string, unknown> | 
   }
 }
 
-/** 쓰다 끊겨도 반쪽 파일이 남지 않게 옆에 써서 디스크까지 내린 뒤 옮긴다. */
+/** 쓰다 끊겨도 반쪽 파일이 남지 않게 옆에 써서 디스크까지 내린 뒤 옮긴다. 같은 파일을 함께 적어도 서로의 초안을 건드리지 않는다. */
 export async function writeJson(path: string, value: unknown): Promise<void> {
-  const draft = `${path}.${process.pid}`;
+  const draft = `${path}.${randomUUID()}`;
   try {
     await writeFile(draft, JSON.stringify(value), { mode: 0o600, flush: true });
     await rename(draft, path);
