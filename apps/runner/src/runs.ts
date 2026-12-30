@@ -15,9 +15,10 @@ import { clientPrefix, openReviewScope, openScope, type Scope } from './scope.ts
 //                  discarded.json  보내지 않기로 한 기록. call.json 대신 만들며, 있으면 앞으로도 보내지 못한다
 //                  result.json   끝난 것을 확인한 결과. 없으면 결과를 모르는 것이다
 //                  verify.json   공급자가 끝난 뒤 검사를 시작할 때의 버전. 검사 중에 죽으면 이것으로 이어 간다
-//                  changes.json  검사를 마친 버전의 변경 목록
+//                  changes.json  검사를 마친 버전의 변경 목록과 그 사본, 검사 목록
 //                  review.json   읽기 전용 단계에서 실행기가 확인한 사실과 모델의 검토 의견
 //   checks/<시도 ID>.json        재현 명령과 필수 검사의 로그. 하나가 끝날 때마다 다시 쓴다. 비밀값이 섞일 수 있어 Mac에만 둔다
+//   jobs/<시도 ID>.json          서버에서 끝나지 않은 시도와 아직 받지 않은 보고(loop.ts)
 //
 // 지시문은 적지 않는다. runs에 폴더가 있으면 이미 보냈을 수 있으므로 다시 보내지 않는다.
 
@@ -185,8 +186,8 @@ export function localConnector(
           record: async (sessionId, cost) => {
             if (cancel.signal.aborted) throw new Error('NOT_SENT');
             const allowed = permit ? await permit(cost) : 'included';
-            // 승인은 승인한 비용 조건에만 쓴다. 예상이 포함이어도 서버가 계정 설정으로 더 넓게 볼 수 있다.
-            if (cost !== 'included' && allowed !== cost) throw new Error(cost === 'extra' ? 'EXTRA_COST' : 'COST_UNKNOWN');
+            // 승인은 승인한 비용 조건에만 쓴다. 서버는 계정 설정을 더해 예상보다 넓게 볼 수 있고, 추가 비용의 승인은 모르는 비용을 포함한다.
+            if (cost !== 'included' && allowed !== cost && allowed !== 'extra') throw new Error(cost === 'extra' ? 'EXTRA_COST' : 'COST_UNKNOWN');
             if (cancel.signal.aborted) throw new Error('NOT_SENT');
             if (await isReleased(root, accountId)) throw new Error('ACCESS_DENIED');
             await recordOnce(root, runId, 'call.json', { runId, accountId, provider, sessionRef, sessionId } satisfies Call);

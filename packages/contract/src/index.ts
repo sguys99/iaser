@@ -254,6 +254,8 @@ const RESPONSES = {
     {
       ...reason,
       lookupSeq: ordinal,
+      /** 호출을 허용한 비용 조건. `dispatching`에서 실행기에만 준다. */
+      cost: oneOf(...COSTS),
       pendingApproval: object(
         {
           approvalId: text,

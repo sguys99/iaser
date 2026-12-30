@@ -135,7 +135,8 @@ language sql stable security definer set search_path = '' as $$
   ))
 $$;
 
--- 더한 것: 조회 구간 번호. 실행기에는 항상, 브라우저에는 종료를 확인할 수 있을 때만 준다.
+-- 더한 것: 조회 구간 번호. 실행기에는 항상, 브라우저에는 종료를 확인할 수 있을 때만 준다. 호출을 허용한 비용 조건은 실행기가 전송 직전에
+-- 묻는 답에 싣는다. 승인을 쓰지 않은 호출은 included로 판정한 것뿐이다.
 create or replace function public.lookup(json) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -177,7 +178,10 @@ begin
     || case when v_run.state = 'reconciling' then jsonb_build_object('code', 'RESULT_UNKNOWN') else '{}' end
     || case when v_run.state in ('reconciling', 'cancel_pending')
       and (private.current_device_id('browser') is null or private.stop_confirmable(v_run))
-      then jsonb_build_object('lookupSeq', v_run.seq) else '{}' end;
+      then jsonb_build_object('lookupSeq', v_run.seq) else '{}' end
+    || case when v_run.state = 'dispatching' and private.current_device_id('browser') is null then jsonb_build_object('cost', coalesce(
+      (select a.cost from public.approvals a where a.run_id = v_run.id and a.action = 'extra_cost' and a.state = 'consumed'), 'included'))
+      else '{}' end;
 end
 $$;
 
