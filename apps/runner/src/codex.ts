@@ -1,8 +1,8 @@
 import { dirname, join } from 'node:path';
-import type { ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import type { Cost, ErrorCode, Mode } from '@iaser/contract';
 import manifest from '../package.json' with { type: 'json' };
-import { CODEX_OPTIONS, confirmLogin, INCLUDED_PLANS, readCodexAccount } from './accounts.ts';
+import { CODEX_OPTIONS, confirmLogin, INCLUDED_PLANS, openAccount, readCodexAccount } from './accounts.ts';
 import { openClient } from './clients.ts';
 import type { Connector } from './connector.ts';
 import { readLines } from './processes.ts';
@@ -219,6 +219,24 @@ async function drive({ mode, client, scope, instruction, cancelled, record, star
     // 기록하기 전이면 localConnector가 이 결과를 버리고 보내지 않은 것으로 답한다.
     if (!refused) throw error;
     return { cost: refused.code === 'EXTRA_COST' ? 'extra' as const : 'unknown' as const, output, stop: { reason: 'failed' as const, ...refused } };
+  } finally {
+    child.stdin!.end();
+    await endClient(child, ['SIGTERM', 'SIGKILL']);
+  }
+}
+
+/** 지시를 보내지 않고 지금 한도만 묻는다. 소진되지 않았으면 참이다. 로그인이 고정한 주체가 아니면 던진다. */
+export async function quotaLeft(root: string, accountId: string, env = process.env): Promise<boolean> {
+  const client = await openAccount(root, accountId, env);
+  const { file } = await openClient(root, 'codex');
+  const child = spawn(file, [...CODEX_OPTIONS, 'app-server'], {
+    cwd: client.home, env: { ...client.env, GIT_DIR: '/dev/null', HOME: client.home }, stdio: ['pipe', 'pipe', 'ignore'], detached: true,
+  });
+  const server = connect(child, () => undefined);
+  try {
+    await server.call('initialize', { clientInfo: { name: 'iaser', version: manifest.version } });
+    server.notify('initialized');
+    return costOf(undefined, await server.call('account/rateLimits/read', {})) !== 'QUOTA_EXHAUSTED';
   } finally {
     child.stdin!.end();
     await endClient(child, ['SIGTERM', 'SIGKILL']);

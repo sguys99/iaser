@@ -3,6 +3,7 @@ import { createConnection, createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { lockFile, privateDir } from './accounts.ts';
+import { startRuns, type Runs } from './loop.ts';
 import { cleanUp } from './scope.ts';
 import { connect, sync, type Checks, type Config, type TokenStore } from './server.ts';
 
@@ -74,7 +75,8 @@ export function subscribe(client: SupabaseClient, deviceId: string, onEvent: () 
 }
 
 /**
- * 상주 실행기. 알림을 받으면 바로, 받지 못해도 1분마다 서버와 맞춘다. 앱 창과 무관하게 돈다.
+ * 상주 실행기. 알림을 받으면 바로, 받지 못해도 1분마다 계정을 서버와 맞춘다. 앱 창과 무관하게 돈다.
+ * 단계를 받아 실행하는 순환(loop.ts)은 계정을 처음 맞춘 뒤 따로 돈다. 로그인을 확인하느라 취소가 늦어지지 않게 한다.
  * 등록이 해제됐거나 로그인이 끝나면 'ended'로 끝난다. 서버에 닿지 못하면 끝내지 않고 계속 시도한다.
  */
 export async function runDaemon(options: {
@@ -85,16 +87,23 @@ export async function runDaemon(options: {
   let pending: boolean;
   let recheck = false;
   let wake = () => {};
+  let runs: Runs | undefined;
   const again = () => {
     pending = true;
     wake();
+    runs?.tick();
   };
   const server = await holdRunner(root, () => {
     // 지금 확인하던 결과가 뒤늦게 적힐 수 있어 다음 차례를 시작할 때 비운다.
     recheck = true;
     again();
+    runs?.recheck();
   });
-  signal?.addEventListener('abort', again);
+  signal?.addEventListener('abort', () => {
+    again();
+    // 계정을 확인하는 중이어도 돌던 실행부터 멈춘다. launchd는 20초 뒤에 강제로 끝낸다.
+    void runs?.stop();
+  });
   let client: SupabaseClient | undefined;
   let unsubscribe: (() => Promise<void>) | undefined;
   let offline = false;
@@ -111,6 +120,7 @@ export async function runDaemon(options: {
           return 'ended';
         }
         unsubscribe ??= subscribe(client, config.deviceId, again);
+        if (!signal?.aborted) runs ??= await startRuns({ root, client, deviceId: config.deviceId, checks, log, env });
         if (offline) log('서버에 다시 연결했습니다.');
         offline = false;
       } catch (error) {
@@ -129,6 +139,7 @@ export async function runDaemon(options: {
     return 'stopped';
   } finally {
     await unsubscribe?.();
+    await runs?.stop();
     await client?.auth.stopAutoRefresh();
     server.close();
   }

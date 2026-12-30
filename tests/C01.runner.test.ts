@@ -90,6 +90,7 @@ const fakeServer = async () => {
         state.rows.find(({ id }) => id === report.p_account_id)!.status = report.p_status;
         return send(204);
       }
+      if (request.url === '/rest/v1/rpc/next_steps') return send(200, []);
       send(404, { message: 'NOT_FOUND' });
     })());
   });

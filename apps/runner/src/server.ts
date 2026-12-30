@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { removeSecrets, type Provider } from '@iaser/contract';
+import { isRejection, isResponse, parseRequest, removeSecrets, type Operation, type Provider, type Rejection, type RequestOf, type ResponseOf } from '@iaser/contract';
 import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
 import manifest from '../package.json' with { type: 'json' };
 import { accountIds, checkAccount, isReleased, privateDir, releaseAccount, saveAccount, writeJson, type LocalStatus } from './accounts.ts';
@@ -120,6 +121,35 @@ async function send(client: SupabaseClient, name: string, args: Record<string, s
   const clean = Object.entries(args).map(([field, value]) => [field, value && removeSecrets(value)]);
   unwrap(await client.rpc(name, Object.fromEntries(clean) as Record<string, string>));
 }
+
+type Bare<R> = R extends unknown ? Omit<R, 'v' | 'op' | 'id'> : never;
+export type Body<Op extends Operation> = Bare<RequestOf<Op>>;
+
+/**
+ * 규격의 연산 하나를 보낸다. 규격에 없는 필드는 보내지 않는다. 답을 받지 못하면 같은 요청 ID로 tries번까지 보내고 그래도 없으면 던진다.
+ * 거부와 상태 응답은 모양이 겹치므로 부르는 쪽이 상태와 코드를 함께 본다.
+ */
+export async function request<Op extends Operation>(client: SupabaseClient, op: Op, body: Body<Op>, tries = 1): Promise<ResponseOf<Op> | Rejection> {
+  const message = { v: 1, op, id: randomUUID(), ...body };
+  if (!parseRequest(message).ok) throw new Error('INVALID_REQUEST');
+  for (let left = tries; ; left -= 1) {
+    try {
+      const answer: unknown = unwrap(await client.rpc(op, message));
+      if (isResponse(op, answer) || isRejection(answer)) return answer;
+      throw new Error('SERVER_FAILED');
+    } catch (error) {
+      if (left <= 1) throw error;
+      await sleep(1_000);
+    }
+  }
+}
+
+/** 큐에서 이 Mac의 대기 단계를 받는다. 받은 단계는 30초 동안 다시 오지 않는다. */
+export const nextSteps = async (client: SupabaseClient) => unwrap(await client.rpc('next_steps')) as string[];
+
+/** 사유가 풀린 것을 확인한 뒤에만 부른다. 큐로 돌아간 시도의 수를 답한다. */
+export const requeueWaiting = async (client: SupabaseClient, accountId: string, code: string) =>
+  unwrap(await client.rpc('requeue_waiting', { p_account_id: accountId, p_code: code })) as number;
 
 interface ServerAccount { id: string; provider: Provider; alias: string; status: string; released_at: string | null }
 

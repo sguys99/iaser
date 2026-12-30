@@ -88,7 +88,7 @@ function judge(root: string, workspace: string, { base, baseVersion, checks, che
     // 검사가 바꾼 의존성도 넣는다.
     const ignored = await touchedSince(workspace, [...new Set([...before.ignored, ...last])], before.since);
     const changesRef = randomUUID();
-    await writeJson(join(runDir(root, runId), 'changes.json'), { changesRef, version, changes, ignored });
+    await writeJson(join(runDir(root, runId), 'changes.json'), { changesRef, workspace, checkSetRef, version, changes, ignored });
 
     const passed = ran.filter(({ exitCode }) => exitCode === 0).length;
     const allPassed = passed === required.length;
