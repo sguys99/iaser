@@ -231,9 +231,16 @@ describe.skipIf(process.platform !== 'darwin')('실행 (macOS에서만)', () => 
       await until(() => server.sent('next_steps').length).toBeGreaterThanOrEqual(rounds + round);
     }
     expect(told()).toEqual(once);
+    // 다시 켜도 같은 구간은 알린 것으로 안다. stop은 하던 판정이 끝나기를 기다린다.
+    await runs.stop();
+    const looked = server.sent('lookup').length;
+    const again = await start(server);
+    await until(() => server.sent('lookup').length).toBeGreaterThanOrEqual(looked + 2);
+    await again.runs.stop();
+    expect(told()).toEqual(once);
     // 사용자가 종료를 확인하면 기록을 지운다.
     server.move(run, 'closed_unknown', 'RESULT_UNKNOWN');
-    runs.tick();
+    await start(server);
     await until(jobs).toEqual([]);
     expect(await set.fake.sent(accountId)).toEqual([]);
   });

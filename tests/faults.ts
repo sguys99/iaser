@@ -251,15 +251,15 @@ export function faults(title: string, available: boolean, open: (set: Setup) => 
         expect([await sent(), await backend.allowed(runId)]).toEqual([1, 1]);
       }, 120_000);
 
-      test.each<[string, ReturnType<typeof at>, string, number, number]>([
-        ['선점한 뒤', at('claim', 'after'), DONE, 1, 1],
-        ['허용을 묻기 전', at('dispatch', 'before'), DONE, 1, 1],
-        ['허용한 뒤', at('dispatch', 'after'), UNSENT, 0, 1],
-        ['마지막 확인의 답을 받기 전', at('lookup', 'after', 'dispatching'), UNSENT, 0, 1],
-        ['진행을 보고하는 동안', at('progress', 'after'), 'reconciling TIMEOUT', 1, 1],
-        ['결과를 보고하기 전', at('result', 'before'), DONE, 1, 1],
-        ['결과를 보고한 뒤', at('result', 'after'), DONE, 1, 1],
-      ])('%s 죽으면 %s', async (name, killAt, expected, sends, allowed) => {
+      test.each<[string, string, ReturnType<typeof at>, number, number]>([
+        ['선점한 뒤', DONE, at('claim', 'after'), 1, 1],
+        ['허용을 묻기 전', DONE, at('dispatch', 'before'), 1, 1],
+        ['허용한 뒤', UNSENT, at('dispatch', 'after'), 0, 1],
+        ['마지막 확인의 답을 받기 전', UNSENT, at('lookup', 'after', 'dispatching'), 0, 1],
+        ['진행을 보고하는 동안', 'reconciling TIMEOUT', at('progress', 'after'), 1, 1],
+        ['결과를 보고하기 전', DONE, at('result', 'before'), 1, 1],
+        ['결과를 보고한 뒤', DONE, at('result', 'after'), 1, 1],
+      ])('%s 죽으면 %s', async (name, expected, killAt, sends, allowed) => {
         const { accountId, submit, sent } = await ready();
         if (name.startsWith('진행')) await set.fake.plan(accountId, { ...FIX, hang: true });
         const runId = await submit();
@@ -306,6 +306,20 @@ export function faults(title: string, available: boolean, open: (set: Setup) => 
         launch();
         await settled(runId, DONE);
         expect([await sent(), await backend.allowed(runId)]).toEqual([1, 1]);
+      }, 120_000);
+
+      test('검사하다 죽은 사이에 취소되면 검사를 더 하지 않고 취소로 끝낸다', async () => {
+        const { accountId, submit, sent } = await ready();
+        await set.fake.plan(accountId, { sh: `echo 1 > 메모.txt; touch '${join(gate, 'hold')}'` });
+        const runId = await submit();
+        const { kill } = launch();
+        await expect.poll(async () => await there(join(set.fake.root, 'runs', runId, 'verify.json')) && await checking(), soon).toBe(true);
+        await kill();
+        await backend.cancel(runId);
+        // 끝나지 않는 검사를 그대로 두어, 다시 검사하면 멈춘다.
+        launch();
+        await settled(runId, 'cancelled');
+        expect([await sent(), await checking()]).toEqual([1, false]);
       }, 120_000);
     });
 

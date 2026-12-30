@@ -462,9 +462,9 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
       expect(await state(runId)).toBe('claimed');
       await settle(lease);
       expect(await claim(runId)).toBe(2);
+      expect(await refuse('dispatch', { runId, epoch: 1, cost: 'included' })).toMatchObject({ code: 'STALE_INPUT', state: 'claimed' });
       const asks = await Promise.all([1, 2, 1, 2, 2].map((epoch) => post('dispatch', { runId, epoch, cost: 'included' }))) as { state: string; code?: string }[];
       expect(asks.filter(({ state: now, code }) => now === 'dispatching' && !code)).toHaveLength(1);
-      expect(asks[0]!.code ?? asks[2]!.code).toBeDefined();
       const late = { runId, epoch: 1, ...event(), sessionRef: randomUUID() };
       for (const [op, body] of [['progress', { phase: 'edit' }], ['result', result()], ['error', { code: 'PROVIDER_FAILED' }], ['cancelResult', { outcome: 'stopped' }]] as const) {
         expect(await refuse(op, { ...late, ...body }), op).toMatchObject({ code: 'STALE_INPUT', state: 'dispatching' });
@@ -529,7 +529,8 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
       expect((await client.from('runs').update({ looked_up_seq: 3 }).eq('id', run.runId)).error?.code).toBe('42501');
       expect((await client.from('result_summaries').insert({ run_id: run.runId })).error?.code).toBe('42501');
     }
-    expect(ok(await stranger.from('runs').select('id').eq('id', run.runId))).toEqual([]);
+    // 시도와 요약은 함수로만 본다. 표를 직접 읽을 권한은 아무에게도 없다.
+    for (const client of [mac, browser, stranger]) for (const table of ['runs', 'result_summaries']) expect((await client.from(table).select('*')).error?.code, table).toBe('42501');
   });
 
   test('새 시도는 처음과 같은 조건을 다시 보고, 중지·정지·기한과 새 버전을 건너뛰지 못한다', async () => {
