@@ -11,7 +11,7 @@ import { register, type TokenStore } from '../apps/runner/src/server.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
 import { expectCaught, expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, addAccount, api, approve, as, claim as claimMac, closeClients, createUser, find, holdLock, key, ok, ready, registerBrowser, root, signIn, signInMfa,
+  add, addAccount, addFolder, api, approve, as, claim as claimMac, closeClients, createUser, find, holdLock, key, ok, ready, registerBrowser, root, signIn, signInMfa,
   skipped, sql, startPairing, totp, type User,
 } from './supabase.ts';
 
@@ -31,7 +31,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
   const setUp = async (deviceId = macId) => {
     const accountId = await addAccount(browser, deviceId);
     const projectId = await add(browser, 'projects', { name: 'iaser' });
-    await add(browser, 'project_folders', { project_id: projectId, device_id: deviceId });
+    await addFolder(browser, projectId, deviceId);
     await add(browser, 'project_accounts', { project_id: projectId, account_id: accountId, tools: ['read', 'edit'] });
     return { accountId, projectId, deviceId };
   };
@@ -323,7 +323,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
       expect((await refuse('decide', { runId, approvalId, bindingRef, decision: 'approve' })).code).toBe('ALREADY_FINISHED');
       expect((await refuse('dispatch', { runId, epoch: 1, cost: 'included', approvalId })).code).toBe('ALREADY_FINISHED');
     }
-    expect((await browser.rpc('retry', { v: 1, op: 'retry', id: randomUUID(), runId: queued.runId })).error?.code).toBe('PGRST202');
+    expect((await refuse('retry', { runId: queued.runId, inputVersion: 1 })).code).toBe('ACCESS_DENIED');
     await sql('select private.expire_runs()');
     expect(ok(await mac.rpc('next_steps'))).not.toContain(queued.input.stepId);
     expect(await view()).toBe(before);
@@ -358,14 +358,14 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     ok(await browser.from('project_folders').delete().eq('project_id', other.projectId).select());
     expect(await state(elsewhere)).toBe(cancelled);
     // 다시 허용해도 취소를 요청한 시도는 되살아나지 않는다.
-    await add(browser, 'project_folders', { project_id: other.projectId, device_id: macId });
+    await addFolder(browser, other.projectId, macId);
     expect(await state(elsewhere)).toBe(cancelled);
     // 로그아웃한 Mac의 실행은 상관없는 계정의 권한이나 폴더를 바꿔도 취소하지 않는다. 자기 권한을 거두면 취소한다.
     const [near, far] = [await setUp(), await addMac()];
     const farAccount = await addAccount(browser, far.id);
-    await add(browser, 'project_folders', { project_id: near.projectId, device_id: far.id });
+    await addFolder(browser, near.projectId, far.id);
     await add(browser, 'project_accounts', { project_id: near.projectId, account_id: farAccount, tools: ['read', 'edit'] });
-    const spare = await add(browser, 'project_folders', { project_id: near.projectId, device_id: far.id });
+    const spare = await addFolder(browser, near.projectId, far.id);
     const elseTarget = { ...near, accountId: farAccount, deviceId: far.id };
     const [apart, apartReadonly] = [await running(elseTarget), await running(elseTarget, 'readonly')];
     await sql(`delete from auth.sessions s using public.devices d where d.session_id = s.id and d.id = '${far.id}'`);
@@ -382,7 +382,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     expect(await state(apartReadonly)).toBe(cancelled);
     // 같은 프로젝트에 다른 계정의 권한이나 다른 기기의 폴더가 남아 있어도 취소한다. 폴더 둘을 한 번에 지워도 마찬가지다.
     const both = await setUp();
-    for (const device_id of [macId, far.id]) await add(browser, 'project_folders', { project_id: both.projectId, device_id });
+    for (const device_id of [macId, far.id]) await addFolder(browser, both.projectId, device_id);
     const second = await addAccount(browser, macId);
     await add(browser, 'project_accounts', { project_id: both.projectId, account_id: second, tools: ['read', 'edit'] });
     const [first, last] = [await running(both), await running({ ...both, accountId: second })];

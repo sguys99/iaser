@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
 import { expectCaught, expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, addAccount, admin, api, approve, as, claim, closeClients, createUser, exec, find, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn,
+  add, addAccount, addFolder, admin, api, approve, as, claim, closeClients, createUser, exec, find, holdLock, key, login, ok, ready, registerBrowser, root, secret, signIn,
   signInMfa, skipped, sql, startPairing, type User,
 } from './supabase.ts';
 
@@ -110,7 +110,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
   /** 계정과 그 Mac의 폴더를 쓸 수 있는 프로젝트. */
   const addProject = async (client: SupabaseClient, deviceId: string, accountId: string, tools = ['read', 'edit']) => {
     const id = await add(client, 'projects', { name: 'iaser' });
-    await add(client, 'project_folders', { project_id: id, device_id: deviceId });
+    await addFolder(client, id, deviceId);
     await add(client, 'project_accounts', { project_id: id, account_id: accountId, tools });
     return id;
   };
@@ -455,7 +455,7 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
     await check(false);
     ok(await browser.from('project_accounts').delete().eq('project_id', id).select());
     await check(false);
-    await add(browser, 'project_folders', { project_id: id, device_id: macId });
+    await addFolder(browser, id, macId);
     ok(await browser.from('project_accounts').insert({ project_id: id, account_id: account, tools: ['edit'] }).select());
     await check(true);
     ok(await browser.from('project_folders').delete().eq('project_id', id).select());
@@ -537,6 +537,12 @@ describe.skipIf(!ready)(`작업 기록 (${ready ? '임시 Supabase' : skipped})`
           [{ op: 'decide', runId, approvalId: runId, bindingRef: runId, decision: 'approve' }, owner.session.access_token],
           [{ op: 'cancel', runId, inputVersion: 1 }, owner.session.access_token],
           [{ op: 'cancelResult', runId, epoch: 1, eventId: runId, outcome: 'stopped', sessionRef: runId }, macToken],
+          [{ op: 'progress', runId, epoch: 1, eventId: runId, sessionRef: runId, phase: 'edit' }, macToken],
+          [{ op: 'error', runId, epoch: 1, eventId: runId, sessionRef: runId, code: 'TIMEOUT' }, macToken],
+          [{ op: 'result', runId, epoch: 1, eventId: runId, sessionRef: runId, inputVersion: 1, version: 'h1', checkedVersion: 'h1', checkSetRef: 'checks1',
+            summary: { verified: true, changedFiles: 1, required: 1, passed: 1, failed: 0, merge: 'held' } }, macToken],
+          [{ op: 'confirmStopped', runId, inputVersion: 1, lookupSeq: 1 }, owner.session.access_token],
+          [{ op: 'retry', runId, inputVersion: 1 }, owner.session.access_token],
         ] as const).map(([body, token]): [Record<string, unknown>, string] => [{ v: 1, id: randomUUID(), ...body }, token]),
       ];
       for (const [sample, token] of samples) {
@@ -918,7 +924,7 @@ const MUTANTS: Mutant[] = [
   ['접수의 계정·폴더 권한', '계정 권한이나 폴더를', 'accept_submit', `not private.can_run(p."projectId", p."accountId", p."deviceId", p.mode)`, 'false'],
   ['입력 조회의 계정·폴더 권한', '계정 권한이나 폴더를', 'resolve', 'or not private.can_run(v_run.project_id, i.account_id, i.device_id, i.mode)', ''],
   ['내용이 다른 재전송', '접수한 지시를', 'accept_submit', 'and i.instruction = p.instruction', ''],
-  ['허용하지 않은 필드', '대화·변경분·첨부·로그', 'request_error', '<> (select count(*)', '< (select count(*)'],
+  ['허용하지 않은 필드', '대화·변경분·첨부·로그', 'fields_match', '= (select count(*)', '>= (select count(*)'],
   ['변환 오류 붙잡기', '대화·변경분·첨부·로그', 'request_error', 'when data_exception or check_violation', 'when division_by_zero'],
   ['서버의 비밀값 거부', '비밀값은 응답, DB', 'has_secret', 'AS $function$', 'AS $function$ select false union all '],
   ['큐에는 단계 ID만', '대화·변경분·첨부·로그', 'record_event', `jsonb_build_object('stepId', v_run.step_id)`,

@@ -142,6 +142,13 @@ export const addAccount = async (client: SupabaseClient, deviceId: string, alias
   return id;
 };
 
+/** 사용자가 브라우저에서 신뢰함으로 등록한 폴더. 신뢰를 바꾸는 함수는 R01 시험이 본다. */
+export const addFolder = async (client: SupabaseClient, projectId: string, deviceId: string) => {
+  const id = await add(client, 'project_folders', { project_id: projectId, device_id: deviceId });
+  await sql(`update public.project_folders set trusted_at = now() where id = '${id}'`);
+  return id;
+};
+
 export const closeClients = async () => {
   await Promise.all(clients.map((client) => client.removeAllChannels()));
 };

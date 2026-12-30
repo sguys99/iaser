@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, beforeEach, describe, expect, onTestFinished, test } from 'vitest';
 import { expectFunctionCaught, type Mutant } from './mutants.ts';
 import {
-  add, addAccount, admin, approve, as, claim as claimMac, closeClients, createUser, holdLock, login, ok, ready, registerBrowser, root, signIn, signInMfa, skipped, sql,
+  add, addAccount, addFolder, admin, approve, as, claim as claimMac, closeClients, createUser, holdLock, login, ok, ready, registerBrowser, root, signIn, signInMfa, skipped, sql,
   startPairing, type User,
 } from './supabase.ts';
 
@@ -30,7 +30,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
   const allow = async (deviceId: string, client = browser) => {
     const accountId = await addAccount(client, deviceId);
     const projectId = await add(client, 'projects', { name: 'iaser' });
-    await add(client, 'project_folders', { project_id: projectId, device_id: deviceId });
+    await addFolder(client, projectId, deviceId);
     await add(client, 'project_accounts', { project_id: projectId, account_id: accountId, tools: ['read', 'edit'] });
     return { accountId, projectId };
   };
@@ -127,7 +127,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
     for (const name of ['cost_check', 'approvals_cost_check', 'accounts_billing_check']) expect(await listed(name), name).toEqual([...COSTS].sort());
     // 서버가 응답과 기록에 적는 코드는 모두 규격에 있다. 나머지 넷은 감사 기록에만 쓰는 낱말이다.
     const source = await sql(`select string_agg(prosrc, ' ') from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-      and proname in ('accept_submit', 'accept_claim', 'accept_dispatch', 'accept_decide', 'accept_cancel', 'accept_cancel_result', 'handle', 'refusal_code',
+      and proname in ('accept_submit', 'accept_claim', 'accept_dispatch', 'accept_decide', 'accept_cancel', 'accept_report', 'accept_confirm_stopped', 'accept_retry', 'handle', 'refusal_code',
         'request_error', 'settle', 'emergency_stop', 'revoke_device')`);
     const words = [...source.replaceAll(/raise exception '\w+'/g, '').matchAll(/'([A-Z][A-Z_]+)'/g)].map(([, word]) => word!);
     expect(words).toEqual(expect.arrayContaining(['STOP_ACTIVE', 'APPROVAL_EXPIRED', 'TIMEOUT', 'INVALID_REQUEST']));
@@ -583,7 +583,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
     // 같은 프로젝트에서 구독 포함으로 확인한 다른 계정이 있어도 옮기지 않는다.
     const other = await addMac();
     const otherAccount = await addAccount(browser, other.id, '코덱스-다른 Mac');
-    await add(browser, 'project_folders', { project_id: project, device_id: other.id });
+    await addFolder(browser, project, other.id);
     await add(browser, 'project_accounts', { project_id: project, account_id: otherAccount, tools: ['read', 'edit'] });
     expect((await browser.rpc('set_billing', { p_account_id: otherAccount, p_billing: 'included' })).error).toBeNull();
     const input = instruction();
@@ -792,7 +792,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
 
   test('같은 요청 ID에 다른 내용을 보내도 선점·호출·취소가 늘지 않고 취소 보고는 충돌로 거부한다', async () => {
     const count = (runId: string) => sql(`select count(*) from public.run_events where run_id = '${runId}'`);
-    // 선점: 기한이 지나면 거부하고, 새로 선점했으면 새 번호를 답한다.
+    // 선점: 기한이 지나면 거부하고, 그 뒤에 새로 선점했어도 그 번호를 알리지 않는다.
     const runId = await start();
     const claiming = { id: randomUUID(), runId, deviceId: macId };
     const claimed = await post('claim', claiming, mac);
@@ -802,7 +802,7 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
     await settleAt(`(select lease_until from public.runs where id = '${runId}')`);
     expect(await refuse('claim', claiming, mac)).toMatchObject({ code: 'STALE_INPUT', state: 'queued' });
     await claim(runId);
-    expect(await post('claim', claiming, mac)).toMatchObject({ state: 'claimed', epoch: 2 });
+    expect(await refuse('claim', claiming, mac)).toEqual({ id: claiming.id, code: 'STALE_INPUT', state: 'claimed', seq: 4 });
     expect(await eventCount(runId, 'claimed')).toBe('2');
 
     // 호출: 비용을 바꿔 보내도 처음 판정한 대기를 알린다.
@@ -930,11 +930,11 @@ describe.skipIf(!ready)(`승인과 실행 중단 (${ready ? '임시 Supabase' : 
 /** 시험의 검출력. 핵심 방어를 하나씩 깨고 이 파일의 시험이 맡은 곳에서 실패하는지 본다. '고치기 전'은 이 시험으로 찾은 결함이다. */
 const MUTANTS: Mutant[] = [
   ['고치기 전: 지난 선점의 재전송', '선점·실행·작업 기한은', 'handle', `and (v_body ->> 'epoch')::integer = v_run.epoch`, ''],
-  ['고치기 전: 0인 선점 번호', '선점·실행·작업 기한은', 'handle', `::integer < 1 then`, '::integer < 0 then'],
+  ['고치기 전: 0인 선점 번호', '선점·실행·작업 기한은', 'handle', `) < 1 then`, ') < 0 then'],
   ['고치기 전: 늦은 결정의 감사 기록', '승인·거절·선점·호출이', 'handle', `case when v_response ? 'approval' and`, 'case when false and'],
   ['고치기 전: 조회로 넘어간 취소 요청', '중지한 뒤에도', 'stop_status', `r.state = 'cancel_pending' or r.state = 'reconciling'`, `r.state = 'cancel_pending' or false`],
   ['고치기 전: 취소 보고의 재전송', '같은 요청 ID에', 'handle', `(p_op = 'cancel'\n`, `(p_op in ('cancel', 'cancelResult')\n`],
-  ['처리한 요청 ID의 새 사건', '같은 요청 ID에', 'handle', `elsif found and p_op = 'cancelResult'`, 'elsif false'],
+  ['처리한 요청 ID의 새 사건', '같은 요청 ID에', 'accept_report', 'elsif found or p_replay then', 'elsif found then'],
   ['공통 잠금', '잠금을 기다리던', 'handle', 'perform private.lock_user();', ''],
   ['중지의 잠금', '잠금을 기다리던', 'emergency_stop', 'perform private.lock_user();', ''],
   ['첫 결정만', '승인·거절·선점·호출이', 'accept_decide', `v.state in ('granted', 'consumed', 'denied')`, `v.state = 'consumed'`],
@@ -974,7 +974,7 @@ const MUTANTS: Mutant[] = [
   ['중지의 취소 요청', '중지가 접수·선점', 'emergency_stop', `('dispatching', 'running', 'reconciling')`, `('running', 'reconciling')`],
   ['중지 중 큐 막기', '중지한 뒤에도', 'next_steps', 'and not (select private.stopped())', ''],
   ['중지 중 입력 막기', '중지한 뒤에도', 'resolve', 'and not private.stopped()', ''],
-  ['중단 확인과 이미 끝남', '중지한 뒤에도', 'accept_cancel_result', `case p.outcome when 'stopped' then 'cancelled' else 'reconciling' end`, `'cancelled'`],
+  ['중단 확인과 이미 끝남', '중지한 뒤에도', 'accept_report', `case p_body ->> 'outcome' when 'stopped' then 'cancelled' else 'reconciling' end`, `'cancelled'`],
   ['비용 승인은 외부 변경이 아님', '중지한 뒤에도', 'stop_status', `and a.action <> 'extra_cost'`, ''],
   ['호출 뒤의 취소는 미확인', '호출 전에는 바로', 'accept_cancel', `'cancel_pending');`, `'cancelled');`],
   ['요청할 때의 만료 정리', '선점·실행·작업 기한은', 'handle', 'perform private.settle(auth.uid(), clock_timestamp());', ''],
