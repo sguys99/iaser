@@ -189,7 +189,7 @@ test.each(['{"password":"Test1234"}, ', '{ "password": "Test1234" }, ', `?token=
 
 test.runIf(!mac)('macOS가 아니면 클라이언트를 가둘 수 없어 보내지 않는다', async () => {
   const { fake, review } = await prepare('codex');
-  await expect(review()).rejects.toThrow('ENOENT');
+  expect(await review()).toMatchObject({ code: 'NOT_SENT', cause: { code: 'ENOENT' } });
   expect(await fake.sent(id)).toEqual([]);
 });
 
