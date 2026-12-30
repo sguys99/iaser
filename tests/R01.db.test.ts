@@ -157,6 +157,54 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
     expect(await sql(`select string_agg(action, ' ' order by id) from private.audit_log where target_id = '${to.folderId}'`)).toBe('distrust_folder distrust_folder trust_folder');
   });
 
+  test('신뢰는 참조마다 따로다. 신뢰한 프로젝트라도 다른 참조의 지시는 접수하지 않는다', async () => {
+    const to = await setUp(target.deviceId);
+    await start(to);
+    expect((await refuse('submit', instruction(to, { scopeRef: 'scope2' }))).code).toBe('ACCESS_DENIED');
+  });
+
+  test('거부한 보고는 아무것도 남기지 않아 종료 확인과 새 시도를 열지 않는다', async () => {
+    const [other, run] = [await dispatched(), await dispatched()];
+    const taken = { sessionRef: randomUUID() };
+    await call('progress', { ...other, ...event(), ...taken, phase: 'edit' });
+    await call('error', { ...run, ...event(), code: 'TIMEOUT' });
+    const kept = () => sql(`select to_jsonb(r) || jsonb_build_object('t', (select last_seq from public.tasks where id = r.task_id), 'e', (select count(*) from public.run_events where run_id = r.id),
+      'p', (select count(*) from private.reports where run_id = r.id), 'q', (select count(*) from private.requests where run_id = r.id), 's', (select count(*) from public.result_summaries where run_id = r.id))
+      from public.runs r where r.id = '${run.runId}'`);
+    const before = await kept();
+    for (const [op, body] of [
+      ['error', { code: 'RESULT_UNKNOWN', lookupSeq: 4 }], ['error', { code: 'TIMEOUT' }], ['error', { code: 'PROVIDER_FAILED' }], ['progress', { phase: 'edit' }], ['result', result()],
+    ] as const) {
+      expect(await refuse(op, { ...run, ...event(), ...taken, ...body }), JSON.stringify(body)).toMatchObject({ code: 'ID_CONFLICT', state: 'reconciling' });
+      expect(await kept(), JSON.stringify(body)).toBe(before);
+    }
+    expect((await call('lookup', { runId: run.runId, afterSeq: 0 }, browser)).lookupSeq).toBeUndefined();
+    expect((await refuse('confirmStopped', { runId: run.runId, inputVersion: 1, lookupSeq: 4 })).code).toBe('RESULT_UNKNOWN');
+    expect((await refuse('retry', { runId: run.runId, inputVersion: 1 })).code).toBe('RESULT_UNKNOWN');
+    await call('error', { ...run, ...event(), code: 'RESULT_UNKNOWN', lookupSeq: 4 });
+    expect((await call('lookup', { runId: run.runId, afterSeq: 0 }, browser)).lookupSeq).toBe(4);
+  });
+
+  test('호출한 뒤의 선점 번호는 지정된 Mac의 조회에만 싣는다', async () => {
+    const spare = await addMac();
+    const runId = await start();
+    const seen = async (client: SupabaseClient) => (await call('lookup', { runId, afterSeq: 0 }, client) as { epoch?: number }).epoch;
+    expect(await seen(mac)).toBeUndefined();
+    const run = { runId, epoch: await claim(runId) };
+    expect(await seen(mac)).toBeUndefined();
+    const steps: [string, () => Promise<unknown>][] = [
+      ['dispatching', () => call('dispatch', { ...run, cost: 'included' })], ['running', () => call('progress', { ...run, ...event(), sessionRef: runId, phase: 'edit' })],
+      ['reconciling', () => call('error', { ...run, ...event(), sessionRef: runId, code: 'TIMEOUT' })], ['cancel_pending', () => call('cancel', { runId, inputVersion: 1 })],
+    ];
+    for (const [name, step] of steps) {
+      await step();
+      expect([await seen(mac), await seen(browser)], name).toEqual([1, undefined]);
+      expect(await refuse('lookup', { runId, afterSeq: 0 }, spare.client), name).toEqual({ id: expect.any(String), code: 'ACCESS_DENIED' });
+    }
+    await call('cancelResult', { ...run, ...event(), sessionRef: runId, outcome: 'stopped' });
+    expect(await seen(mac)).toBeUndefined();
+  });
+
   test('다시 온 선점 요청에는 그 요청이 받은 번호만 알린다', async () => {
     const runId = await start();
     const first = { id: randomUUID(), runId, deviceId: target.deviceId };

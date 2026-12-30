@@ -245,6 +245,60 @@ describe.skipIf(process.platform !== 'darwin')('실행 (macOS에서만)', () => 
     expect(await set.fake.sent(accountId)).toEqual([]);
   });
 
+  test.each([['깨져도', '{'], ['사라져도', undefined]])('보고하기 전에 실행 기록이 %s 남은 결과를 잃지 않고, 다시 보내지 않는다', async (_, text) => {
+    const { server, accountId, run } = await ready();
+    const { runs } = await start(server);
+    // 서버에 닿기 전에 끊긴다.
+    server.state.before = (op) => {
+      if (op !== 'result') return;
+      server.state.down = true;
+      throw new Error('OFFLINE');
+    };
+    await until(() => server.state.down).toBe(true);
+    await runs.stop();
+    expect(run.state).toBe('running');
+    const file = join(set.fake.root, 'jobs', `${run.runId}.json`);
+    await rm(file);
+    if (text) await writeFile(file, text);
+    Object.assign(server.state, { down: false, before: undefined });
+    await start(server);
+    await until(() => run.state).toBe('succeeded');
+    await until(jobs).toEqual([]);
+    expect(await set.fake.sent(accountId)).toHaveLength(1);
+  });
+
+  test.each([['깨지고', '{'], ['사라지고', undefined]])('실행 기록이 %s 결과도 없으면 서버의 선점 번호로 결과를 모른다고 알린다', async (_, text) => {
+    const { server, accountId, run } = await ready();
+    const { root } = set.fake;
+    const sessionRef = randomUUID();
+    Object.assign(run, { state: 'running', epoch: 3 });
+    await mkdir(join(root, 'runs', run.runId), { recursive: true });
+    await writeFile(join(root, 'runs', run.runId, 'call.json'), JSON.stringify({ runId: run.runId, accountId, provider: 'codex', sessionRef, sessionId: 's' }));
+    await mkdir(join(root, 'jobs'));
+    if (text) await writeFile(join(root, 'jobs', `${run.runId}.json`), text);
+    const told = () => server.sent('error').map(({ code, lookupSeq, sessionRef: ref, epoch }) => [code, lookupSeq, ref, epoch]);
+    const once = [['TIMEOUT', undefined, sessionRef, 3], ['RESULT_UNKNOWN', 2, sessionRef, 3]];
+    const { runs } = await start(server);
+    await until(told).toEqual(once);
+    await runs.stop();
+    // 되살린 기록을 적어 두어, 다시 켜도 같은 구간을 또 알리지 않는다.
+    const looked = server.sent('lookup').length;
+    const again = await start(server);
+    await until(() => server.sent('lookup').length).toBeGreaterThan(looked);
+    await again.runs.stop();
+    expect([told(), run.state, await set.fake.sent(accountId)]).toEqual([once, 'reconciling', []]);
+    server.move(run, 'closed_unknown', 'RESULT_UNKNOWN');
+    const last = await start(server);
+    await until(jobs).toEqual([]);
+    await last.runs.stop();
+    // 끝난 시도는 켤 때마다 다시 묻지 않는다.
+    const ended = server.sent('lookup').length;
+    const { runs: idle } = await start(server);
+    const rounds = server.sent('next_steps').length;
+    await until(() => { idle.tick(); return server.sent('next_steps').length; }).toBeGreaterThan(rounds + 1);
+    expect(server.sent('lookup')).toHaveLength(ended);
+  });
+
   test('실행 기록을 적지 못하면 호출을 허용받지 않고 끝낸다', async () => {
     const { server, accountId, run } = await ready();
     const { runs } = await start(server);
