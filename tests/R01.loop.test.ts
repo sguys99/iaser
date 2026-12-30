@@ -299,6 +299,29 @@ describe.skipIf(process.platform !== 'darwin')('실행 (macOS에서만)', () => 
     expect(server.sent('lookup')).toHaveLength(ended);
   });
 
+  test('입력까지 잃었으면 실패한 까닭만 보고하고, 마친 실행과 보낸 흔적이 없는 시도는 확정하지 않는다', async () => {
+    const { server, accountId, scopeRef, baseVersion, run } = await ready();
+    const { root } = set.fake;
+    const [done, unsent, over] = [1, 2, 3].map(() => server.submit({ accountId, scopeRef, baseVersion }));
+    for (const each of [run, done!, unsent!]) Object.assign(each, { state: 'dispatching', epoch: 2 });
+    Object.assign(over!, { state: 'failed', epoch: 1 });
+    await mkdir(join(root, 'jobs'));
+    for (const { runId } of [run, done!, unsent!, over!]) await writeFile(join(root, 'jobs', `${runId}.json`), '');
+    for (const [{ runId }, stop] of [[run, { reason: 'failed', evidence: 'x', code: 'QUOTA_EXHAUSTED' }], [done!, { reason: 'finished', evidence: 'x' }]] as const) {
+      const sessionRef = randomUUID();
+      const dir = join(root, 'runs', runId);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, 'call.json'), JSON.stringify({ runId, accountId, provider: 'codex', sessionRef, sessionId: 's' }));
+      await writeFile(join(dir, 'result.json'), JSON.stringify({ sessionRef, cost: 'included', output: '', stop }));
+      // 다른 선점의 사본은 믿지 않는다.
+      await writeFile(join(dir, 'job.json'), JSON.stringify({ runId, epoch: 1 }));
+    }
+    const { runs } = await start(server);
+    await until(() => { runs.tick(); return [run, done!, unsent!].map(({ state, code }) => `${state} ${code}`); }).toEqual(['failed QUOTA_EXHAUSTED', 'reconciling TIMEOUT', 'reconciling TIMEOUT']);
+    await until(async () => (await jobs()).sort()).toEqual([done!, unsent!].map(({ runId }) => `${runId}.json`).sort());
+    expect([over!.state, await set.fake.sent(accountId)]).toEqual(['failed', []]);
+  });
+
   test('실행 기록을 적지 못하면 호출을 허용받지 않고 끝낸다', async () => {
     const { server, accountId, run } = await ready();
     const { runs } = await start(server);

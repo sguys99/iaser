@@ -7,9 +7,11 @@
 
 -- 테이블 --------------------------------------------------------------------
 
--- 사용자가 브라우저에서 '신뢰함'으로 등록한 저장소. 비어 있으면 신뢰하지 않는다. 그 전에 연결한 폴더도 모두 신뢰하지 않음에서 시작한다.
--- insert와 update 권한을 주지 않아 trust_folder로만 바뀐다.
-alter table public.project_folders add column trusted_at timestamptz;
+-- 사용자가 브라우저에서 '신뢰함'으로 등록한 참조. Mac의 folders.json에서 폴더 하나를 가리키며 경로는 서버가 모른다. 비어 있으면 신뢰하지
+-- 않는다. 그 전에 연결한 폴더도 모두 신뢰하지 않음에서 시작한다. insert와 update 권한을 주지 않아 trust_folder로만 바뀐다.
+alter table public.project_folders add column scope_ref public.opaque_ref;
+-- 같은 참조가 두 줄이면 한 줄의 신뢰를 거둬도 다른 줄로 실행된다.
+alter table public.project_folders add unique (project_id, device_id, scope_ref);
 
 -- 실행기가 결과를 확인할 수 없다고 보고한 조회 구간. 구간 번호는 그 구간을 연 사건의 순번이라 runs.seq와 같을 때만 유효하고,
 -- 상태가 바뀌거나 진행이 확인되면 순번이 올라 저절로 무효가 된다.
@@ -111,18 +113,184 @@ exception when data_exception or check_violation then
 end
 $$;
 
--- 더한 것: 신뢰한 저장소만 허용한다. 접수, 입력 조회, 선점, 호출과 승인이 모두 이 함수로 권한을 본다.
--- scopeRef가 어느 폴더인지는 Mac만 알므로, 그 Mac의 폴더 가운데 신뢰하지 않은 것이 하나라도 있으면 거부한다.
-create or replace function private.can_run(p_project_id uuid, p_account_id uuid, p_device_id uuid, p_mode text) returns boolean
+-- 바꾼 것: 프로젝트와 기기뿐 아니라 참조까지 신뢰한 폴더만 허용한다. 접수, 입력 조회, 선점, 호출, 승인, 대기 해제와 새 시도가 모두 이
+-- 함수로 권한을 본다. 참조가 빈 폴더는 어떤 참조와도 같지 않다. 참조를 보지 않는 앞선 함수는 지워 부르는 곳이 남지 않게 한다.
+drop function private.can_run(uuid, uuid, uuid, text);
+create function private.can_run(p_project_id uuid, p_account_id uuid, p_device_id uuid, p_mode text, p_scope_ref text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.project_folders f
-    where f.project_id = p_project_id and f.device_id = p_device_id and f.user_id = auth.uid()
+    where f.project_id = p_project_id and f.device_id = p_device_id and f.user_id = auth.uid() and f.scope_ref = p_scope_ref
       and public.project_allows(p_project_id, p_account_id, f.id, case p_mode when 'write' then 'edit' else 'read' end)
-  ) and not exists (
-    select 1 from public.project_folders f
-    where f.project_id = p_project_id and f.device_id = p_device_id and f.trusted_at is null
   )
+$$;
+
+-- 바꾼 것: 참조의 신뢰를 함께 본다.
+create or replace function private.run_allowed(p_run public.runs) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.can_run((p_run).project_id, i.account_id, i.device_id, i.mode, i.scope_ref)
+  from public.step_inputs i where i.step_id = (p_run).step_id and i.input_version = (p_run).input_version
+$$;
+
+-- 바꾼 것: 참조의 신뢰를 함께 본다.
+create or replace function private.accept_submit(p private.submit_request) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_block text := private.account_block(p."accountId");
+  v_request private.requests;
+  v_run public.runs;
+begin
+  -- 프로젝트와 계정의 행 삭제는 사용자 잠금을 거치지 않는다. 먼저 붙잡아, 겹친 삭제가 끝난 뒤의 상태로 권한을 본다.
+  perform 1 from public.projects j where j.id = p."projectId" and j.user_id = auth.uid() for key share;
+  perform 1 from public.accounts a where a.id = p."accountId" and a.user_id = auth.uid() for key share;
+  -- 재전송에도 지금 권한을 다시 본다.
+  if not private.can_run(p."projectId", p."accountId", p."deviceId", p.mode, p."scopeRef") then
+    return private.rejection(p.id, 'ACCESS_DENIED');
+  end if;
+
+  select q.* into v_request from private.requests q where q.user_id = auth.uid() and q.id = p.id;
+  select r.* into v_run from public.runs r
+    where r.step_id = p."stepId" and r.input_version = p."inputVersion" and r.attempt = 1 and r.user_id = auth.uid();
+  if v_request.id is not null and (v_request.op <> 'submit' or v_request.run_id is distinct from v_run.id) then
+    return private.rejection(p.id, 'ID_CONFLICT');
+  end if;
+  if v_run.id is not null then
+    if not exists (
+      select 1
+      from public.step_inputs i join public.tasks t on t.id = v_run.task_id
+      where i.step_id = v_run.step_id and i.input_version = v_run.input_version
+        and (t.project_id, t.window_id, t.id) = (p."projectId", p."windowId", p."taskId")
+        and (i.provider, i.mode, i.account_id, i.location, i.device_id) = (p.provider, p.mode, p."accountId", p.location, p."deviceId")
+        and (i.scope_ref, i.base_version, i.check_set_ref) = (p."scopeRef", p."baseVersion", p."checkSetRef")
+        and i.deadline = p.deadline::timestamptz and i.instruction = p.instruction
+    ) then
+      return private.rejection(p.id, 'ID_CONFLICT');
+    end if;
+    insert into private.requests (user_id, id, op, run_id) values (auth.uid(), p.id, 'submit', v_run.id) on conflict do nothing;
+    return private.run_status(p.id, v_run);
+  end if;
+
+  if exists (select 1 from private.deleted_steps d where d.user_id = auth.uid() and d.step_id = p."stepId") then
+    return private.rejection(p.id, 'ALREADY_FINISHED');
+  end if;
+  -- 이미 있는 ID가 다른 프로젝트나 창, 작업의 것이거나 계정의 공급자가 다르면 연결하지 않는다.
+  if exists (select 1 from public.windows w where w.id = p."windowId" and w.project_id <> p."projectId")
+    or exists (select 1 from public.tasks t where t.id = p."taskId" and (t.project_id, t.window_id) <> (p."projectId", p."windowId"))
+    or exists (select 1 from public.steps s where s.id = p."stepId" and (s.project_id, s.task_id) <> (p."projectId", p."taskId"))
+    or not exists (select 1 from public.accounts a where a.id = p."accountId" and a.provider = p.provider)
+  then
+    return private.rejection(p.id, 'ACCESS_DENIED');
+  end if;
+  -- now()는 잠금을 기다리기 전의 시각이다. 그사이 기한이 지나 deleted_steps에 남지 않은 요청이 통과하지 않게 지금 시각을 본다.
+  if p.deadline::timestamptz <= clock_timestamp() then
+    return private.rejection(p.id, 'INVALID_REQUEST');
+  end if;
+
+  if private.stopped() then
+    return private.rejection(p.id, 'STOP_ACTIVE');
+  elsif v_block is not null then
+    return private.rejection(p.id, v_block);
+  end if;
+
+  select r.* into v_run from public.runs r
+    where r.step_id = p."stepId" order by r.input_version desc, r.attempt desc limit 1;
+  if p."inputVersion" <> coalesce(v_run.input_version, 0) + 1 then
+    return private.rejection(p.id, 'STALE_INPUT', v_run);
+  end if;
+  if v_run.state in ('dispatching', 'running', 'reconciling', 'cancel_pending') then
+    -- 호출했을 수 있는 시도가 끝났는지 먼저 확인해야 한다.
+    return private.rejection(p.id, 'RESULT_UNKNOWN', v_run);
+  elsif v_run.state in ('succeeded', 'cancelled') or exists (
+    -- 취소를 요청한 단계는 어떻게 끝났든 다시 시작하지 않는다.
+    select 1 from public.run_events e join public.runs r on r.id = e.run_id
+    where r.step_id = p."stepId" and e.state = 'cancel_pending'
+  ) then
+    return private.rejection(p.id, 'ALREADY_FINISHED', v_run);
+  elsif v_run.state in ('queued', 'waiting', 'claimed') then
+    perform private.record_event(v_run.id, 'superseded');
+  end if;
+
+  insert into public.windows (id, user_id, project_id) values (p."windowId", auth.uid(), p."projectId") on conflict do nothing;
+  insert into public.tasks (id, user_id, project_id, window_id)
+    values (p."taskId", auth.uid(), p."projectId", p."windowId") on conflict do nothing;
+  insert into public.steps (id, user_id, project_id, task_id)
+    values (p."stepId", auth.uid(), p."projectId", p."taskId") on conflict do nothing;
+  insert into public.step_inputs (step_id, input_version, user_id, provider, mode, account_id, location, device_id,
+      scope_ref, base_version, check_set_ref, deadline, instruction)
+    values (p."stepId", p."inputVersion", auth.uid(), p.provider, p.mode, p."accountId", p.location, p."deviceId",
+      p."scopeRef", p."baseVersion", p."checkSetRef", p.deadline::timestamptz, p.instruction);
+  insert into public.runs (user_id, project_id, task_id, step_id, input_version)
+    values (auth.uid(), p."projectId", p."taskId", p."stepId", p."inputVersion") returning * into v_run;
+  perform private.record_event(v_run.id, 'queued');
+  insert into private.requests (user_id, id, op, run_id) values (auth.uid(), p.id, 'submit', v_run.id);
+  perform private.notify_devices(auth.uid(), 'tasks_changed');
+  select r.* into v_run from public.runs r where r.id = v_run.id;
+  return private.run_status(p.id, v_run);
+end
+$$;
+
+-- 바꾼 것: 참조의 신뢰를 함께 본다.
+create or replace function public.resolve(json) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_device_id uuid := private.current_device_id('mac');
+  v_error text := private.request_error('resolve', $1);
+  p private.resolve_request;
+  v_run public.runs;
+  i public.step_inputs;
+begin
+  if v_device_id is null then
+    return private.rejection(private.request_id($1), 'ACCESS_DENIED');
+  end if;
+  if v_error is not null then
+    return private.rejection(private.request_id($1), v_error);
+  end if;
+  p := jsonb_populate_record(null::private.resolve_request, $1::jsonb);
+  select r.* into v_run from public.runs r
+    where r.step_id = p."stepId" and r.user_id = auth.uid() order by r.input_version desc, r.attempt desc limit 1;
+  select s.* into i from public.step_inputs s where s.step_id = v_run.step_id and s.input_version = v_run.input_version;
+  if p."deviceId" <> v_device_id or i.device_id is distinct from v_device_id
+    or not private.can_run(v_run.project_id, i.account_id, i.device_id, i.mode, i.scope_ref)
+  then
+    return private.rejection(p.id, 'ACCESS_DENIED');
+  end if;
+  return private.run_status(p.id, v_run) || case when v_run.state = 'queued' and i.deadline > now() and not private.stopped()
+    and private.account_block(i.account_id) is null then
+    jsonb_build_object('input', jsonb_build_object(
+      'projectId', v_run.project_id, 'windowId', (select t.window_id from public.tasks t where t.id = v_run.task_id),
+      'taskId', v_run.task_id, 'stepId', i.step_id, 'inputVersion', i.input_version,
+      'provider', i.provider, 'mode', i.mode, 'accountId', i.account_id, 'location', i.location, 'deviceId', i.device_id,
+      'scopeRef', i.scope_ref, 'baseVersion', i.base_version, 'checkSetRef', i.check_set_ref,
+      'deadline', to_char(i.deadline at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+      'instruction', i.instruction))
+    else '{}' end;
+end
+$$;
+
+-- 바꾼 것: 다른 참조의 폴더가 남아 있어도, 지운 폴더의 참조로 돌던 시도에는 취소를 요청한다.
+create or replace function private.cancel_revoked() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_run_id uuid;
+begin
+  for v_run_id in
+    select r.id
+      from public.runs r join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
+      where r.user_id = auth.uid() and r.project_id = old.project_id
+        and r.ended_at is null and r.dispatched_at is not null and r.state <> 'cancel_pending'
+        and not exists (
+          select 1 from public.project_accounts pa join public.project_folders f on f.project_id = pa.project_id
+            where pa.project_id = r.project_id and pa.account_id = i.account_id and f.device_id = i.device_id and f.scope_ref = i.scope_ref
+              and case i.mode when 'write' then 'edit' else 'read' end = any (pa.tools)
+        )
+  loop
+    perform private.record_event(v_run_id, 'cancel_pending', 'ACCESS_DENIED');
+  end loop;
+  if found then
+    perform private.notify_devices(auth.uid(), 'tasks_changed');
+  end if;
+  return null;
+end
 $$;
 
 -- 지금 조회 구간을 사용자가 종료로 확인할 수 있는지 답한다. 실행기가 이 구간을 조회해 결과를 모른다고 보고했거나, 실행 기기를 해제해
@@ -136,7 +304,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- 더한 것: 조회 구간 번호. 실행기에는 항상, 브라우저에는 종료를 확인할 수 있을 때만 준다. 호출을 허용한 비용 조건은 실행기가 전송 직전에
--- 묻는 답에 싣는다. 승인을 쓰지 않은 호출은 included로 판정한 것뿐이다.
+-- 묻는 답에 싣는다. 승인을 쓰지 않은 호출은 included로 판정한 것뿐이다. 호출한 뒤에는 지정된 Mac에만 선점 번호도 싣는다. 실행 기록을 잃은
+-- 실행기가 이 번호로 보고한다. 다시 호출하는 데는 쓸 수 없다.
 create or replace function public.lookup(json) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -179,6 +348,8 @@ begin
     || case when v_run.state in ('reconciling', 'cancel_pending')
       and (private.current_device_id('browser') is null or private.stop_confirmable(v_run))
       then jsonb_build_object('lookupSeq', v_run.seq) else '{}' end
+    || case when v_run.state in ('dispatching', 'running', 'reconciling', 'cancel_pending') and private.current_device_id('browser') is null
+      then jsonb_build_object('epoch', v_run.epoch) else '{}' end
     || case when v_run.state = 'dispatching' and private.current_device_id('browser') is null then jsonb_build_object('cost', coalesce(
       (select a.cost from public.approvals a where a.run_id = v_run.id and a.action = 'extra_cost' and a.state = 'consumed'), 'included'))
       else '{}' end;
@@ -273,7 +444,6 @@ begin
     if p_run.state not in ('reconciling', 'cancel_pending') or (p_body ->> 'lookupSeq')::integer <> p_run.seq then
       return private.rejection(v_id, 'STALE_INPUT', p_run);
     end if;
-    update public.runs r set looked_up_seq = r.seq where r.id = p_run.id;
 
   elsif v_error in ('TIMEOUT', 'CANCEL_UNCONFIRMED') then
     -- 이미 조회 중이거나 취소를 기다리면 그대로 둔다.
@@ -303,6 +473,10 @@ begin
       -- 다른 시도의 세션이다.
       return private.rejection(v_id, 'ID_CONFLICT', p_run);
     end;
+  end if;
+  -- 여기부터는 거부하지 않는다. 거부한 보고가 종료를 확인할 근거로 남으면 안 되므로 상태는 모두 이 아래에서 바꾼다.
+  if v_error = 'RESULT_UNKNOWN' then
+    update public.runs r set looked_up_seq = r.seq where r.id = p_run.id;
   end if;
   if v_state is not null then
     perform private.record_event(p_run.id, v_state, v_code, v_event_id);
@@ -524,30 +698,32 @@ $$;
 
 -- 저장소 신뢰 -----------------------------------------------------------------
 
--- 브라우저만 바꾼다. 신뢰를 거두면 그 Mac의 이 프로젝트 시도를 호출 전이면 끝내고, 호출했을 수 있으면 취소를 요청한다.
-create function public.trust_folder(p_folder_id uuid, p_trusted boolean) returns void
+-- 브라우저만 바꾼다. 이 폴더에서 신뢰할 참조를 정하고, null이면 거둔다. 거두거나 바꾸면 그 Mac에서 앞선 참조로 접수한 이 프로젝트의 시도를
+-- 호출 전이면 끝내고, 호출했을 수 있으면 취소를 요청한다. 다른 참조의 시도는 그대로 둔다.
+create function public.trust_folder(p_folder_id uuid, p_scope_ref text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_folder public.project_folders;
+  v_old public.project_folders;
   v_run record;
 begin
   perform private.lock_user();
   if private.current_device_id('browser') is null then
     raise exception 'DEVICE_NOT_ALLOWED' using errcode = '42501';
   end if;
-  update public.project_folders f set trusted_at = case when p_trusted then coalesce(f.trusted_at, now()) end
-    where f.id = p_folder_id and f.user_id = auth.uid() returning * into v_folder;
+  select f.* into v_old from public.project_folders f where f.id = p_folder_id and f.user_id = auth.uid() for update;
   if not found then
     raise exception 'FOLDER_NOT_FOUND';
   end if;
-  perform private.audit_user(case when p_trusted then 'trust_folder' else 'distrust_folder' end, p_folder_id, 'OK');
-  if v_folder.trusted_at is not null then
+  update public.project_folders f set scope_ref = p_scope_ref where f.id = p_folder_id;
+  perform private.audit_user(case when p_scope_ref is null then 'distrust_folder' else 'trust_folder' end, p_folder_id, 'OK');
+  if v_old.scope_ref is not distinct from p_scope_ref then
     return;
   end if;
   for v_run in
     select r.id, r.dispatched_at is null as before_call
       from public.runs r join public.step_inputs i on i.step_id = r.step_id and i.input_version = r.input_version
-      where r.project_id = v_folder.project_id and i.device_id = v_folder.device_id and r.ended_at is null and r.state <> 'cancel_pending'
+      where r.project_id = v_old.project_id and i.device_id = v_old.device_id and i.scope_ref = v_old.scope_ref
+        and r.ended_at is null and r.state <> 'cancel_pending'
   loop
     perform private.record_event(v_run.id, case when v_run.before_call then 'failed' else 'cancel_pending' end, 'ACCESS_DENIED');
   end loop;
@@ -558,4 +734,4 @@ end
 $$;
 
 grant execute on function public.progress(json), public.result(json), public.error(json), public."confirmStopped"(json), public.retry(json),
-  public.requeue_waiting(uuid, text), public.trust_folder(uuid, boolean) to authenticated;
+  public.requeue_waiting(uuid, text), public.trust_folder(uuid, text) to authenticated;

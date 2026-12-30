@@ -17,6 +17,8 @@ import { clientPrefix, openReviewScope, openScope, type Scope } from './scope.ts
 //                  verify.json   공급자가 끝난 뒤 검사를 시작할 때의 버전. 검사 중에 죽으면 이것으로 이어 간다
 //                  changes.json  검사를 마친 버전의 변경 목록과 그 사본, 검사 목록
 //                  review.json   읽기 전용 단계에서 실행기가 확인한 사실과 모델의 검토 의견
+//                  job.json      공급자가 시작했을 때의 jobs 사본. jobs의 파일이 깨지거나 사라지면 이것으로 이어 간다
+//                  ended         서버에서 끝난 것을 확인한 표시. 없는데 jobs에도 없으면 실행기를 띄울 때 서버에 묻는다
 //   checks/<시도 ID>.json        재현 명령과 필수 검사의 로그. 하나가 끝날 때마다 다시 쓴다. 비밀값이 섞일 수 있어 Mac에만 둔다
 //   jobs/<시도 ID>.json          서버에서 끝나지 않은 시도와 아직 받지 않은 보고(loop.ts)
 //

@@ -119,7 +119,7 @@ async function main([command, ...args]: string[]): Promise<number> {
     say(`등록했습니다. scopeRef ${scopeRef}`);
     say(`폴더  ${workspace}`);
     for (const tool of tools) say(`읽기만 허용  ${tool}`);
-    say('아직 신뢰한 것이 아닙니다. 브라우저에서 이 프로젝트의 폴더를 ‘신뢰함’으로 바꿔야 실행합니다. 경로는 서버로 보내지 않습니다.');
+    say('아직 신뢰한 것이 아닙니다. 브라우저에서 프로젝트의 폴더에 이 scopeRef를 ‘신뢰함’으로 등록해야 그 프로젝트에서 실행합니다. 신뢰는 프로젝트와 scopeRef마다 따로 정합니다. 경로는 서버로 보내지 않습니다.');
   } else if (command === 'folder' && args[0] === 'list' && args.length === 1) {
     const folders = Object.entries(await listFolders(root)) as [string, Folder][];
     if (folders.length === 0) say('등록한 폴더가 없습니다.');

@@ -115,52 +115,88 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
     }
   });
 
-  test('신뢰함으로 등록하지 않은 저장소는 접수부터 호출까지 거부하고, 브라우저만 바꾼다', async () => {
-    const to = await setUp(target.deviceId);
-    const trust = (trusted: boolean | null, client = browser, id = to.folderId) => client.rpc('trust_folder', { p_folder_id: id, p_trusted: trusted });
-    const trusted = () => sql(`select trusted_at is not null from public.project_folders where id = '${to.folderId}'`);
-    const input = instruction(to);
-    const { runId: queued } = await call('submit', input);
-    const claimed = await start(to);
-    const epoch = await claim(claimed, to);
-    const { runId: called } = await dispatched(to);
-
-    // 신뢰하지 않은 폴더가 하나라도 더해지면 어느 폴더의 지시인지 서버가 알 수 없어 멈춘다.
+  test('신뢰는 참조마다 따로다. 신뢰한 프로젝트라도 다른 참조의 지시는 접수부터 새 시도까지 거부한다', async () => {
+    const [to, other] = [await setUp(target.deviceId), await setUp(target.deviceId)];
+    const trust = async (folderId: string, scopeRef: string | null) => expect((await browser.rpc('trust_folder', { p_folder_id: folderId, p_scope_ref: scopeRef })).error).toBeNull();
+    const second = { scopeRef: 'scope2' };
+    const denied = async (change = {}, at = to) => expect((await refuse('submit', instruction(at, change))).code).toBe('ACCESS_DENIED');
+    await denied(second);
+    // 참조가 없는 폴더는 어느 참조도 신뢰하지 않으며, 신뢰한 참조를 막지도 않는다. 마이그레이션 전의 행이 모두 이 모습이다.
     const spare = await add(browser, 'project_folders', { project_id: to.projectId, device_id: to.deviceId });
-    expect((await refuse('submit', instruction(to))).code).toBe('ACCESS_DENIED');
+    await denied(second);
+    await start(to);
+    await sql(`update public.project_folders set scope_ref = null where id = '${to.folderId}'`);
+    await denied();
+    await sql(`update public.project_folders set scope_ref = 'scope1' where id = '${to.folderId}'`);
+    // 다른 프로젝트에서 신뢰했거나 거둔 참조.
+    await trust(other.folderId, 'scope2');
+    await start(other, second);
+    await denied(second);
+    await trust(other.folderId, null);
+    for (const at of [to, other]) await denied(second, at);
+
+    // 접수한 뒤에 신뢰가 사라졌으면 단계마다 다시 막는다. 거두는 함수의 정리를 거치지 않게 직접 지운다.
+    await trust(spare, 'scope2');
+    const input = instruction(to, second);
+    const { runId: queued } = await call('submit', input);
+    const [waiting, claimed, failed] = [await start(to, second), await start(to, second), await start(to, second)];
+    await call('dispatch', { runId: waiting, epoch: await claim(waiting, to), cost: 'unknown' });
+    const { pendingApproval } = await call('lookup', { runId: waiting, afterSeq: 0 }, browser);
+    await call('error', { runId: failed, epoch: await claim(failed, to), ...event(), code: 'CHECK_MISSING' });
+    const epoch = await claim(claimed, to);
+    await sql(`update public.project_folders set scope_ref = null where id = '${spare}'`);
     expect((await refuse('resolve', { stepId: input.stepId, deviceId: to.deviceId })).code).toBe('ACCESS_DENIED');
-    expect(await call('dispatch', { runId: claimed, epoch, cost: 'included' })).toMatchObject({ state: 'failed', code: 'ACCESS_DENIED' });
-    expect((await trust(true, browser, spare)).error).toBeNull();
-    expect(await call('resolve', { stepId: input.stepId, deviceId: to.deviceId })).toHaveProperty('input');
-
-    // 거두면 호출 전 시도는 끝내고 호출한 시도에는 취소를 요청한다. 다른 프로젝트는 그대로다.
-    const elsewhere = await start();
-    expect((await trust(false)).error).toBeNull();
-    expect(await Promise.all([queued, called, elsewhere].map(state))).toEqual(['failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED', 'queued']);
-
-    const other = await createUser();
-    const stranger = as(other.session.access_token);
-    await registerBrowser(stranger, '다른 사용자');
-    expect((await trust(true, mac)).error?.message).toBe('DEVICE_NOT_ALLOWED');
-    expect((await trust(true, stranger)).error?.message).toBe('FOLDER_NOT_FOUND');
-    for (const client of [mac, browser]) {
-      expect((await client.from('project_folders').update({ trusted_at: new Date().toISOString() }).eq('id', to.folderId)).error?.code).toBe('42501');
-    }
-    const forged = { project_id: to.projectId, device_id: to.deviceId, trusted_at: new Date().toISOString() };
-    expect((await browser.from('project_folders').insert(forged)).error?.code).toBe('42501');
-    expect((await trust(null)).error).toBeNull();
-    expect(await trusted()).toBe('f');
-    expect((await refuse('retry', { runId: queued, inputVersion: 1 })).code).toBe('ACCESS_DENIED');
-
-    expect((await trust(true)).error).toBeNull();
-    expect(await call('retry', { runId: queued, inputVersion: 1 })).toMatchObject({ attempt: 2, state: 'queued' });
-    expect(await sql(`select string_agg(action, ' ' order by id) from private.audit_log where target_id = '${to.folderId}'`)).toBe('distrust_folder distrust_folder trust_folder');
+    for (const [op, body] of [
+      ['claim', { runId: queued, deviceId: to.deviceId }], ['dispatch', { runId: claimed, epoch, cost: 'included' }],
+      ['decide', { runId: waiting, approvalId: pendingApproval!.approvalId, bindingRef: pendingApproval!.bindingRef, decision: 'approve' }],
+    ] as const) expect(await post(op, body), op).toMatchObject({ state: 'failed', code: 'ACCESS_DENIED' });
+    expect((await refuse('retry', { runId: failed, inputVersion: 1 })).code).toBe('ACCESS_DENIED');
   });
 
-  test('신뢰는 참조마다 따로다. 신뢰한 프로젝트라도 다른 참조의 지시는 접수하지 않는다', async () => {
+  test('신뢰를 거두거나 참조를 바꾸거나 폴더를 지우면 그 참조의 시도만 멈추고, 브라우저만 바꾼다', async () => {
     const to = await setUp(target.deviceId);
-    await start(to);
-    expect((await refuse('submit', instruction(to, { scopeRef: 'scope2' }))).code).toBe('ACCESS_DENIED');
+    const spare = await addFolder(browser, to.projectId, to.deviceId, 'scope2');
+    const trust = (scopeRef: string | null, id = to.folderId, client = browser) => client.rpc('trust_folder', { p_folder_id: id, p_scope_ref: scopeRef });
+    const scope = () => sql(`select coalesce(scope_ref, '-') from public.project_folders where id = '${to.folderId}'`);
+    /** 호출 전과 호출한 뒤의 시도. */
+    const pair = async (scopeRef: string) => [await start(to, { scopeRef }), (await dispatched(to, { scopeRef })).runId];
+    const states = (runs: string[]) => Promise.all(runs.map(state));
+    const [live, stopped] = [['queued', 'dispatching'], ['failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED']];
+    const [first, second, elsewhere] = [await pair('scope1'), await pair('scope2'), await start()];
+
+    // 같은 참조를 다시 등록하는 것은 바꾼 것이 아니다.
+    expect((await trust('scope1')).error).toBeNull();
+    expect(await states(first)).toEqual(live);
+    expect((await trust(null)).error).toBeNull();
+    expect([await states(first), await states(second), await state(elsewhere)]).toEqual([stopped, live, 'queued']);
+    expect((await refuse('retry', { runId: first[0], inputVersion: 1 })).code).toBe('ACCESS_DENIED');
+    expect((await trust('scope1')).error).toBeNull();
+    expect(await call('retry', { runId: first[0], inputVersion: 1 })).toMatchObject({ attempt: 2, state: 'queued' });
+    const again = await pair('scope1');
+    expect((await trust('scope3')).error).toBeNull();
+    expect([await states(again), await states(second)]).toEqual([stopped, live]);
+    const third = await pair('scope3');
+    // 폴더를 지우면 호출한 시도에는 취소를 요청하고, 호출 전 시도는 선점할 때 끝난다.
+    ok(await browser.from('project_folders').delete().eq('id', spare).select());
+    expect([await states(second), await states(third)]).toEqual([['queued', stopped[1]], live]);
+    expect(await post('claim', { runId: second[0], deviceId: to.deviceId })).toMatchObject({ state: 'failed', code: 'ACCESS_DENIED' });
+
+    const created = await createUser();
+    const stranger = as(created.session.access_token);
+    await registerBrowser(stranger, '다른 사용자');
+    expect((await trust('scope1', to.folderId, mac)).error?.message).toBe('DEVICE_NOT_ALLOWED');
+    expect((await trust('scope1', to.folderId, stranger)).error?.message).toBe('FOLDER_NOT_FOUND');
+    // 한 프로젝트와 Mac에서 같은 참조는 한 폴더에만 등록한다. 경로는 받지 않는다.
+    const twin = await add(browser, 'project_folders', { project_id: to.projectId, device_id: to.deviceId });
+    expect((await trust('scope3', twin)).error?.code).toBe('23505');
+    for (const path of ['/tmp/iaser', '']) expect((await trust(path)).error?.code).toBe('23514');
+    for (const client of [mac, browser]) {
+      expect((await client.from('project_folders').update({ scope_ref: 'scope1' }).eq('id', to.folderId)).error?.code).toBe('42501');
+    }
+    const forged = { project_id: to.projectId, device_id: to.deviceId, scope_ref: 'scope1' };
+    expect((await browser.from('project_folders').insert(forged)).error?.code).toBe('42501');
+    expect(await scope()).toBe('scope3');
+    expect(await sql(`select string_agg(action, ' ' order by id) from private.audit_log where target_id = '${to.folderId}'`)).toBe('trust_folder distrust_folder trust_folder trust_folder');
   });
 
   test('거부한 보고는 아무것도 남기지 않아 종료 확인과 새 시도를 열지 않는다', async () => {
@@ -188,7 +224,7 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
   test('호출한 뒤의 선점 번호는 지정된 Mac의 조회에만 싣는다', async () => {
     const spare = await addMac();
     const runId = await start();
-    const seen = async (client: SupabaseClient) => (await call('lookup', { runId, afterSeq: 0 }, client) as { epoch?: number }).epoch;
+    const seen = async (client: SupabaseClient) => (await call('lookup', { runId, afterSeq: 0 }, client)).epoch;
     expect(await seen(mac)).toBeUndefined();
     const run = { runId, epoch: await claim(runId) };
     expect(await seen(mac)).toBeUndefined();
@@ -473,7 +509,7 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
       ['긴급 중지', () => browser.rpc('emergency_stop'), 'claimed', 'cancel_pending STOP_ACTIVE', () => browser.rpc('release_stop')],
       ['계정 해제', (to) => browser.rpc('release_account', { p_account_id: to.accountId }), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
       ['일시 정지', (to) => browser.rpc('pause_account', { p_account_id: to.accountId, p_paused: true }), 'claimed', 'dispatching'],
-      ['신뢰 철회', (to) => browser.rpc('trust_folder', { p_folder_id: to.folderId, p_trusted: false }), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
+      ['신뢰 철회', (to) => browser.rpc('trust_folder', { p_folder_id: to.folderId, p_scope_ref: null }), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
       ['권한 철회', (to) => browser.from('project_accounts').delete().eq('project_id', to.projectId), 'failed ACCESS_DENIED', 'cancel_pending ACCESS_DENIED'],
       ['수정', (_, _runId, input) => post('submit', { ...input, inputVersion: 2 }), 'superseded', 'dispatching'],
     ];
@@ -564,12 +600,12 @@ describe.skipIf(!ready)(`단계 배정과 실행기의 보고 (${ready ? '임시
     for (const [name, client] of outsiders) {
       for (const [op, body] of [...reports, ...decisions, ['lookup', { runId: run.runId, afterSeq: 0 }] as const]) expect(await refuse(op, body, client), `${name} ${op}`).toEqual(denied);
       expect((await client.rpc('requeue_waiting', { p_account_id: target.accountId, p_code: 'AUTH_EXPIRED' })).error?.message, name).toMatch(/^(DEVICE_NOT_ALLOWED|ACCOUNT_NOT_FOUND)$/);
-      expect((await client.rpc('trust_folder', { p_folder_id: target.folderId, p_trusted: false })).error?.message, name).toMatch(/^(DEVICE_NOT_ALLOWED|FOLDER_NOT_FOUND)$/);
+      expect((await client.rpc('trust_folder', { p_folder_id: target.folderId, p_scope_ref: null })).error?.message, name).toMatch(/^(DEVICE_NOT_ALLOWED|FOLDER_NOT_FOUND)$/);
     }
     for (const [op, body] of reports) for (const client of [spare.client, browser]) expect(await refuse(op, body, client), op).toEqual(denied);
     for (const [op, body] of decisions) for (const client of [spare.client, mac]) expect(await refuse(op, body, client), op).toEqual(denied);
     for (const [op, body] of [...reports, ...decisions]) expect((await as(null).rpc(op, body)).error?.code, op).toBe('42501');
-    for (const [rpc, body] of [['requeue_waiting', { p_account_id: target.accountId, p_code: 'AUTH_EXPIRED' }], ['trust_folder', { p_folder_id: target.folderId, p_trusted: false }]] as const) {
+    for (const [rpc, body] of [['requeue_waiting', { p_account_id: target.accountId, p_code: 'AUTH_EXPIRED' }], ['trust_folder', { p_folder_id: target.folderId, p_scope_ref: null }]] as const) {
       expect((await as(null).rpc(rpc, body)).error?.code, rpc).toBe('42501');
     }
     expect([await state(run.runId), await events(run.runId)]).toEqual(['dispatching', '3']);
@@ -627,10 +663,20 @@ const MUTANTS: Mutant[] = [
   ['흔적이 있는 미전송', '미전송은 실행한 흔적이', 'accept_report', `v_session is not null or exists (select 1 from public.run_events e where e.run_id = p_run.id and e.state = 'running')`, 'false'],
   ['바뀐 사본의 새 시도', '미전송은 실행한 흔적이', 'accept_retry', `p_run.code in ('VERSION_CHANGED', 'WRITE_DETECTED')`, 'false'],
   ['다시 온 선점 번호', '다시 온 선점 요청에는', 'handle', 'v_request.epoch is distinct from v_run.epoch', 'false'],
-  ['신뢰하지 않은 저장소', '신뢰함으로 등록하지', 'can_run', 'f.trusted_at is null', 'false'],
-  ['신뢰는 브라우저만', '신뢰함으로 등록하지', 'trust_folder', `current_device_id('browser')`, 'current_device_id()'],
-  ['신뢰의 소유자', '신뢰함으로 등록하지', 'trust_folder', 'and f.user_id = auth.uid()', ''],
-  ['신뢰를 거둔 뒤의 시도', '신뢰함으로 등록하지', 'trust_folder', 'if v_folder.trusted_at is not null then', 'if true then'],
+  ['신뢰한 참조', '신뢰는 참조마다', 'can_run', 'and f.scope_ref = p_scope_ref', 'and f.scope_ref is not null'],
+  ['참조가 없는 폴더', '신뢰는 참조마다', 'can_run', 'and f.scope_ref = p_scope_ref', 'and coalesce(f.scope_ref, p_scope_ref) = p_scope_ref'],
+  ['선점부터의 참조', '신뢰는 참조마다', 'run_allowed', 'i.scope_ref)', `(select f.scope_ref from public.project_folders f where f.project_id = (p_run).project_id and f.scope_ref is not null limit 1))`],
+  ['입력 조회의 참조', '신뢰는 참조마다', 'resolve', 'i.mode, i.scope_ref)', `i.mode, (select f.scope_ref from public.project_folders f where f.project_id = v_run.project_id and f.scope_ref is not null limit 1))`],
+  ['신뢰는 브라우저만', '신뢰를 거두거나', 'trust_folder', `current_device_id('browser')`, 'current_device_id()'],
+  ['신뢰의 소유자', '신뢰를 거두거나', 'trust_folder', 'and f.user_id = auth.uid()', ''],
+  ['신뢰를 거둔 뒤의 시도', '신뢰를 거두거나', 'trust_folder', 'if v_old.scope_ref is not distinct from p_scope_ref then', 'if true then'],
+  ['다른 참조의 시도', '신뢰를 거두거나', 'trust_folder', 'and i.scope_ref = v_old.scope_ref', ''],
+  ['지운 폴더의 참조', '신뢰를 거두거나', 'cancel_revoked', 'and f.scope_ref = i.scope_ref', ''],
+  ['거부한 보고의 종료 근거', '거부한 보고는', 'accept_report', '-- 다른 시도의 세션이다.', 'update public.runs r set looked_up_seq = r.seq where r.id = p_run.id;'],
+  ['선점 번호는 Mac에만', '호출한 뒤의 선점 번호는', 'lookup', `private.current_device_id('browser') is null
+      then jsonb_build_object('epoch'`, `true
+      then jsonb_build_object('epoch'`],
+  ['호출한 뒤의 선점 번호', '호출한 뒤의 선점 번호는', 'lookup', `v_run.state in ('dispatching', 'running', 'reconciling', 'cancel_pending') and`, ''],
   ['세션 고정', '진행과 결과를 한 번만', 'accept_report', 'or p_run.session_ref is not null and v_session is distinct from p_run.session_ref', ''],
   ['다른 내용의 같은 사건', '진행과 결과를 한 번만', 'accept_report', 'if found and v_report.digest = v_digest then', 'if found then'],
   ['결과의 입력 대조', '진행과 결과를 한 번만', 'accept_report', `((p_body ->> 'inputVersion')::integer, p_body ->> 'checkSetRef') is distinct from (i.input_version, i.check_set_ref::text)`, 'false'],

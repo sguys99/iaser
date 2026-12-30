@@ -33,10 +33,12 @@ export function standIn(defaults: { deviceId: string; checkSetRef: string }) {
       if (state.denied.has(run.input.stepId)) return { id, code: 'ACCESS_DENIED' };
       return { id, runId: run.runId, attempt: 1, ...status(run), ...(run.state === 'queued' && { input: run.input }) };
     }
-    const run = runs.get(String(body.runId))!;
+    const run = runs.get(String(body.runId));
+    if (!run) return { id, code: 'ACCESS_DENIED' };
     const reject = (code: string) => ({ id, code, state: run.state, seq: run.seq });
     if (op === 'lookup') {
-      return { id, ...status(run), events: [], ...(['reconciling', 'cancel_pending'].includes(run.state) && { lookupSeq: run.seq }), ...(run.state === 'dispatching' && { cost: run.cost }) };
+      return { id, ...status(run), events: [], ...(['reconciling', 'cancel_pending'].includes(run.state) && { lookupSeq: run.seq }), ...(run.state === 'dispatching' && { cost: run.cost }),
+        ...(['dispatching', 'running', 'reconciling', 'cancel_pending'].includes(run.state) && { epoch: run.epoch }) };
     }
     if (op === 'claim') {
       if (state.blocked) return reject(state.blocked);

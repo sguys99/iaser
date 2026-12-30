@@ -28,7 +28,7 @@ afterAll(closeClients);
 
 faults(`장애와 경합 (${ready ? '임시 Supabase' : skipped})`, ready, async () => {
   const projectId = await add(browser, 'projects', { name: 'iaser' });
-  await addFolder(browser, projectId, deviceId);
+  const trusted = new Set<string>();
   const value = (query: string) => (runId: string) => sql(query.replaceAll('$1', `'${runId}'`));
   const stepId = value('select step_id from public.runs where id = $1');
   return {
@@ -46,10 +46,14 @@ faults(`장애와 경합 (${ready ? '임시 Supabase' : skipped})`, ready, async
       await add(browser, 'project_accounts', { project_id: projectId, account_id: id, tools: ['read', 'edit'] });
       return id;
     },
-    submit: async (input) => (ok(await browser.rpc('submit', {
-      v: 1, op: 'submit', id: randomUUID(), projectId, deviceId, windowId: randomUUID(), taskId: randomUUID(), stepId: randomUUID(), inputVersion: 1, mode: 'write',
-      location: 'mac', deadline: new Date(Date.now() + 3_600_000).toISOString(), ...input,
-    })) as { runId: string }).runId,
+    submit: async (input) => {
+      if (!trusted.has(input.scopeRef)) await addFolder(browser, projectId, deviceId, input.scopeRef);
+      trusted.add(input.scopeRef);
+      return (ok(await browser.rpc('submit', {
+        v: 1, op: 'submit', id: randomUUID(), projectId, deviceId, windowId: randomUUID(), taskId: randomUUID(), stepId: randomUUID(), inputVersion: 1, mode: 'write',
+        location: 'mac', deadline: new Date(Date.now() + 3_600_000).toISOString(), ...input,
+      })) as { runId: string }).runId;
+    },
     state: value(`select state || coalesce(' ' || code, '') from public.runs where id = $1`),
     cancel: async (runId) => ok(await browser.rpc('cancel', { v: 1, op: 'cancel', id: randomUUID(), runId, inputVersion: 1 })) as unknown,
     expire: (runId) => sql(`select private.settle('${user.id}', lease_until) from public.runs where id = '${runId}' and state = 'claimed'`),

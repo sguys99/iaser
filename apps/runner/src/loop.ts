@@ -1,23 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { readdir, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { MODES, PROVIDERS, type ErrorCode, type Mode, type Provider, type Rejection, type ResponseOf, type State, type StepInput } from '@iaser/contract';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { checkAccount, privateDir, UUID, writeJson } from './accounts.ts';
+import { checkAccount, exists, privateDir, UUID, writeJson } from './accounts.ts';
 import { findCheckSet } from './checks.ts';
 import { claudeConnector } from './claude.ts';
 import { codexConnector, quotaLeft } from './codex.ts';
 import type { Connector } from './connector.ts';
 import { recoverReviewStep, runReviewStep, type ReviewOutcome } from './reviewStep.ts';
-import { readRecord, runDir } from './runs.ts';
+import { readRecord, recoverRun, runDir } from './runs.ts';
 import { headCommit, scopeFolder } from './scope.ts';
 import { nextSteps, request, requeueWaiting, type Body, type Checks } from './server.ts';
-import { confirmVersion, recoverWriteStep, runWriteStep, toCode, type WriteOutcome, type WriteStep } from './writeStep.ts';
+import { confirmVersion, recoverWriteStep, runWriteStep, stopCode, toCode, type WriteOutcome, type WriteStep } from './writeStep.ts';
 
 // 서버의 단계를 받아 실행하고 보고하는 순환. 규격은 docs/connector-contract.md 3~5장이다.
 //
 // 전송은 runs/<시도 ID>를 처음 만든 한 번뿐이다(runs.ts). 여기서는 호출을 허용받기 전에 jobs/<시도 ID>.json을 적고, 서버에서 그 시도가
-// 끝난 것을 확인한 뒤에 지운다. 그래서 언제 끊기거나 죽어도 남은 파일마다 서버의 상태를 묻고 이 Mac의 기록으로 이어 간다.
+// 끝난 것을 확인한 뒤에 지운다. 그래서 언제 끊기거나 죽어도 남은 파일마다 서버의 상태를 묻고 이 Mac의 기록으로 이어 간다. 그 파일이 깨지거나
+// 사라졌으면 파일 이름이나 runs의 폴더에서 시도 ID를 얻어 되살린다(restore).
 
 const IDLE_POLL_MS = 60_000;
 /** 실행 중이거나 보내지 못한 보고가 있을 때. 알림을 놓쳐도 취소를 이 간격 안에 안다. */
@@ -56,6 +57,8 @@ interface Job {
   waiting?: ErrorCode;
   /** 서버가 마지막 보고를 받지 않았다. 다시 판정하지 않고 결과를 모르는 것으로 둔다. */
   refused?: boolean;
+  /** 입력까지 잃고 시도 ID와 선점 번호만 되살렸다. 결과가 있어도 검사하거나 대조할 수 없다. */
+  bare?: boolean;
   /** 결과를 모른다고 보고한 조회 구간과, 마지막으로 기록을 본 조회 구간. */
   toldSeq?: number;
   triedSeq?: number;
@@ -121,6 +124,8 @@ export async function startRuns({
   const held = new Map<string, number>();
   const rechecks = new Map<string, { at: number; ok: Promise<boolean> }>();
   const known = new Map<string, ResponseOf<'lookup'>>();
+  /** 실행 기록을 잃었을 수 있어 서버에 물어야 하는 시도. */
+  const lost = new Set<string>();
   const chains = new WeakMap<Job, Promise<void>>();
   let stopping = false;
   let pending = false;
@@ -140,7 +145,14 @@ export async function startRuns({
     if (!UUID.test(id)) continue;
     const job = await readRecord<Partial<Job> | null>(join(dir, name));
     if (usable(job, id)) jobs.set(id, { ...job, retryAt: undefined });
-    else tell(id, '남은 기록이 깨져 이어 가지 못합니다.');
+    else {
+      lost.add(id);
+      tell(id, '남은 기록이 깨져 서버의 상태와 다른 기록을 확인합니다.');
+    }
+  }
+  // 아직 실행한 적이 없으면 폴더가 없다.
+  for (const id of await readdir(join(root, 'runs')).catch(() => [])) {
+    if (UUID.test(id) && !jobs.has(id) && !(await exists(join(runDir(root, id), 'ended')))) lost.add(id);
   }
 
   const save = (job: Job) => writeJson(file(job.runId), job);
@@ -150,10 +162,12 @@ export async function startRuns({
     if (failed && !full) log('실행 기록을 디스크에 남기지 못했습니다. 여유 공간을 확인하세요.');
     full = failed;
   };
-  const drop = async (job: Job) => {
-    jobs.delete(job.runId);
-    known.delete(job.runId);
-    await rm(file(job.runId), { force: true }).catch(() => undefined);
+  const drop = async ({ runId }: Pick<Job, 'runId'>) => {
+    jobs.delete(runId);
+    known.delete(runId);
+    // 보내지 않은 시도에는 폴더가 없다. 적지 못하면 다음에 띄울 때 한 번 더 묻는다.
+    await writeFile(join(runDir(root, runId), 'ended'), '', { mode: 0o600 }).catch(() => undefined);
+    await rm(file(runId), { force: true }).catch(() => undefined);
   };
 
   /** 서버의 지금 상태. 늦게 도착한 답이 아는 순번보다 작으면 아는 상태를 돌려준다. */
@@ -305,7 +319,9 @@ export async function startRuns({
       instruction, permit, signal: live.stop.signal,
       onStart: (sessionRef: string) => {
         const job = jobs.get(runId);
-        if (job) void deliver(job, { op: 'progress', body: { ...event(), sessionRef, phase: mode === 'write' ? 'edit' : 'review' } });
+        if (!job) return;
+        void writeJson(join(runDir(root, runId), 'job.json'), job).catch(() => undefined);
+        void deliver(job, { op: 'progress', body: { ...event(), sessionRef, phase: mode === 'write' ? 'edit' : 'review' } });
       },
     };
     const outcome = mode === 'write'
@@ -317,6 +333,35 @@ export async function startRuns({
     return refuse(live, runId, outcome.code ?? 'NOT_SENT', draft);
   }
 
+  /**
+   * 실행 기록을 잃은 시도를 되살린다. 서버에서 호출한 뒤로 남아 있을 때만 선점 번호를 받는다. 공급자를 다시 부르지 않고, 되살린 뒤에는
+   * 다른 시도처럼 attend가 이어 간다.
+   */
+  async function restore(runId: string): Promise<void> {
+    if (jobs.has(runId) || lives.has(runId)) return void lost.delete(runId);
+    const now = await look(runId);
+    // 호출하지 않은 선점은 곧 풀린다.
+    if (now.state === 'claimed') return;
+    if ('events' in now && now.epoch !== undefined) {
+      const copy = await readRecord<Partial<Job> | null>(join(runDir(root, runId), 'job.json'));
+      const call = await readRecord<{ accountId?: string; provider?: Provider } | null>(join(runDir(root, runId), 'call.json'));
+      const job: Job = usable(copy, runId) && copy.epoch === now.epoch ? { ...copy, reports: [] } : {
+        runId, epoch: now.epoch, mode: 'readonly', provider: PROVIDERS.find((name) => name === call?.provider) ?? 'codex', inputVersion: 0, deadline: '', calledAt: 0,
+        step: { runId, accountId: String(call?.accountId ?? ''), workspace: '', tools: [], base: '', baseVersion: '', checks: [], checkSetRef: '' }, reports: [], bare: true,
+      };
+      jobs.set(runId, job);
+      await keep(job);
+    } else await drop({ runId });
+    lost.delete(runId);
+  }
+
+  /** 입력을 잃은 시도는 실패하거나 멈춘 까닭까지만 안다. 보내지 않았다는 것도 다른 등록부의 선점일 수 있어 확정하지 않는다. */
+  async function recoverBare({ runId, provider }: Job): Promise<WriteOutcome> {
+    const found = await recoverRun(root, connectors[provider], runId).catch(() => 'RESULT_UNKNOWN' as const);
+    const code = typeof found === 'string' ? undefined : stopCode(found);
+    return typeof found === 'string' || !code ? { code: 'RESULT_UNKNOWN', logs: [] } : { code, result: found, logs: [] };
+  }
+
   /** 중단된 시도를 이 Mac의 기록으로 끝낸다. 공급자를 다시 부르지 않는다. */
   async function recover(live: Live, job: Job, { state, lookupSeq }: ResponseOf<'lookup'>): Promise<void> {
     job.retryAt = Date.now() + HOLD_MS;
@@ -326,7 +371,7 @@ export async function startRuns({
       // 취소를 요청받았으면 검사를 새로 돌리지 않는다.
       if (state === 'cancel_pending') live.stop.abort();
       const connector = connectors[job.provider];
-      const outcome = job.mode === 'write'
+      const outcome = job.bare ? await recoverBare(job) : job.mode === 'write'
         ? await recoverWriteStep(root, connector, { ...job.step, instruction: '', signal: live.stop.signal }, env)
         : await recoverReviewStep(root, connector, job.runId);
       if (outcome.result) return await conclude(job, outcome);
@@ -428,6 +473,7 @@ export async function startRuns({
 
   async function round(): Promise<void> {
     await Promise.all([...lives].map(([runId, live]) => watch(runId, live)));
+    await Promise.all([...lost].map((runId) => restore(runId).catch(() => undefined)));
     await Promise.all([...jobs.values()].map((job) => attend(job).catch(() => undefined)));
     for (const stepId of await nextSteps(client)) backlog.add(stepId);
     // 한 단계가 실패해도 뒤의 단계는 처리한다.

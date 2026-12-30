@@ -254,6 +254,8 @@ const RESPONSES = {
     {
       ...reason,
       lookupSeq: ordinal,
+      /** 호출을 허용한 선점 번호. 호출한 뒤 지정된 Mac에만 준다. 실행 기록을 잃은 실행기가 보고하는 데 쓴다. */
+      epoch: ordinal,
       /** 호출을 허용한 비용 조건. `dispatching`에서 실행기에만 준다. */
       cost: oneOf(...COSTS),
       pendingApproval: object(

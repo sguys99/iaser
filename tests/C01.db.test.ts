@@ -365,7 +365,7 @@ describe.skipIf(!ready)(`계정 연결 (${ready ? '임시 Supabase' : skipped})`
     const farAccount = await addAccount(browser, far.id);
     await addFolder(browser, near.projectId, far.id);
     await add(browser, 'project_accounts', { project_id: near.projectId, account_id: farAccount, tools: ['read', 'edit'] });
-    const spare = await addFolder(browser, near.projectId, far.id);
+    const spare = await addFolder(browser, near.projectId, far.id, 'scope2');
     const elseTarget = { ...near, accountId: farAccount, deviceId: far.id };
     const [apart, apartReadonly] = [await running(elseTarget), await running(elseTarget, 'readonly')];
     await sql(`delete from auth.sessions s using public.devices d where d.session_id = s.id and d.id = '${far.id}'`);

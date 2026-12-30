@@ -53,7 +53,6 @@ describe.skipIf(!ready)(`실행 순환 (${ready ? '임시 Supabase' : skipped})`
   /** 두 쪽에 모두 있는 계정, 신뢰한 폴더와 지시를 접수하는 함수. report면 연결 상태를 실행기의 보고에 맡긴다. */
   const setUp = async (deviceId = macId, report = false) => {
     const projectId = await add(browser, 'projects', { name: 'iaser' });
-    await addFolder(browser, projectId, deviceId);
     const account = async (provider: Provider) => {
       const id = await add(browser, 'accounts', { device_id: deviceId, provider, alias: provider });
       if (!report) await sql(`update public.accounts set status = 'connected', checked_at = now() where id = '${id}'`);
@@ -62,12 +61,18 @@ describe.skipIf(!ready)(`실행 순환 (${ready ? '임시 Supabase' : skipped})`
       await set.account(id, provider);
       return id;
     };
-    const { workspace, scopeRef, base } = await set.folder();
+    /** 신뢰한 작업 사본. */
+    const folder = async () => {
+      const made = await set.folder();
+      await addFolder(browser, projectId, deviceId, made.scopeRef);
+      return made;
+    };
+    const { workspace, scopeRef, base } = await folder();
     const submit = async (accountId: string, change: object = {}) => (await call('submit', {
       projectId, accountId, deviceId, windowId: randomUUID(), taskId: randomUUID(), stepId: randomUUID(), inputVersion: 1, provider: 'codex', mode: 'write',
       location: 'mac', scopeRef, baseVersion: base, checkSetRef: set.checkSetRef, deadline: new Date(Date.now() + 3_600_000).toISOString(), instruction: '고쳐 줘', ...change,
     })).runId;
-    return { account, workspace, submit };
+    return { account, folder, workspace, submit };
   };
 
   /** 답을 잃거나 끊기는 연결. 서버는 요청을 처리했다. */
@@ -177,13 +182,13 @@ describe.skipIf(!ready)(`실행 순환 (${ready ? '임시 Supabase' : skipped})`
   });
 
   test('사용자의 취소와 긴급 중지는 돌고 있는 공급자를 멈춘 뒤 취소로 끝난다', async () => {
-    const { account, submit } = await setUp();
+    const { account, folder, submit } = await setUp();
     const accountId = await account('codex');
     await set.fake.plan(accountId, { ...FIX, hang: true });
     const runs = await start();
     for (const cancel of [(runId: string) => call('cancel', { runId, inputVersion: 1 }), async () => ok(await browser.rpc('emergency_stop')) as unknown]) {
       // 앞의 시도가 사본을 바꿨으므로 새 사본에서 한다.
-      const { scopeRef, base } = await set.folder();
+      const { scopeRef, base } = await folder();
       const runId = await submit(accountId, { scopeRef, baseVersion: base });
       await expect.poll(async () => { runs.tick(); return state(runId); }, soon).toBe('running');
       await cancel(runId);
