@@ -40,7 +40,8 @@ beforeEach(async () => {
   commands.calls.length = 0;
   // 시험이 띄운 실행기를 먼저 끝낸 뒤 지운다. 나중에 건 것부터 돈다.
   const { root } = fake;
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  // 뒤에서 받던 것이 끊기며 실패 이유를 적는 순간과 겹칠 수 있어 다시 지운다.
+  onTestFinished(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
 });
 
 /** 기다리는 시간만 줄인다. 공식 클라이언트의 제한 시간은 그대로 둔다. */
