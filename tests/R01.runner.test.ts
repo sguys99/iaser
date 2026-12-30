@@ -15,6 +15,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { running, stopAll } from '../apps/runner/src/processes.ts';
 import { openReviewScope } from '../apps/runner/src/scope.ts';
 import { claudeLogin, codexLogin, fakeClients } from './fakeClients.ts';
+import { installed, mockApi, useReal } from './realClients.ts';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const id = '00000000-0000-4000-8000-000000000001';
@@ -221,6 +222,18 @@ test('Claude의 거부된 도구는 이름만 남긴다', async () => {
   await fake.plan(id, { events: [denied('Bash'), denied('Bash'), denied('cat SECRET')], result: { permission_denials: [{ tool_name: 'Bash', tool_input: { command: 'SECRET' } }] } });
   expect(await connector.start(run)).toMatchObject({ denied: ['Bash', '알 수 없음'], stop: { reason: 'finished' } });
   expect(await readFile(file('result.json'), 'utf8')).not.toContain('SECRET');
+});
+
+// C04에서 쓰기 실행마다 거부된 Bash의 모양. 네 번 모두 zsh에만 있는 `${(f)이름}`을 썼다.
+test.skipIf(!mac || !installed('claude'))('실제 Claude Code는 풀이할 수 없는 zsh 확장이 든 명령만 거부하고, 반복문은 돌린다', async () => {
+  const { fake, run, connector } = await prepare('claude');
+  const bash = (command: string) => ({ tool: 'Bash', args: { command, description: '파일 보기' } });
+  const loop = (list: string) => bash(`f=$(git ls-files | grep json); for i in ${list}; do echo "본것 $i"; done`);
+  const api = await mockApi([loop('$(git ls-files | grep json)'), loop('$f'), loop('${(f)f}')]);
+  cleanups.push(api.close);
+  await useReal(fake, 'claude', installed('claude')!, api.port, 'kim');
+  expect(await connector.start(run)).toMatchObject({ denied: ['Bash'], stop: { reason: 'finished' } });
+  expect(api.outputs.map((output) => [output.includes('본것 package.json'), output.includes('has been denied')])).toEqual([[true, false], [true, false], [false, true]]);
 });
 
 test('Claude는 추가 비용을 허용받았을 때만 추가 사용으로 이어 간다', async () => {
